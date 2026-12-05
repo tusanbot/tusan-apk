@@ -1,4 +1,4 @@
-project_id = "tusan-tools-app"
+project_id = "jpetkaqdiqczhflzdmsj"
 
 [functions.ai-gateway]
 verify_jwt = true
