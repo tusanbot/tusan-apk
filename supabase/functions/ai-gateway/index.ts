@@ -1,0 +1,218 @@
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json; charset=utf-8",
+};
+
+type Json = Record<string, unknown>;
+const json = (body: Json, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: corsHeaders });
+
+function env(name: string): string {
+  const value = Deno.env.get(name);
+  if (!value) throw new Error(`Missing Edge Function secret: ${name}`);
+  return value;
+}
+
+function base64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+function fromBase64(value: string): Uint8Array {
+  return Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
+}
+function hex(bytes: Uint8Array): string {
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function encryptionKey(): Promise<CryptoKey> {
+  const material = new TextEncoder().encode(env("AI_KEY_ENCRYPTION_SECRET"));
+  const digest = await crypto.subtle.digest("SHA-256", material);
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function encryptSecret(secret: string) {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce },
+    await encryptionKey(),
+    new TextEncoder().encode(secret),
+  );
+  const fingerprint = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret)))).slice(0, 12);
+  return { ciphertext: base64(new Uint8Array(encrypted)), nonce: base64(nonce), fingerprint };
+}
+async function decryptSecret(ciphertext: string, nonce: string): Promise<string> {
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: fromBase64(nonce) },
+    await encryptionKey(),
+    fromBase64(ciphertext),
+  );
+  return new TextDecoder().decode(decrypted);
+}
+
+async function authenticatedUser(req: Request): Promise<{ id: string } | null> {
+  const authorization = req.headers.get("Authorization");
+  if (!authorization?.startsWith("Bearer ")) return null;
+  const supabaseUrl = env("SUPABASE_URL");
+  const apiKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!apiKey) throw new Error("Missing SUPABASE_ANON_KEY or SUPABASE_PUBLISHABLE_KEY");
+  const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: apiKey, Authorization: authorization },
+  });
+  if (!response.ok) return null;
+  const user = await response.json();
+  return typeof user.id === "string" ? { id: user.id } : null;
+}
+
+async function adminRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  return fetch(`${env("SUPABASE_URL")}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+}
+
+async function loadCredential(userId: string): Promise<string | null> {
+  const query = new URLSearchParams({
+    select: "ciphertext,nonce",
+    user_id: `eq.${userId}`,
+    provider: "eq.groq",
+    limit: "1",
+  });
+  const response = await adminRequest(`ai_provider_credentials?${query}`);
+  if (!response.ok) throw new Error("Could not read provider credential");
+  const rows = await response.json();
+  if (!Array.isArray(rows) || !rows[0]) return null;
+  return decryptSecret(rows[0].ciphertext, rows[0].nonce);
+}
+
+async function groqModels(apiKey: string): Promise<string[]> {
+  const response = await fetch("https://api.groq.com/openai/v1/models", {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!response.ok) throw new Error(response.status === 401 ? "کلید Groq معتبر نیست." : "اعتبارسنجی کلید Groq ناموفق بود.");
+  const payload = await response.json();
+  return Array.isArray(payload.data)
+    ? payload.data.map((item: { id?: unknown }) => item.id).filter((id: unknown): id is string => typeof id === "string").sort()
+    : [];
+}
+
+async function saveCredential(userId: string, apiKey: string) {
+  if (!apiKey.startsWith("gsk_") || apiKey.length < 20 || apiKey.length > 500) {
+    return json({ error: "ساختار کلید Groq معتبر نیست." }, 400);
+  }
+  const models = await groqModels(apiKey);
+  const encrypted = await encryptSecret(apiKey);
+  const response = await adminRequest("ai_provider_credentials?on_conflict=user_id,provider", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      user_id: userId,
+      provider: "groq",
+      ciphertext: encrypted.ciphertext,
+      nonce: encrypted.nonce,
+      key_fingerprint: encrypted.fingerprint,
+      key_version: 1,
+      validated_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!response.ok) throw new Error("ذخیره امن کلید انجام نشد.");
+  return json({ saved: true, fingerprint: encrypted.fingerprint, models });
+}
+
+async function recordUsage(userId: string, model: string, usage: Json) {
+  const input = Number(usage.prompt_tokens ?? 0);
+  const output = Number(usage.completion_tokens ?? 0);
+  await adminRequest("ai_usage_ledger", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      user_id: userId,
+      provider: "groq",
+      model,
+      source: "personal_key",
+      input_tokens: Number.isFinite(input) ? input : 0,
+      output_tokens: Number.isFinite(output) ? output : 0,
+    }),
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  try {
+    const user = await authenticatedUser(req);
+    if (!user) return json({ error: "برای استفاده ابتدا وارد حساب اپلیکیشن شوید." }, 401);
+
+    const body = await req.json() as Json;
+    const action = body.action;
+
+    if (action === "save_key") {
+      if (typeof body.apiKey !== "string") return json({ error: "کلید Groq را وارد کنید." }, 400);
+      return await saveCredential(user.id, body.apiKey.trim());
+    }
+
+    if (action === "delete_key") {
+      const query = new URLSearchParams({ user_id: `eq.${user.id}`, provider: "eq.groq" });
+      const response = await adminRequest(`ai_provider_credentials?${query}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("حذف کلید انجام نشد.");
+      return json({ deleted: true });
+    }
+
+    const apiKey = await loadCredential(user.id);
+    if (!apiKey) return json({ error: "ابتدا کلید شخصی Groq را در پروفایل ثبت کنید." }, 409);
+
+    if (action === "models") return json({ models: await groqModels(apiKey) });
+
+    if (action === "chat") {
+      const model = typeof body.model === "string" ? body.model.trim() : "";
+      const messages = body.messages;
+      if (!model || model.length > 120 || !Array.isArray(messages) || messages.length < 1 || messages.length > 40) {
+        return json({ error: "مدل یا پیام‌های ارسالی معتبر نیستند." }, 400);
+      }
+      const safeMessages = messages.map((message: unknown) => {
+        if (!message || typeof message !== "object") throw new Error("ساختار پیام معتبر نیست.");
+        const item = message as Json;
+        if (!["system", "user", "assistant"].includes(String(item.role)) || typeof item.content !== "string" || item.content.length > 30000) {
+          throw new Error("ساختار پیام معتبر نیست.");
+        }
+        return { role: item.role, content: item.content };
+      });
+      const upstream = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          messages: safeMessages,
+          temperature: typeof body.temperature === "number" ? Math.min(1.5, Math.max(0, body.temperature)) : 0.7,
+          max_tokens: typeof body.maxTokens === "number" ? Math.min(4096, Math.max(1, Math.floor(body.maxTokens))) : 1200,
+        }),
+      });
+      const result = await upstream.json();
+      if (!upstream.ok) {
+        const message = typeof result?.error?.message === "string" ? result.error.message.slice(0, 300) : "درخواست به Groq ناموفق بود.";
+        return json({ error: message }, upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
+      }
+      await recordUsage(user.id, model, result.usage ?? {});
+      return json({
+        content: result.choices?.[0]?.message?.content ?? "",
+        model: result.model ?? model,
+        usage: result.usage ?? null,
+      });
+    }
+
+    return json({ error: "عملیات پشتیبانی نمی‌شود." }, 400);
+  } catch (error) {
+    // Never log request bodies, authorization headers, or provider credentials.
+    const message = error instanceof Error ? error.message : "خطای غیرمنتظره";
+    return json({ error: message }, 500);
+  }
+});
