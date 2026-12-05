@@ -7,6 +7,7 @@ import {
 } from "docx";
 import { FileText, Loader2, Upload, Eye, Download, RefreshCw } from "lucide-react";
 
+type ExtractedSegment = { text: string; x: number; width: number; fontSize: number; bold: boolean; fontName: string };
 type ExtractedLine = {
   text: string;
   y: number;
@@ -14,7 +15,7 @@ type ExtractedLine = {
   fontSize: number;
   bold: boolean;
   fontName: string;
-  segments: string[];
+  segments: ExtractedSegment[];
 };
 type ExtractedPage = { number: number; lines: ExtractedLine[] };
 type FontChoice = { label: string; family: string };
@@ -42,36 +43,47 @@ function normalizeText(value: string) {
 function lineFromItems(items: any[]): ExtractedLine | null {
   const valid = items.filter((item) => typeof item.str === "string" && item.str.trim());
   if (!valid.length) return null;
+  // PDF.js reports each text run's baseline and advance width. Persian lines are
+  // assembled from the right edge toward the left; the gap is measured between
+  // the previous run's left edge and the current run's right edge.
   const ordered = [...valid].sort((a, b) => Number(b.transform?.[4] ?? 0) - Number(a.transform?.[4] ?? 0));
+  const segments: ExtractedSegment[] = ordered.map((item) => {
+    const transform = item.transform ?? [];
+    const size = Math.abs(Number(transform[3] ?? transform[0] ?? 10)) || 10;
+    const fontName = String(item.fontName ?? "");
+    return {
+      text: String(item.str).replace(/[\t\u00a0]+/g, " ").trim(),
+      x: Number(transform[4] ?? 0),
+      width: Math.abs(Number(item.width ?? 0)),
+      fontSize: size,
+      bold: /bold|black|heavy|demi/i.test(fontName),
+      fontName
+    };
+  });
   let text = "";
-  let previous: any = null;
-  const segments: string[] = [];
-  for (const item of ordered) {
-    const raw = String(item.str).trim();
+  let previous: ExtractedSegment | null = null;
+  for (const segment of segments) {
+    const raw = segment.text;
     if (!raw) continue;
     if (previous) {
-      const prevX = Number(previous.transform?.[4] ?? 0);
-      const prevWidth = Math.abs(Number(previous.width ?? 0));
-      const x = Number(item.transform?.[4] ?? 0);
-      const gap = prevX - (x + prevWidth);
-      const size = Math.max(6, Math.abs(Number(item.transform?.[0] ?? 10)));
-      const needsSpace = gap > size * 0.22;
-      if (needsSpace && !/[\s]$/.test(text) && !/^([،؛:!؟,.%)\]}])/u.test(raw)) text += " ";
+      const gap = previous.x - (segment.x + segment.width);
+      const threshold = Math.max(1.2, Math.min(previous.fontSize, segment.fontSize) * 0.18);
+      const punctuation = /^[،؛:!؟,.%)\]}»]/u.test(raw);
+      const openingPunctuation = /[([{«]$/u.test(text);
+      if (gap > threshold && !punctuation && !openingPunctuation && !/\s$/u.test(text)) text += " ";
     }
     text += raw;
-    segments.push(raw);
-    previous = item;
+    previous = segment;
   }
-  const sizes = valid.map((i) => Math.abs(Number(i.transform?.[0] ?? 10))).filter((n) => n > 0);
-  const fonts = valid.map((i) => String(i.fontName ?? ""));
+  const sizes = segments.map((segment) => segment.fontSize).filter((n) => n > 0);
   const first = valid[0];
   return {
     text: normalizeText(text),
     y: Number(first.transform?.[5] ?? 0),
-    x: Math.min(...valid.map((i) => Number(i.transform?.[4] ?? 0))),
+    x: Math.min(...segments.map((segment) => segment.x)),
     fontSize: sizes.length ? sizes.reduce((a, b) => a + b, 0) / sizes.length : 10,
-    bold: fonts.some((f) => /bold|black|heavy|demi/i.test(f)),
-    fontName: fonts[0] ?? "",
+    bold: segments.some((segment) => segment.bold),
+    fontName: segments[0]?.fontName ?? "",
     segments
   };
 }
@@ -134,14 +146,14 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
         cursor++;
       }
       const counts = candidateRows.map((row) => row.segments.length);
-      const sameShape = counts.length >= 3 && Math.max(...counts) - Math.min(...counts) <= 1;
+      const sameShape = counts.length >= 2 && Math.min(...counts) >= 4 && Math.max(...counts) - Math.min(...counts) <= 1;
       if (preserveTables && sameShape) {
         const rows = candidateRows.map((row) => new TableRow({
           children: row.segments.map((cell) => new TableCell({
             width: { size: 100 / Math.max(...counts), type: WidthType.PERCENTAGE },
             children: [new Paragraph({
               bidirectional: true, alignment: AlignmentType.RIGHT,
-              children: [new TextRun({ text: normalizeText(cell), font: { name: font }, size: 20 })]
+              children: [new TextRun({ text: normalizeText(cell.text), font: { name: font }, size: Math.max(18, Math.min(28, Math.round(cell.fontSize * 2))), bold: cell.bold })]
             })]
           }))
         }));
