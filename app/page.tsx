@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowLeft, Calculator, FileText, Image, Sparkles } from "lucide-react";
 
 const plannedGroups = [
@@ -42,6 +43,17 @@ export default function HomePage() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-lg font-black">ابزار آماده استفاده</h2>
+        <Link href="/tools/percentage-calculator" className="flex min-h-16 items-center justify-between rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm transition hover:border-emerald-400">
+          <span>
+            <span className="block font-extrabold text-slate-900">محاسبه درصد</span>
+            <span className="mt-1 block text-xs text-slate-500">درصد یک عدد، درصد تغییر و اختلاف دو عدد</span>
+          </span>
+          <ArrowLeft className="text-emerald-700" size={20} />
+        </Link>
       </section>
 
       <p className="mt-8 rounded-2xl border border-dashed border-[var(--border)] px-5 py-4 text-center text-xs leading-7 text-[var(--text-muted)]">
