@@ -29,7 +29,9 @@
     "pdfjs-dist": "^4.10.38",
     "jspdf": "^4.0.0",
     "tesseract.js": "^6.0.1",
-    "docx": "^9.5.1"
+    "docx": "^9.5.1",
+    "docx-preview": "^0.3.6",
+    "html2canvas": "^1.4.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
