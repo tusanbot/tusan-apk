@@ -6,6 +6,13 @@ const corsHeaders = {
 };
 
 type Json = Record<string, unknown>;
+
+class PublicApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "PublicApiError";
+  }
+}
 const json = (body: Json, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
 
@@ -100,7 +107,12 @@ async function groqModels(apiKey: string): Promise<string[]> {
   const response = await fetch("https://api.groq.com/openai/v1/models", {
     headers: { Authorization: `Bearer ${apiKey}` },
   });
-  if (!response.ok) throw new Error(response.status === 401 ? "کلید Groq معتبر نیست." : "اعتبارسنجی کلید Groq ناموفق بود.");
+  if (!response.ok) {
+    if (response.status === 401) throw new PublicApiError("کلید Groq معتبر نیست یا دسترسی آن لغو شده است.", 401);
+    if (response.status === 403) throw new PublicApiError("Groq دسترسی این کلید را نپذیرفت؛ مجوز و وضعیت حساب را بررسی کنید.", 403);
+    if (response.status === 429) throw new PublicApiError("محدودیت درخواست Groq فعال شده است؛ کمی بعد دوباره تلاش کنید.", 429);
+    throw new PublicApiError("سرویس Groq در حال حاضر پاسخ معتبر نمی‌دهد.", 502);
+  }
   const payload = await response.json();
   return Array.isArray(payload.data)
     ? payload.data.map((item: { id?: unknown }) => item.id).filter((id: unknown): id is string => typeof id === "string").sort()
@@ -127,7 +139,10 @@ async function saveCredential(userId: string, apiKey: string) {
       updated_at: new Date().toISOString(),
     }),
   });
-  if (!response.ok) throw new Error("ذخیره امن کلید انجام نشد.");
+  if (!response.ok) {
+    console.error("AI_GATEWAY_STORAGE_ERROR", response.status);
+    throw new PublicApiError("کلید از نظر Groq معتبر است، اما ذخیره امن آن در سرور انجام نشد. تنظیمات پایگاه داده باید بررسی شود.", 500);
+  }
   return json({ saved: true, fingerprint: encrypted.fingerprint, models });
 }
 
@@ -218,7 +233,9 @@ Deno.serve(async (req: Request) => {
 
     return json({ error: "عملیات پشتیبانی نمی‌شود." }, 400);
   } catch (error) {
-    // Never log request bodies, authorization headers, or provider credentials.
-    return json({ error: "خطای داخلی سرویس هوش مصنوعی رخ داد. تنظیمات سرویس را بررسی کنید." }, 500);
+    // Log only sanitized error messages; never log request bodies, authorization headers, or provider credentials.
+    console.error("AI_GATEWAY_ERROR", error instanceof Error ? error.message : "Unknown error");
+    if (error instanceof PublicApiError) return json({ error: error.message }, error.status);
+    return json({ error: "خطای داخلی سرویس هوش مصنوعی رخ داد. گزارش فنی در لاگ سرور ثبت شد." }, 500);
   }
 });
