@@ -29,6 +29,7 @@ function hex(bytes: Uint8Array): string {
 
 async function encryptionKey(): Promise<CryptoKey> {
   const material = new TextEncoder().encode(env("AI_KEY_ENCRYPTION_SECRET"));
+  if (material.length < 32) throw new Error("AI_KEY_ENCRYPTION_SECRET must contain at least 32 bytes");
   const digest = await crypto.subtle.digest("SHA-256", material);
   return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
 }
@@ -78,9 +79,9 @@ async function adminRequest(path: string, init: RequestInit = {}): Promise<Respo
   });
 }
 
-async function loadCredential(userId: string): Promise<string | null> {
+async function loadCredential(userId: string): Promise<{ apiKey: string; fingerprint: string } | null> {
   const query = new URLSearchParams({
-    select: "ciphertext,nonce",
+    select: "ciphertext,nonce,key_fingerprint",
     user_id: `eq.${userId}`,
     provider: "eq.groq",
     limit: "1",
@@ -89,7 +90,10 @@ async function loadCredential(userId: string): Promise<string | null> {
   if (!response.ok) throw new Error("Could not read provider credential");
   const rows = await response.json();
   if (!Array.isArray(rows) || !rows[0]) return null;
-  return decryptSecret(rows[0].ciphertext, rows[0].nonce);
+  return {
+    apiKey: await decryptSecret(rows[0].ciphertext, rows[0].nonce),
+    fingerprint: rows[0].key_fingerprint,
+  };
 }
 
 async function groqModels(apiKey: string): Promise<string[]> {
@@ -167,10 +171,13 @@ Deno.serve(async (req: Request) => {
       return json({ deleted: true });
     }
 
-    const apiKey = await loadCredential(user.id);
-    if (!apiKey) return json({ error: "ابتدا کلید شخصی Groq را در پروفایل ثبت کنید." }, 409);
+    const credential = await loadCredential(user.id);
+    if (!credential) return json({ error: "ابتدا کلید شخصی Groq را در پروفایل ثبت کنید." }, 409);
 
-    if (action === "models") return json({ models: await groqModels(apiKey) });
+    if (action === "models") {
+      return json({ models: await groqModels(credential.apiKey), fingerprint: credential.fingerprint });
+    }
+    const apiKey = credential.apiKey;
 
     if (action === "chat") {
       const model = typeof body.model === "string" ? body.model.trim() : "";
