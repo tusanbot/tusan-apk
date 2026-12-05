@@ -13,7 +13,7 @@ export const toolCatalog: ToolEntry[] = [
   { id:"unit-converter",title:"تبدیل واحد",description:"تبدیل طول، وزن، دما، حجم، مساحت، سرعت، زمان و داده",icon:"⇄",href:"/tools/unit-converter",mode:"unit",online:false,group:"محاسبات",status:"ready" },
   { id:"average-calculator",title:"محاسبه معدل",description:"محاسبه معدل وزنی بر اساس نمره و تعداد واحد",icon:"🎓",href:"/tools/average-calculator",mode:"average",online:false,group:"محاسبات",status:"ready" },
   { id:"age-calculator",title:"محاسبه سن",description:"محاسبه فاصله زمانی بین تاریخ تولد و امروز",icon:"🎂",href:"/tools/age-calculator",mode:"age",online:false,group:"محاسبات",status:"ready" },
-  { id:"qr-code-generator",title:"ساخت QR Code",description:"تبدیل متن و لینک به کد QR قابل ذخیره",icon:"▦",href:"/tools/qr-code-generator",mode:"qr",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"qr-code-generator",title:"ساخت QR Code",description:"تبدیل متن و لینک به کد QR قابل ذخیره",icon:"▦",href:"/tools/qr-code-generator",mode:"qr",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"invoice-builder",title:"فاکتورساز",description:"ساخت فاکتور، محاسبه جمع اقلام و چاپ یا ذخیره PDF",icon:"🧾",href:"/tools/invoice",mode:"invoice",online:false,group:"اسناد و فرم‌ها",status:"ready" },
   { id:"resume-builder",title:"رزومه‌ساز",description:"ساخت رزومه با اطلاعات تماس، تحصیلات، مهارت و سوابق",icon:"📋",href:"/tools/resume-builder",mode:"resume",online:false,group:"اسناد و فرم‌ها",status:"ready" },
   { id:"student-council-poster",title:"پوستر انتخابات شورای دانش‌آموزی",description:"ساخت پوستر ساده و آماده چاپ با مشخصات نامزد",icon:"🗳️",href:"/tools/student-council-poster",mode:"resume",online:false,group:"اسناد و فرم‌ها",status:"ready" },
