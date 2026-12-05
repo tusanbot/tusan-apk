@@ -54,7 +54,7 @@ function isPersianLetter(value: string) {
 }
 
 function lineFromItems(items: any[]): ExtractedLine | null {
-  const valid = items.filter((item) => typeof item.str === "string" && item.str.trim());
+  const valid = items.filter((item) => typeof item.str === "string" && item.str.length > 0);
   if (!valid.length) return null;
 
   // Preserve each PDF text run and its geometry. A gap must be substantial
@@ -66,7 +66,7 @@ function lineFromItems(items: any[]): ExtractedLine | null {
     const size = Math.abs(Number(transform[3] ?? transform[0] ?? 10)) || 10;
     const fontName = String(item.fontName ?? "");
     return {
-      text: String(item.str).replace(/[\t\u00a0]+/g, " ").trim(),
+      text: String(item.str).replace(/[\t\u00a0]+/g, " "),
       x: Number(transform[4] ?? 0),
       width: Math.abs(Number(item.width ?? 0)),
       fontSize: size,
@@ -80,18 +80,24 @@ function lineFromItems(items: any[]): ExtractedLine | null {
   for (const segment of segments) {
     const raw = segment.text;
     if (!raw) continue;
+
+    // PDF.js often emits a real word-space as a separate text item.
+    // Preserve it rather than dropping it and guessing from glyph geometry.
+    if (!raw.trim()) {
+      if (text && !/\\s$/u.test(text)) text += " ";
+      previous = null;
+      continue;
+    }
+
     if (previous) {
       const gap = previous.x - (segment.x + segment.width);
       const fontSize = Math.max(6, Math.min(previous.fontSize, segment.fontSize));
-      // Use a conservative threshold. Persian glyphs within a word can have
-      // measurable PDF advance gaps; actual inter-word gaps are wider.
-      const threshold = Math.max(2.4, fontSize * 0.42);
-      const punctuation = /^[،؛:!؟,.%)\]}»]/u.test(raw);
-      const openingPunctuation = /[(\[{«]$/u.test(text);
-      const hasExistingSpace = /\s$/u.test(text) || /^\s/u.test(raw);
-      const adjacentPersian = isPersianLetter(text.slice(-1)) && isPersianLetter(raw[0] ?? "");
-      if (gap > threshold && !punctuation && !openingPunctuation && !hasExistingSpace && !adjacentPersian) text += " ";
-      else if (gap > threshold * 1.55 && !punctuation && !openingPunctuation && !hasExistingSpace) text += " ";
+      // Geometry is only a fallback when no explicit space item exists.
+      const threshold = Math.max(2, fontSize * 0.22);
+      const punctuation = /^[،؛:!؟,.%)\\]}»]/u.test(raw);
+      const openingPunctuation = /[(\\[{«]$/u.test(text);
+      const hasExistingSpace = /\\s$/u.test(text) || /^\\s/u.test(raw);
+      if (gap > threshold && !punctuation && !openingPunctuation && !hasExistingSpace) text += " ";
     }
     text += raw;
     previous = segment;
@@ -117,18 +123,11 @@ function getLineCells(line: ExtractedLine): ExtractedSegment[] {
   let current: ExtractedSegment | null = null;
   for (const segment of line.segments) {
     if (!current) {
-      current = { ...segment };
-      continue;
-    }
-    const gap: number = Number(current.x) - (Number(segment.x) + Number(segment.width));
-    const threshold = Math.max(8, Math.min(current.fontSize, segment.fontSize) * 1.15);
-    if (gap > threshold) {
-      cells.push(current);
-      current = { ...segment };
-    } else {
+      const hasExplicitSpace = /\\s$/u.test(current.text) || /^\\s/u.test(segment.text);
+      const inferredSpace = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
       current = {
         ...current,
-        text: normalizeText(current.text + (gap > Math.max(2, segment.fontSize * 0.42) ? " " : "") + segment.text),
+        text: normalizeText(current.text + inferredSpace + segment.text),
         x: Math.min(current.x, segment.x),
         width: Math.max(current.x + current.width, segment.x + segment.width) - Math.min(current.x, segment.x),
         fontSize: (current.fontSize + segment.fontSize) / 2,
@@ -165,7 +164,7 @@ async function extractPdf(file: File, onProgress: (value: number, message: strin
     onProgress(Math.round((pageNumber - 1) / pdf.numPages * 100), "در حال تحلیل صفحه " + fa(pageNumber) + " از " + fa(pdf.numPages));
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent({ includeMarkedContent: false });
-    const raw = content.items.filter((item: any) => typeof item.str === "string" && item.str.trim()) as any[];
+    const raw = content.items.filter((item: any) => typeof item.str === "string" && item.str.length > 0) as any[];
     const buckets: any[][] = [];
     for (const item of raw) {
       const y = Number(item.transform?.[5] ?? 0);
