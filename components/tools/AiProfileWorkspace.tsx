@@ -56,6 +56,7 @@ export default function AiProfileWorkspace() {
         if (!active) return;
         const result = (data ?? {}) as GatewayResult;
         if (!error && Array.isArray(result.models)) {
+          setFingerprint(result.fingerprint ?? "");
           setModels(result.models);
           setSelectedModel(result.models.includes("llama-3.3-70b-versatile") ? "llama-3.3-70b-versatile" : result.models[0] ?? "");
         }
