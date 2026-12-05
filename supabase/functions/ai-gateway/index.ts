@@ -219,7 +219,6 @@ Deno.serve(async (req: Request) => {
     return json({ error: "عملیات پشتیبانی نمی‌شود." }, 400);
   } catch (error) {
     // Never log request bodies, authorization headers, or provider credentials.
-    const message = error instanceof Error ? error.message : "خطای غیرمنتظره";
-    return json({ error: message }, 500);
+    return json({ error: "خطای داخلی سرویس هوش مصنوعی رخ داد. تنظیمات سرویس را بررسی کنید." }, 500);
   }
 });
