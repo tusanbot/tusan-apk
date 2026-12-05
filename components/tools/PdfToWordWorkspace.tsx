@@ -141,8 +141,8 @@ function getLineCells(line: ExtractedLine): ExtractedSegment[] {
 
     // Keep explicit PDF whitespace. Only infer a separator for a clearly
     // measurable gap when PDF.js did not emit a separate whitespace item.
-    const hasExplicitSpace = /\s$/u.test(current.text) || /^\s/u.test(segment.text);
-    const inferredSpace = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
+    const hasExplicitSpace: boolean = /\s$/u.test(current.text) || /^\s/u.test(segment.text);
+    const inferredSpace: string = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
     current = {
       ...current,
       text: current.text + inferredSpace + segment.text,
