@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ToolWorkspace from "@/components/tools/ToolWorkspace";
+import PdfToolsWorkspace from "@/components/tools/PdfToolsWorkspace";
 import { getToolByPath, toolCatalog } from "@/lib/tool-catalog";
 
 type Props={params:Promise<{slug:string[]}>};
@@ -15,5 +16,6 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 export default async function ToolPage({params}:Props){
   const {slug}=await params;const tool=getToolByPath("/tools/"+slug.join("/"));
   if(!tool)return notFound();
+  if (tool.href.startsWith("/tools/pdf-manager")) return <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><PdfToolsWorkspace path={tool.href}/></main>;
   return <ToolWorkspace tool={tool}/>;
 }
