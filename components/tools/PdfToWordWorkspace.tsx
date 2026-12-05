@@ -31,21 +31,35 @@ const FONT_CHOICES: FontChoice[] = [
 ];
 
 function normalizeText(value: string) {
-  return value
-    .replace(/[\u200e\u200f\u202a-\u202e]/g, "")
+  return fixRtlPairedPunctuation(value
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
     .replace(/[\u064a]/g, "ی")
     .replace(/[\u0643]/g, "ک")
     .replace(/[\t\u00a0]+/g, " ")
     .replace(/ {2,}/g, " ")
-    .trim();
+    .trim());
+}
+
+// Some PDF generators expose paired punctuation in visual rather than logical
+// order. Repair only clear RTL pairs; leave unmatched punctuation untouched.
+function fixRtlPairedPunctuation(value: string) {
+  return value
+    .replace(/\)([^()\n]{1,100})\(/gu, "($1)")
+    .replace(/\]([^\[\]\n]{1,100})\[/gu, "[$1]")
+    .replace(/﴿([^﴿﴾\n]{1,100})﴾/gu, "﴿$1﴾");
+}
+
+function isPersianLetter(value: string) {
+  return /[\u0600-\u06ff]/u.test(value);
 }
 
 function lineFromItems(items: any[]): ExtractedLine | null {
   const valid = items.filter((item) => typeof item.str === "string" && item.str.trim());
   if (!valid.length) return null;
-  // PDF.js reports each text run's baseline and advance width. Persian lines are
-  // assembled from the right edge toward the left; the gap is measured between
-  // the previous run's left edge and the current run's right edge.
+
+  // Preserve each PDF text run and its geometry. A gap must be substantial
+  // before it becomes a word boundary; PDF font metrics often leave tiny
+  // positive gaps between adjacent Persian glyph runs.
   const ordered = [...valid].sort((a, b) => Number(b.transform?.[4] ?? 0) - Number(a.transform?.[4] ?? 0));
   const segments: ExtractedSegment[] = ordered.map((item) => {
     const transform = item.transform ?? [];
@@ -60,6 +74,7 @@ function lineFromItems(items: any[]): ExtractedLine | null {
       fontName
     };
   });
+
   let text = "";
   let previous: ExtractedSegment | null = null;
   for (const segment of segments) {
@@ -67,14 +82,21 @@ function lineFromItems(items: any[]): ExtractedLine | null {
     if (!raw) continue;
     if (previous) {
       const gap = previous.x - (segment.x + segment.width);
-      const threshold = Math.max(1.2, Math.min(previous.fontSize, segment.fontSize) * 0.18);
+      const fontSize = Math.max(6, Math.min(previous.fontSize, segment.fontSize));
+      // Use a conservative threshold. Persian glyphs within a word can have
+      // measurable PDF advance gaps; actual inter-word gaps are wider.
+      const threshold = Math.max(2.4, fontSize * 0.42);
       const punctuation = /^[،؛:!؟,.%)\]}»]/u.test(raw);
-      const openingPunctuation = /[([{«]$/u.test(text);
-      if (gap > threshold && !punctuation && !openingPunctuation && !/\s$/u.test(text)) text += " ";
+      const openingPunctuation = /[(\[{«]$/u.test(text);
+      const hasExistingSpace = /\s$/u.test(text) || /^\s/u.test(raw);
+      const adjacentPersian = isPersianLetter(text.slice(-1)) && isPersianLetter(raw[0] ?? "");
+      if (gap > threshold && !punctuation && !openingPunctuation && !hasExistingSpace && !adjacentPersian) text += " ";
+      else if (gap > threshold * 1.55 && !punctuation && !openingPunctuation && !hasExistingSpace) text += " ";
     }
     text += raw;
     previous = segment;
   }
+
   const sizes = segments.map((segment) => segment.fontSize).filter((n) => n > 0);
   const first = valid[0];
   return {
@@ -88,6 +110,52 @@ function lineFromItems(items: any[]): ExtractedLine | null {
   };
 }
 
+// Collapse adjacent PDF.js text runs into visual cells. The threshold is
+// deliberately larger than a normal word gap so table columns stay separate.
+function getLineCells(line: ExtractedLine): ExtractedSegment[] {
+  const cells: ExtractedSegment[] = [];
+  let current: ExtractedSegment | null = null;
+  for (const segment of line.segments) {
+    if (!current) {
+      current = { ...segment };
+      continue;
+    }
+    const gap = current.x - (segment.x + segment.width);
+    const threshold = Math.max(8, Math.min(current.fontSize, segment.fontSize) * 1.15);
+    if (gap > threshold) {
+      cells.push(current);
+      current = { ...segment };
+    } else {
+      current = {
+        ...current,
+        text: normalizeText(current.text + (gap > Math.max(2, segment.fontSize * 0.42) ? " " : "") + segment.text),
+        x: Math.min(current.x, segment.x),
+        width: Math.max(current.x + current.width, segment.x + segment.width) - Math.min(current.x, segment.x),
+        fontSize: (current.fontSize + segment.fontSize) / 2,
+        bold: current.bold || segment.bold
+      };
+    }
+  }
+  if (current) cells.push(current);
+  return cells;
+}
+
+function detectTableRows(lines: ExtractedLine[]) {
+  const rows = lines.map((line) => ({ line, cells: getLineCells(line) }));
+  const candidates: typeof rows = [];
+  for (let i = 0; i < rows.length;) {
+    if (rows[i].cells.length < 3) { i++; continue; }
+    let j = i;
+    while (
+      j < rows.length &&
+      rows[j].cells.length >= 3 &&
+      Math.abs(rows[j].cells.length - rows[i].cells.length) <= 1
+    ) j++;
+    if (j - i >= 2) candidates.push(...rows.slice(i, j));
+    i = Math.max(j, i + 1);
+  }
+  return candidates;
+}
 async function extractPdf(file: File, onProgress: (value: number, message: string) => void) {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
@@ -134,34 +202,45 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
       children: [new TextRun({ text: "صفحه " + fa(page.number), bold: true, font: { name: font }, size: 28 })]
     }));
 
-    // Table heuristic: consecutive lines with two or more spatial text fragments and similar column count.
-    // If the PDF exposes cells as separate positioned text runs, preserve them as a native Word table.
+    // Detect actual rows and reconstruct Word table cells from geometry.
+    const tableRows = detectTableRows(page.lines);
+    const tableStart = new Map<number, ExtractedSegment[]>();
+    for (const row of tableRows) tableStart.set(page.lines.indexOf(row.line), row.cells);
+
     let index = 0;
     while (index < page.lines.length) {
-      const line = page.lines[index];
-      const candidateRows: ExtractedLine[] = [];
-      let cursor = index;
-      while (cursor < page.lines.length && page.lines[cursor].segments.length >= 2) {
-        candidateRows.push(page.lines[cursor]);
-        cursor++;
-      }
-      const counts = candidateRows.map((row) => row.segments.length);
-      const sameShape = counts.length >= 2 && Math.min(...counts) >= 4 && Math.max(...counts) - Math.min(...counts) <= 1;
-      if (preserveTables && sameShape) {
-        const rows = candidateRows.map((row) => new TableRow({
-          children: row.segments.map((cell) => new TableCell({
-            width: { size: 100 / Math.max(...counts), type: WidthType.PERCENTAGE },
-            children: [new Paragraph({
-              bidirectional: true, alignment: AlignmentType.RIGHT,
-              children: [new TextRun({ text: normalizeText(cell.text), font: { name: font }, size: Math.max(18, Math.min(28, Math.round(cell.fontSize * 2))), bold: cell.bold })]
-            })]
-          }))
+      const cells = tableStart.get(index);
+      if (preserveTables && cells) {
+        const wordRows: TableRow[] = [];
+        while (index < page.lines.length) {
+          const rowCells = tableStart.get(index);
+          if (!rowCells) break;
+          wordRows.push(new TableRow({
+            children: rowCells.map((cell) => new TableCell({
+              width: { size: 100 / Math.max(1, rowCells.length), type: WidthType.PERCENTAGE },
+              children: [new Paragraph({
+                bidirectional: true,
+                alignment: AlignmentType.RIGHT,
+                children: [new TextRun({
+                  text: normalizeText(cell.text),
+                  font: { name: font },
+                  size: Math.max(18, Math.min(28, Math.round(cell.fontSize * 2))),
+                  bold: cell.bold
+                })]
+              })]
+            }))
+          }));
+          index++;
+        }
+        children.push(new Table({
+          rows: wordRows,
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          columnWidths: Array(Math.max(...wordRows.map((row) => row.root.length || 1))).fill(100 / Math.max(...wordRows.map((row) => row.root.length || 1)))
         }));
-        children.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: Array(Math.max(...counts)).fill(100 / Math.max(...counts)) }));
-        index = cursor;
         continue;
       }
 
+      const line = page.lines[index];
       const heading = isLikelyHeading(line, bodySize);
       const large = line.fontSize >= bodySize * 1.35;
       children.push(new Paragraph({
