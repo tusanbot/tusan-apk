@@ -13,12 +13,11 @@ The app is a static Next.js export used by Cloudflare Pages and Capacitor. Dynam
 
 ## Edge Function secrets
 
-Configure these secrets on the independent app Supabase project:
+Project currently connected: `jpetkaqdiqczhflzdmsj` (`Tools android`). Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to hosted Edge Functions in compatible projects; verify these in the function environment if the gateway reports a missing configuration. The one app-specific secret that must be added manually is:
 
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `AI_KEY_ENCRYPTION_SECRET` — a high-entropy secret, at least 32 random bytes.
+- `AI_KEY_ENCRYPTION_SECRET` — at least 32 cryptographically random bytes. Generate locally with `openssl rand -base64 32` and add it under **Project Dashboard → Edge Functions → Secrets**. Never commit it or send it in chat.
+
+The app client uses the project's public URL and publishable key. These are safe for the client when RLS is enabled.
 
 Do not put the service role key, encryption secret, or Groq provider keys in `NEXT_PUBLIC_*`, app source, GitHub, or the APK.
 
@@ -27,7 +26,7 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 1. Create/select the dedicated Supabase project for this app.
 2. Apply the SQL migration in `supabase/migrations`.
 3. In the Supabase Data API settings, expose the `public` schema so the app profile and subscription tables can be reached. The credential table remains protected by revoked client grants and RLS.
-4. Set the Edge Function secrets.
+4. Add `AI_KEY_ENCRYPTION_SECRET` under **Edge Functions → Secrets**. Supabase supplies its platform environment variables to hosted functions.
 5. Deploy `supabase/functions/ai-gateway/index.ts` with JWT verification enabled.
 6. Configure only the public project URL and publishable/anon key in the app client as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Never add the service-role key or encryption secret to app build variables.
 
@@ -36,4 +35,4 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 - The first release uses BYOK (personal Groq key). The shared app credit path is represented in the subscription and usage schema but is not enabled yet.
 - Provider credentials are encrypted at rest with AES-GCM. Rotating `AI_KEY_ENCRYPTION_SECRET` requires a planned re-encryption migration; do not rotate it casually.
 - The function currently records token usage for BYOK requests; no shared-credit deduction or paid entitlement enforcement is enabled.
-- The frontend sign-in/profile screens and Capacitor secure session storage are the next implementation slice.
+- The current browser client persists its Supabase session in `sessionStorage`; this is not equivalent to encrypted native secure storage. Review Capacitor-native secure storage before treating the session as protected at rest.
