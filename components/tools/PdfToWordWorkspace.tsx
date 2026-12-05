@@ -84,7 +84,7 @@ function lineFromItems(items: any[]): ExtractedLine | null {
     // PDF.js often emits a real word-space as a separate text item.
     // Preserve it rather than dropping it and guessing from glyph geometry.
     if (!raw.trim()) {
-      if (text && !/\\s$/u.test(text)) text += " ";
+      if (text && !/\s$/u.test(text)) text += " ";
       previous = null;
       continue;
     }
@@ -94,9 +94,9 @@ function lineFromItems(items: any[]): ExtractedLine | null {
       const fontSize = Math.max(6, Math.min(previous.fontSize, segment.fontSize));
       // Geometry is only a fallback when no explicit space item exists.
       const threshold = Math.max(2, fontSize * 0.22);
-      const punctuation = /^[،؛:!؟,.%)\\]}»]/u.test(raw);
-      const openingPunctuation = /[(\\[{«]$/u.test(text);
-      const hasExistingSpace = /\\s$/u.test(text) || /^\\s/u.test(raw);
+      const punctuation = /^[،؛:!؟,.%)\]}»]/u.test(raw);
+      const openingPunctuation = /[(\[{«]$/u.test(text);
+      const hasExistingSpace = /\s$/u.test(text) || /^\s/u.test(raw);
       if (gap > threshold && !punctuation && !openingPunctuation && !hasExistingSpace) text += " ";
     }
     text += raw;
@@ -141,7 +141,7 @@ function getLineCells(line: ExtractedLine): ExtractedSegment[] {
 
     // Keep explicit PDF whitespace. Only infer a separator for a clearly
     // measurable gap when PDF.js did not emit a separate whitespace item.
-    const hasExplicitSpace = /\\s$/u.test(current.text) || /^\\s/u.test(segment.text);
+    const hasExplicitSpace = /\s$/u.test(current.text) || /^\s/u.test(segment.text);
     const inferredSpace = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
     current = {
       ...current,
