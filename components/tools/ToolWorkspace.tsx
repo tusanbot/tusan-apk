@@ -37,7 +37,8 @@ export default function ToolWorkspace({tool}:{tool:ToolEntry}) {
     const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d");if(!ctx)return;
     ctx.drawImage(image,0,0,w,h);canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=(imageName.replace(/\.[^.]+$/,"")||"image")+"-optimized.jpg";link.click();URL.revokeObjectURL(url);setStatus("تصویر پردازش و ذخیره شد.");},"image/jpeg",Math.min(1,Math.max(.1,Number(quality)||.85)));
   }
-  async function generateQr(){if(!text.trim())return;try{const QRCode=(await import("qrcode")).default;setQrData(await QRCode.toDataURL(text,{width:640,margin:2,errorCorrectionLevel:"H"}));setStatus("کد QR روی دستگاه ساخته شد.");}catch{setStatus("ساخت QR انجام نشد؛ دوباره تلاش کنید.");}}\n  function printPage(){window.print();}
+  async function generateQr(){if(!text.trim())return;try{const QRCode=(await import("qrcode")).default;setQrData(await QRCode.toDataURL(text,{width:640,margin:2,errorCorrectionLevel:"H"}));setStatus("کد QR روی دستگاه ساخته شد.");}catch{setStatus("ساخت QR انجام نشد؛ دوباره تلاش کنید.");}}
+  function printPage(){window.print();}
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
