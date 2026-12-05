@@ -28,7 +28,8 @@
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
     "jspdf": "^4.0.0",
-    "tesseract.js": "^6.0.1"
+    "tesseract.js": "^6.0.1",
+    "docx": "^9.5.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
