@@ -49,6 +49,14 @@ function fixRtlPairedPunctuation(value: string) {
     .replace(/﴿([^﴿﴾\n]{1,100})﴾/gu, "﴿$1﴾");
 }
 
+// Keep numeric date tokens in left-to-right order inside RTL Word paragraphs.
+function preserveLtrDateOrder(value: string) {
+  return value.replace(
+    /(^|[^\\p{L}\\p{N}])([0-9۰-۹٠-٩]{1,4}[/.\\-][0-9۰-۹٠-٩]{1,2}[/.\\-][0-9۰-۹٠-٩]{1,4})(?=$|[^\\p{L}\\p{N}])/gu,
+    (_match, prefix: string, date: string) => prefix + "\\u200e" + date + "\\u200e"
+  );
+}
+
 function isPersianLetter(value: string) {
   return /[\u0600-\u06ff]/u.test(value);
 }
@@ -93,7 +101,7 @@ function lineFromItems(items: any[]): ExtractedLine | null {
       const gap = previous.x - (segment.x + segment.width);
       const fontSize = Math.max(6, Math.min(previous.fontSize, segment.fontSize));
       // Geometry is only a fallback when no explicit space item exists.
-      const threshold = Math.max(2, fontSize * 0.22);
+      const threshold = Math.max(3, fontSize * 0.32);
       const punctuation = /^[،؛:!؟,.%)\]}»]/u.test(raw);
       const openingPunctuation = /[(\[{«]$/u.test(text);
       const hasExistingSpace = /\s$/u.test(text) || /^\s/u.test(raw);
@@ -142,7 +150,7 @@ function getLineCells(line: ExtractedLine): ExtractedSegment[] {
     // Keep explicit PDF whitespace. Only infer a separator for a clearly
     // measurable gap when PDF.js did not emit a separate whitespace item.
     const hasExplicitSpace: boolean = /\s$/u.test(current.text) || /^\s/u.test(segment.text);
-    const inferredSpace: string = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
+    const inferredSpace: string = !hasExplicitSpace && gap > Math.max(3.5, segment.fontSize * 0.34) ? " " : "";
     current = {
       ...current,
       text: current.text + inferredSpace + segment.text,
@@ -240,7 +248,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
                 bidirectional: true,
                 alignment: AlignmentType.RIGHT,
                 children: [new TextRun({
-                  text: normalizeText(cell.text),
+                  text: preserveLtrDateOrder(normalizeText(cell.text)),
                   font: { name: font },
                   size: Math.max(18, Math.min(28, Math.round(cell.fontSize * 2))),
                   bold: cell.bold
@@ -267,7 +275,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
         spacing: { after: heading ? 160 : 90, before: heading ? 100 : 0 },
         keepNext: heading,
         children: [new TextRun({
-          text: line.text,
+          text: preserveLtrDateOrder(line.text),
           font: { name: font },
           size: Math.max(18, Math.min(36, Math.round(line.fontSize * 2))),
           bold: heading || line.bold || large
