@@ -1,20 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  poweredByHeader: false,
-  async headers() {
-    return [
-      {
-        source: "/(.*)",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          { key: "X-DNS-Prefetch-Control", value: "on" }
-        ]
-      }
-    ];
-  }
+  // All current routes are generated at build time. The same static bundle
+  // powers Cloudflare Pages and the fully offline Capacitor Android app.
+  output: "export",
+  trailingSlash: true,
+  poweredByHeader: false
 };
 
 export default nextConfig;
