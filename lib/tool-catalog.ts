@@ -1,0 +1,49 @@
+export type ToolMode =
+  | "percentage" | "loan" | "unit" | "average" | "age" | "text" | "invoice"
+  | "planner" | "resume" | "image" | "qr" | "file" | "ai";
+
+export type ToolEntry = {
+  id: string; title: string; description: string; icon: string; href: string;
+  mode: ToolMode; online: boolean; group: string; status: "ready" | "integration";
+};
+
+export const toolCatalog: ToolEntry[] = [
+  { id:"percentage-calculator",title:"محاسبه درصد",description:"درصد یک عدد، سهم درصدی، درصد تغییر و اختلاف دو عدد",icon:"％",href:"/tools/percentage-calculator",mode:"percentage",online:false,group:"محاسبات",status:"ready" },
+  { id:"loan-calculator",title:"محاسبه اقساط وام",description:"قسط ماهانه، سود کل و جدول بازپرداخت وام",icon:"💳",href:"/tools/loan-calculator",mode:"loan",online:false,group:"محاسبات",status:"ready" },
+  { id:"unit-converter",title:"تبدیل واحد",description:"تبدیل طول، وزن، دما، حجم، مساحت، سرعت، زمان و داده",icon:"⇄",href:"/tools/unit-converter",mode:"unit",online:false,group:"محاسبات",status:"ready" },
+  { id:"average-calculator",title:"محاسبه معدل",description:"محاسبه معدل وزنی بر اساس نمره و تعداد واحد",icon:"🎓",href:"/tools/average-calculator",mode:"average",online:false,group:"محاسبات",status:"ready" },
+  { id:"age-calculator",title:"محاسبه سن",description:"محاسبه فاصله زمانی بین تاریخ تولد و امروز",icon:"🎂",href:"/tools/age-calculator",mode:"age",online:false,group:"محاسبات",status:"ready" },
+  { id:"qr-code-generator",title:"ساخت QR Code",description:"تبدیل متن و لینک به کد QR قابل ذخیره",icon:"▦",href:"/tools/qr-code-generator",mode:"qr",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"invoice-builder",title:"فاکتورساز",description:"ساخت فاکتور، محاسبه جمع اقلام و چاپ یا ذخیره PDF",icon:"🧾",href:"/tools/invoice",mode:"invoice",online:false,group:"اسناد و فرم‌ها",status:"ready" },
+  { id:"resume-builder",title:"رزومه‌ساز",description:"ساخت رزومه با اطلاعات تماس، تحصیلات، مهارت و سوابق",icon:"📋",href:"/tools/resume-builder",mode:"resume",online:false,group:"اسناد و فرم‌ها",status:"ready" },
+  { id:"student-council-poster",title:"پوستر انتخابات شورای دانش‌آموزی",description:"ساخت پوستر ساده و آماده چاپ با مشخصات نامزد",icon:"🗳️",href:"/tools/student-council-poster",mode:"resume",online:false,group:"اسناد و فرم‌ها",status:"ready" },
+  { id:"weekly-study-plan",title:"برنامه درس هفتگی",description:"تنظیم برنامه هفتگی مطالعه و چاپ آن",icon:"📚",href:"/tools/weekly-study-plan",mode:"planner",online:false,group:"اسناد و فرم‌ها",status:"ready" },
+  { id:"cybercafe-form-builder",title:"فرم‌ساز کافی‌نت",description:"ساخت فرم اطلاعات مشتری و چاپ یا کپی پاسخ‌ها",icon:"📝",href:"/tools/form-builder",mode:"planner",online:false,group:"اسناد و فرم‌ها",status:"ready" },
+  { id:"pdf-manager",title:"مدیریت PDF",description:"مرکز دسترسی به ابزارهای ادغام، تقسیم و تبدیل PDF",icon:"🗂️",href:"/tools/pdf-manager",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-merge",title:"ادغام PDF",description:"ترکیب چند فایل PDF در یک سند",icon:"🔗",href:"/tools/pdf-manager/merge-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-split",title:"تقسیم PDF",description:"استخراج صفحات یا بازه صفحات از PDF",icon:"✂️",href:"/tools/pdf-manager/split-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-compress",title:"کاهش حجم PDF",description:"بهینه‌سازی و کاهش حجم فایل PDF",icon:"🗜️",href:"/tools/pdf-manager/compress-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"image-to-pdf",title:"عکس به PDF",description:"تبدیل چند تصویر به یک فایل PDF",icon:"🖼️",href:"/tools/pdf-manager/image-to-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-to-image",title:"PDF به عکس",description:"تبدیل صفحات PDF به تصویر",icon:"🖼️",href:"/tools/pdf-manager/pdf-to-image",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-scan-enhancer",title:"بهبود اسکن PDF",description:"برش، صاف‌کردن و اصلاح نور اسناد اسکن‌شده",icon:"📑",href:"/tools/pdf-manager/highlight-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-watermark-remover",title:"حذف واترمارک PDF",description:"حذف واترمارک‌های ساختاری پشتیبانی‌شده در PDF",icon:"🧽",href:"/tools/pdf-manager/remove-watermark",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"pdf-to-word",title:"PDF به Word",description:"تبدیل PDF متنی یا اسکن‌شده به سند Word",icon:"📄",href:"/tools/pdf-to-word",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"image-pdf-to-text",title:"عکس و PDF به متن (OCR)",description:"استخراج متن فارسی و انگلیسی از تصویر و PDF",icon:"🔎",href:"/tools/ocr",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"image-manager",title:"مدیریت عکس",description:"تغییر اندازه، فشرده‌سازی، تبدیل فرمت و چرخش تصاویر",icon:"📷",href:"/tools/image-manager",mode:"image",online:false,group:"فایل و محتوا",status:"ready" },
+  { id:"video-manager",title:"مدیریت ویدیو",description:"برش، فشرده‌سازی، تغییر اندازه و تبدیل ویدیو",icon:"🎬",href:"/tools/video-manager",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
+  { id:"ai-profile",title:"پروفایل هوش مصنوعی",description:"مدیریت پروفایل و دسترسی ابزارهای هوشمند",icon:"🔐",href:"/tools/ai-profile",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"official-letter-ai",title:"تدوین نامه اداری",description:"تدوین و بازنویسی نامه رسمی با هوش مصنوعی",icon:"✉️",href:"/tools/official-letter",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"text-to-speech-ai",title:"تبدیل متن به صوت",description:"تبدیل متن فارسی و انگلیسی به گفتار طبیعی",icon:"🔊",href:"/tools/text-to-speech",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"thesis-idea-ai",title:"ایده پایان‌نامه",description:"ایده‌پردازی و توسعه موضوعات پژوهشی",icon:"🎓",href:"/tools/thesis-idea",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"writing-correction-ai",title:"اصلاح نگارش متن",description:"اصلاح نگارشی و روان‌سازی متن فارسی",icon:"✍️",href:"/tools/text-corrector",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-image-studio",title:"ساخت و ویرایش تصویر",description:"ساخت تصویر از متن و ویرایش تصویر مرجع",icon:"🎨",href:"/tools/ai-image",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-video-studio",title:"ساخت ویدیو",description:"تولید ویدیوی کوتاه از توضیح متنی",icon:"🎞️",href:"/tools/ai-video",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-music-studio",title:"ساخت موسیقی",description:"تولید موسیقی در سبک و حال‌وهوای دلخواه",icon:"🎵",href:"/tools/ai-music",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-documents",title:"مدیریت اسناد هوشمند",description:"خلاصه‌سازی، استخراج نکات و پرسش‌وپاسخ اسناد",icon:"📑",href:"/tools/ai-documents",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-study",title:"آموزش و حل سؤال",description:"حل تشریحی و توضیح مرحله‌به‌مرحله مسائل",icon:"🧠",href:"/tools/ai-study",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-prompt",title:"پرامپت‌ساز",description:"تبدیل ایده خام به پرامپت حرفه‌ای",icon:"✨",href:"/tools/ai-prompt",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" }
+];
+
+export function getToolByPath(path: string) {
+  return toolCatalog.find((tool) => tool.href === path);
+}
