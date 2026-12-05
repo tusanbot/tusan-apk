@@ -5,7 +5,8 @@
 ## معماری
 - وب: Next.js + React + TypeScript + Tailwind CSS
 - اندروید: Capacitor؛ رابط و منطق ابزارها تا حد ممکن مشترک
-- میزبانی وب هدف: Vercel
+- میزبانی وب: Cloudflare Pages (خروجی استاتیک)
+- حساب Cloudflare: حساب مستقل app؛ پروژه آزمایشی `tusan-tools-preview`
 - ساخت APK/AAB: فقط GitHub Actions
 - مخزن مرجع ابزارها: https://github.com/tusanbot/website (فقط خواندنی)
 
@@ -68,4 +69,10 @@ npx cap add android
 npx cap sync android
 ```
 
-متغیر محیطی CAPACITOR_SERVER_URL باید به آدرس Production برنامه وب اشاره کند. ساخت اندروید از workflow دستی GitHub Actions انجام می‌شود.
+### خروجی استاتیک، Cloudflare و اندروید آفلاین
+- Next.js با `output: export` خروجی استاتیک در پوشه `out/` می‌سازد؛ مسیرها با `trailingSlash` به‌صورت پوشه‌ای تولید می‌شوند تا روی Pages و Capacitor قابل سرو باشند.
+- Cloudflare Pages project آزمایشی `tusan-tools-preview` ساخته شده است. هیچ دامنه اختصاصی یا اتصال به سایت اصلی انجام نشده است.
+- رابط و ابزارهای آفلاین داخل APK بسته‌بندی می‌شوند؛ `CAPACITOR_SERVER_URL` استفاده نمی‌شود و اجرای اصلی برنامه به اینترنت وابسته نیست.
+- CI بعد از build وجود `out/index.html` را بررسی می‌کند.
+- انتشار Preview فقط با workflow دستی `.github/workflows/cloudflare-preview.yml` انجام می‌شود. برای فعال‌کردن آن، در GitHub repository secrets مقدار `CLOUDFLARE_API_TOKEN` (با دسترسی Cloudflare Pages:Edit برای همین حساب) و در repository variables مقدار `CLOUDFLARE_ACCOUNT_ID` قرار داده شود. این workflow فقط روی شاخه Pages به نام `preview` منتشر می‌کند؛ شاخه production برابر `main` است و deploy خودکار production فعال نشده است.
+- ساخت APK آزمایشی از workflow دستی `Build Android` با گزینه `debug` انجام می‌شود؛ خروجی در GitHub Actions Artifacts قرار می‌گیرد. ساخت Release نیازمند keystore و secrets امضای اندروید است.
