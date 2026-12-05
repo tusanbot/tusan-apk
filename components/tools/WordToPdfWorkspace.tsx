@@ -29,7 +29,8 @@ export default function WordToPdfWorkspace(){
    const [{renderAsync},html2canvas]=await Promise.all([import("docx-preview"),import("html2canvas").then(m=>m.default)]);
    setMessage("در حال بازسازی صفحات و قالب‌بندی سند...");
    await renderAsync(await file.arrayBuffer(),host,host,{
-    className:"tusan-docx-preview",
+    className:"docx",
+    paginate:true,
     inWrapper:true,
     breakPages:true,
     ignoreLastRenderedPageBreak:false,
@@ -39,6 +40,7 @@ export default function WordToPdfWorkspace(){
     renderEndnotes:true,
     renderComments:false,
     renderChanges:false,
+    renderAltChunks:false,
     useBase64URL:true
    });
    await document.fonts.ready;
