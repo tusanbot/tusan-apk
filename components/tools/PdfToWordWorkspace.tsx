@@ -212,9 +212,11 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
       const cells = tableStart.get(index);
       if (preserveTables && cells) {
         const wordRows: TableRow[] = [];
+        let wordColumnCount = 1;
         while (index < page.lines.length) {
           const rowCells = tableStart.get(index);
           if (!rowCells) break;
+          wordColumnCount = Math.max(wordColumnCount, rowCells.length);
           wordRows.push(new TableRow({
             children: rowCells.map((cell) => new TableCell({
               width: { size: 100 / Math.max(1, rowCells.length), type: WidthType.PERCENTAGE },
@@ -235,7 +237,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
         children.push(new Table({
           rows: wordRows,
           width: { size: 100, type: WidthType.PERCENTAGE },
-          columnWidths: Array(Math.max(...wordRows.map((row) => row.root.length || 1))).fill(100 / Math.max(...wordRows.map((row) => row.root.length || 1)))
+          columnWidths: Array(wordColumnCount).fill(100 / wordColumnCount)
         }));
         continue;
       }
