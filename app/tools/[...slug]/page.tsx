@@ -4,6 +4,7 @@ import ToolWorkspace from "@/components/tools/ToolWorkspace";
 import PdfToolsWorkspace from "@/components/tools/PdfToolsWorkspace";
 import OcrWorkspace from "@/components/tools/OcrWorkspace";
 import PdfToWordWorkspace from "@/components/tools/PdfToWordWorkspace";
+import WordToPdfWorkspace from "@/components/tools/WordToPdfWorkspace";
 import { getToolByPath, toolCatalog } from "@/lib/tool-catalog";
 
 type Props={params:Promise<{slug:string[]}>};
@@ -20,6 +21,7 @@ export default async function ToolPage({params}:Props){
   if(!tool)return notFound();
   if (tool.href === "/tools/ocr") return <OcrWorkspace/>;
   if (tool.href === "/tools/pdf-to-word") return <PdfToWordWorkspace/>;
+  if (tool.href === "/tools/word-to-pdf") return <WordToPdfWorkspace/>;
   if (tool.href.startsWith("/tools/pdf-manager")) return <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><PdfToolsWorkspace path={tool.href}/></main>;
   return <ToolWorkspace tool={tool}/>;
 }
