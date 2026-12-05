@@ -45,7 +45,7 @@ export default function WordToPdfWorkspace(){
    const pages=Array.from(host.querySelectorAll<HTMLElement>(".docx"));
    if(!pages.length)throw new Error("صفحه‌ای از سند Word قابل بازسازی نیست؛ از معتبر بودن فایل DOCX مطمئن شوید.");
    if(pages.length>MAX_PAGES)throw new Error("این نسخه حداکثر ۱۰۰ صفحه را در هر نوبت تبدیل می‌کند.");
-   const output=new jsPDF({orientation:"portrait",unit:"pt",format:"a4",compress:true});
+   let output:jsPDF|null=null;
    const margin=24;
    for(let index=0;index<pages.length;index++){
     const page=pages[index];
@@ -64,7 +64,7 @@ export default function WordToPdfWorkspace(){
     const landscape=canvas.width>canvas.height;
     const pageWidth=landscape?842:595.28;
     const pageHeight=landscape?595.28:842;
-    if(index>0)output.addPage(landscape?"a4":"a4",landscape?"landscape":"portrait");
+    if(!output)output=new jsPDF({orientation:landscape?"landscape":"portrait",unit:"pt",format:"a4",compress:true});else output.addPage("a4",landscape?"landscape":"portrait");
     const availableWidth=pageWidth-margin*2;
     const availableHeight=pageHeight-margin*2;
     const scale=Math.min(availableWidth/canvas.width,availableHeight/canvas.height);
@@ -74,6 +74,7 @@ export default function WordToPdfWorkspace(){
     canvas.width=1;canvas.height=1;
    }
    setProgress(100);
+   if(!output)throw new Error("هیچ صفحه‌ای برای ساخت PDF وجود ندارد.");
    const base=file.name.replace(/\.docx$/i,"").trim()||"document";
    output.save(base+".pdf");
    setMessage("تبدیل "+fa(pages.length)+" صفحه انجام شد. چیدمان و تصاویر تا حد پشتیبانی مرورگر بازسازی شده‌اند؛ خروجی تصویری است و متن PDF قابل انتخاب یا جست‌وجو نیست.");
