@@ -1,18 +1,10 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-const serverUrl = process.env.CAPACITOR_SERVER_URL?.trim();
-
 const config: CapacitorConfig = {
   appId: "ir.tusancn.tools",
   appName: "ابزارهای توسن",
-  webDir: "public",
-  server: serverUrl
-    ? {
-        url: serverUrl,
-        cleartext: false,
-        androidScheme: "https"
-      }
-    : undefined,
+  // Next.js static export. No remote server URL: the app ships with its web UI.
+  webDir: "out",
   plugins: {
     SplashScreen: {
       launchShowDuration: 1200,
