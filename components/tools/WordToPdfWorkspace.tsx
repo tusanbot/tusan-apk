@@ -1,0 +1,101 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Download, FileText, Loader2, Upload } from "lucide-react";
+import { jsPDF } from "jspdf";
+
+const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
+const MAX_FILE_SIZE=25*1024*1024;
+const MAX_PAGES=100;
+
+export default function WordToPdfWorkspace(){
+ const inputRef=useRef<HTMLInputElement>(null);
+ const [file,setFile]=useState<File|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [progress,setProgress]=useState(0);
+ const [message,setMessage]=useState("");
+ const [error,setError]=useState("");
+
+ async function convert(){
+  if(!file||busy)return;
+  setBusy(true);setProgress(0);setError("");setMessage("در حال آماده‌سازی سند Word...");
+  const host=document.createElement("div");
+  host.dir="auto";
+  host.style.cssText="position:fixed;left:-12000px;top:0;width:max-content;max-width:none;background:#fff;color:#111;z-index:-1;overflow:visible;";
+  document.body.appendChild(host);
+  try{
+   if(file.size>MAX_FILE_SIZE)throw new Error("حجم فایل بیشتر از ۲۵ مگابایت است.");
+   if(!file.name.toLowerCase().endsWith(".docx"))throw new Error("این نسخه فقط از فایل DOCX پشتیبانی می‌کند. فایل DOC قدیمی را ابتدا در Word با فرمت DOCX ذخیره کنید.");
+   const [{renderAsync},html2canvas]=await Promise.all([import("docx-preview"),import("html2canvas").then(m=>m.default)]);
+   setMessage("در حال بازسازی صفحات و قالب‌بندی سند...");
+   await renderAsync(await file.arrayBuffer(),host,host,{
+    className:"tusan-docx-preview",
+    inWrapper:true,
+    breakPages:true,
+    ignoreLastRenderedPageBreak:false,
+    renderHeaders:true,
+    renderFooters:true,
+    renderFootnotes:true,
+    renderEndnotes:true,
+    renderComments:false,
+    renderChanges:false,
+    useBase64URL:true
+   });
+   await document.fonts.ready;
+   const pages=Array.from(host.querySelectorAll<HTMLElement>(".docx"));
+   if(!pages.length)throw new Error("صفحه‌ای از سند Word قابل بازسازی نیست؛ از معتبر بودن فایل DOCX مطمئن شوید.");
+   if(pages.length>MAX_PAGES)throw new Error("این نسخه حداکثر ۱۰۰ صفحه را در هر نوبت تبدیل می‌کند.");
+   const output=new jsPDF({orientation:"portrait",unit:"pt",format:"a4",compress:true});
+   const margin=24;
+   for(let index=0;index<pages.length;index++){
+    const page=pages[index];
+    setMessage("در حال تبدیل صفحه "+fa(index+1)+" از "+fa(pages.length));
+    setProgress(Math.round(index/pages.length*100));
+    const canvas=await html2canvas(page,{
+     backgroundColor:"#ffffff",
+     scale:2,
+     useCORS:false,
+     allowTaint:false,
+     logging:false,
+     windowWidth:Math.max(page.scrollWidth,page.offsetWidth),
+     windowHeight:Math.max(page.scrollHeight,page.offsetHeight)
+    });
+    if(canvas.width<2||canvas.height<2)throw new Error("ساخت تصویر صفحه "+fa(index+1)+" ناموفق بود.");
+    const landscape=canvas.width>canvas.height;
+    const pageWidth=landscape?842:595.28;
+    const pageHeight=landscape?595.28:842;
+    if(index>0)output.addPage(landscape?"a4":"a4",landscape?"landscape":"portrait");
+    const availableWidth=pageWidth-margin*2;
+    const availableHeight=pageHeight-margin*2;
+    const scale=Math.min(availableWidth/canvas.width,availableHeight/canvas.height);
+    const width=canvas.width*scale,height=canvas.height*scale;
+    const x=(pageWidth-width)/2,y=(pageHeight-height)/2;
+    output.addImage(canvas.toDataURL("image/jpeg",0.94),"JPEG",x,y,width,height,undefined,"FAST");
+    canvas.width=1;canvas.height=1;
+   }
+   setProgress(100);
+   const base=file.name.replace(/\.docx$/i,"").trim()||"document";
+   output.save(base+".pdf");
+   setMessage("تبدیل "+fa(pages.length)+" صفحه انجام شد. چیدمان و تصاویر تا حد پشتیبانی مرورگر بازسازی شده‌اند؛ خروجی تصویری است و متن PDF قابل انتخاب یا جست‌وجو نیست.");
+  }catch(cause){
+   setError(cause instanceof Error?cause.message:"تبدیل فایل Word ناموفق بود.");
+   setMessage("");
+  }finally{
+   host.remove();
+   setBusy(false);
+  }
+ }
+
+ return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl px-4 py-8">
+  <header className="mb-6 rounded-3xl bg-[#082337] p-6 text-white"><span className="text-2xl">📄</span><h1 className="mt-3 text-2xl font-black">تبدیل Word به PDF</h1><p className="mt-2 text-sm leading-7 text-slate-300">بازسازی صفحات DOCX و ساخت PDF در مرورگر؛ فایل شما به سرور ارسال نمی‌شود و ابزار پس از بارگذاری اولیه کتابخانه‌ها آفلاین کار می‌کند.</p></header>
+  <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
+   <button type="button" disabled={busy} onClick={()=>inputRef.current?.click()} className="flex min-h-36 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center disabled:opacity-50"><Upload size={28}/><strong className="mt-2 break-all">{file?file.name:"انتخاب فایل Word"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">DOCX · حداکثر ۲۵ مگابایت</span></button>
+   <input ref={inputRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={busy} onChange={e=>{const selected=e.target.files?.[0]??null;setFile(selected);setMessage("");setError("");e.target.value="";}}/>
+   <button type="button" disabled={!file||busy} onClick={()=>void convert()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">{busy?<Loader2 size={18} className="animate-spin"/>:<Download size={18}/>}تبدیل و دریافت PDF</button>
+   {busy&&<div className="mt-4"><div className="mb-2 flex justify-between text-xs"><span>{message}</span><span>{fa(progress)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{width:progress+"%"}}/></div></div>}
+   {message&&!busy&&<p aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{message}</p>}
+   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-7 text-red-800">{error}</p>}
+   <div className="mt-5 space-y-2 text-xs leading-6 text-[var(--text-muted)]"><p>• پردازش فایل کاملاً محلی است؛ هیچ سندی بارگذاری نمی‌شود.</p><p>• نسخه فعلی DOCX را پشتیبانی می‌کند؛ فایل DOC قدیمی پشتیبانی نمی‌شود.</p><p>• برای حفظ ظاهر صفحه، هر صفحه به تصویر در PDF تبدیل می‌شود؛ متن خروجی قابل انتخاب و جست‌وجو نیست.</p><p>• فونت‌های نصب‌نشده، نمودارها، SmartArt و بعضی اجزای پیچیده ممکن است دقیقاً مانند Word نمایش داده نشوند. برای نتیجه بهتر، فونت‌های سند باید روی دستگاه موجود باشند.</p><p>• حداکثر ۱۰۰ صفحه و ۲۵ مگابایت در هر تبدیل.</p></div>
+  </section>
+ </main>;
+}
