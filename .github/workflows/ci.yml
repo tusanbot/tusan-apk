@@ -1,5 +1,5 @@
 name: Web CI
-# Manual dispatch is enabled for connector-authored commits.
+# Validates the web workspace and locally bundled tool engines.
 
 on:
   workflow_dispatch:
