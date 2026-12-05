@@ -18,6 +18,8 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    env:
+      CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,7 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -45,13 +46,9 @@ jobs:
       - name: Validate remote web application URL
         run: |
           test -n "$CAPACITOR_SERVER_URL" || { echo "Set repository variable CAPACITOR_SERVER_URL to the Vercel production URL." >&2; exit 1; }
-        env:
-          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
 
       - name: Add Android platform
         run: npx cap add android
-        env:
-          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
 
       - name: Sync Capacitor
         run: npx cap sync android
