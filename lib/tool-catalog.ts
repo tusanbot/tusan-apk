@@ -33,7 +33,7 @@ export const toolCatalog: ToolEntry[] = [
   { id:"image-pdf-to-text",title:"عکس و PDF به متن (OCR)",description:"استخراج متن فارسی و انگلیسی از تصویر و PDF؛ دریافت اولیه مدل و سپس پردازش محلی",icon:"🔎",href:"/tools/ocr",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"image-manager",title:"مدیریت عکس",description:"تغییر اندازه، فشرده‌سازی، تبدیل فرمت و چرخش تصاویر",icon:"📷",href:"/tools/image-manager",mode:"image",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"video-manager",title:"مدیریت ویدیو",description:"برش، فشرده‌سازی، تغییر اندازه و تبدیل ویدیو",icon:"🎬",href:"/tools/video-manager",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
-  { id:"ai-profile",title:"پروفایل هوش مصنوعی",description:"مدیریت پروفایل و دسترسی ابزارهای هوشمند",icon:"🔐",href:"/tools/ai-profile",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
+  { id:"ai-profile",title:"پروفایل هوش مصنوعی",description:"مدیریت حساب مستقل اپلیکیشن و کلید شخصی Groq",icon:"🔐",href:"/tools/ai-profile",mode:"ai",online:true,group:"هوش مصنوعی",status:"ready" },
   { id:"official-letter-ai",title:"تدوین نامه اداری",description:"تدوین و بازنویسی نامه رسمی با هوش مصنوعی",icon:"✉️",href:"/tools/official-letter",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
   { id:"text-to-speech-ai",title:"تبدیل متن به صوت",description:"تبدیل متن فارسی و انگلیسی به گفتار طبیعی",icon:"🔊",href:"/tools/text-to-speech",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
   { id:"thesis-idea-ai",title:"ایده پایان‌نامه",description:"ایده‌پردازی و توسعه موضوعات پژوهشی",icon:"🎓",href:"/tools/thesis-idea",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
