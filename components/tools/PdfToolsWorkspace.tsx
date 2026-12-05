@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { jsPDF } from "jspdf";
@@ -19,8 +19,9 @@ function UploadBox({accept,multiple,onFiles,children}:{accept:string;multiple?:b
 export default function PdfToolsWorkspace({path}:{path:string}){
  const mode=useMemo(()=>getMode(path),[path]);
  const [files,setFiles]=useState<Entry[]>([]),[start,setStart]=useState("1"),[end,setEnd]=useState("1"),[pageCount,setPageCount]=useState(0),[preset,setPreset]=useState("balanced"),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[preview,setPreview]=useState<string[]>([]);
+ useEffect(()=>()=>{preview.forEach(url=>URL.revokeObjectURL(url))},[preview]);
  const title=mode==="merge"?"ادغام PDF":mode==="split"?"تقسیم PDF":mode==="compress"?"کاهش حجم PDF":mode==="image-to-pdf"?"تبدیل عکس به PDF":mode==="pdf-to-image"?"تبدیل PDF به عکس":mode==="highlight"?"بهبود اسکن PDF":mode==="remove-watermark"?"حذف واترمارک PDF":"مدیریت PDF";
- const add=(incoming:File[])=>{const accepted=incoming.filter(f=>mode==="image-to-pdf"?f.type.startsWith("image/"):(f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf")));if(!accepted.length){setError(mode==="image-to-pdf"?"فایل تصویری معتبر انتخاب کنید.":"فقط فایل PDF انتخاب کنید.");return;}setError("");setMessage("");setPreview([]);setFiles(old=>mode==="merge"||mode==="image-to-pdf"?[...old,...accepted.map(file=>({file,id:crypto.randomUUID()}))]:[{file:accepted[0],id:crypto.randomUUID()}]);};
+ const add=(incoming:File[])=>{const accepted=incoming.filter(f=>mode==="image-to-pdf"?f.type.startsWith("image/"):(f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf")));if(!accepted.length){setError(mode==="image-to-pdf"?"فایل تصویری معتبر انتخاب کنید.":"فقط فایل PDF انتخاب کنید.");return;}setError("");setMessage("");setPreview([]);setFiles(old=>mode==="merge"||mode==="image-to-pdf"?[...old,...accepted.map(file=>({file,id:crypto.randomUUID()}))]:[{file:accepted[0],id:crypto.randomUUID()}]);if(mode==="split")void inspect(accepted[0]);};
  const clear=()=>{setFiles([]);setPageCount(0);setStart("1");setEnd("1");setMessage("");setError("");setPreview([])};
  const remove=(id:string)=>setFiles(old=>old.filter(x=>x.id!==id));
  const move=(index:number,delta:number)=>setFiles(old=>{const next=[...old],to=index+delta;if(to<0||to>=next.length)return old;[next[index],next[to]]=[next[to],next[index]];return next;});
