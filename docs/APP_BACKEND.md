@@ -26,9 +26,10 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 
 1. Create/select the dedicated Supabase project for this app.
 2. Apply the SQL migration in `supabase/migrations`.
-3. Set the Edge Function secrets.
-4. Deploy `supabase/functions/ai-gateway/index.ts` with JWT verification enabled.
-5. Configure only the public project URL and publishable/anon key in the app client.
+3. In the Supabase Data API settings, expose the `public` schema so the app profile and subscription tables can be reached. The credential table remains protected by revoked client grants and RLS.
+4. Set the Edge Function secrets.
+5. Deploy `supabase/functions/ai-gateway/index.ts` with JWT verification enabled.
+6. Configure only the public project URL and publishable/anon key in the app client as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Never add the service-role key or encryption secret to app build variables.
 
 ## Deliberate limitations
 
