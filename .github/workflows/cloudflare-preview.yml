@@ -2,6 +2,8 @@ name: Deploy Cloudflare Preview
 
 on:
   workflow_dispatch:
+  push:
+    branches: [preview]
 
 permissions:
   contents: read
