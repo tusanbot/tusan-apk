@@ -121,24 +121,41 @@ function lineFromItems(items: any[]): ExtractedLine | null {
 function getLineCells(line: ExtractedLine): ExtractedSegment[] {
   const cells: ExtractedSegment[] = [];
   let current: ExtractedSegment | null = null;
+  const finishCurrent = () => {
+    if (current) cells.push({ ...current, text: normalizeText(current.text) });
+  };
+
   for (const segment of line.segments) {
     if (!current) {
-      const hasExplicitSpace = /\\s$/u.test(current.text) || /^\\s/u.test(segment.text);
-      const inferredSpace = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
-      current = {
-        ...current,
-        text: normalizeText(current.text + inferredSpace + segment.text),
-        x: Math.min(current.x, segment.x),
-        width: Math.max(current.x + current.width, segment.x + segment.width) - Math.min(current.x, segment.x),
-        fontSize: (current.fontSize + segment.fontSize) / 2,
-        bold: current.bold || segment.bold
-      };
+      current = { ...segment };
+      continue;
     }
+
+    const gap = Number(current.x) - (Number(segment.x) + Number(segment.width));
+    const threshold = Math.max(8, Math.min(current.fontSize, segment.fontSize) * 1.15);
+    if (gap > threshold) {
+      finishCurrent();
+      current = { ...segment };
+      continue;
+    }
+
+    // Keep explicit PDF whitespace. Only infer a separator for a clearly
+    // measurable gap when PDF.js did not emit a separate whitespace item.
+    const hasExplicitSpace = /\\s$/u.test(current.text) || /^\\s/u.test(segment.text);
+    const inferredSpace = !hasExplicitSpace && gap > Math.max(2.5, segment.fontSize * 0.24) ? " " : "";
+    current = {
+      ...current,
+      text: current.text + inferredSpace + segment.text,
+      x: Math.min(current.x, segment.x),
+      width: Math.max(current.x + current.width, segment.x + segment.width) - Math.min(current.x, segment.x),
+      fontSize: (current.fontSize + segment.fontSize) / 2,
+      bold: current.bold || segment.bold
+    };
   }
-  if (current) cells.push(current);
+
+  finishCurrent();
   return cells;
 }
-
 function detectTableRows(lines: ExtractedLine[]) {
   const rows = lines.map((line) => ({ line, cells: getLineCells(line) }));
   const candidates: typeof rows = [];
