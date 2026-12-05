@@ -8,6 +8,21 @@ import { getAppSupabase } from "@/lib/supabase/client";
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null };
 
+async function gatewayErrorMessage(error: unknown, fallback: string): Promise<string> {
+  if (error && typeof error === "object" && "context" in error) {
+    const context = (error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      try {
+        const payload = await context.clone().json() as GatewayResult;
+        if (typeof payload.error === "string" && payload.error.trim()) return payload.error;
+      } catch {
+        // Fall through to the SDK error message.
+      }
+    }
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
 export default function AiProfileWorkspace() {
   const [configured, setConfigured] = useState(true);
   const [user, setUser] = useState<User | null>(null);
@@ -111,7 +126,7 @@ export default function AiProfileWorkspace() {
       setApiKey("");
       setNotice("کلید Groq اعتبارسنجی و به‌صورت رمزگذاری‌شده ذخیره شد.");
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "ثبت کلید انجام نشد.");
+      setNotice(await gatewayErrorMessage(error, "ثبت کلید انجام نشد."));
     } finally { setBusy(false); }
   }
 
@@ -122,7 +137,7 @@ export default function AiProfileWorkspace() {
     const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_key" } });
     const result = (data ?? {}) as GatewayResult;
     setModels([]); setSelectedModel(""); setFingerprint("");
-    setNotice(error ? (result.error || error.message) : "کلید ذخیره‌شده حذف شد.");
+    setNotice(error ? (result.error || await gatewayErrorMessage(error, "حذف کلید انجام نشد.")) : "کلید ذخیره‌شده حذف شد.");
     setBusy(false);
   }
 
@@ -132,7 +147,7 @@ export default function AiProfileWorkspace() {
     setBusy(true); setNotice("");
     const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "models" } });
     const result = (data ?? {}) as GatewayResult;
-    if (error || result.error) setNotice(result.error || error?.message || "دریافت مدل‌ها انجام نشد.");
+    if (error || result.error) setNotice(result.error || await gatewayErrorMessage(error, "دریافت مدل‌ها انجام نشد."));
     else {
       setModels(result.models ?? []);
       setSelectedModel(result.models?.includes(selectedModel) ? selectedModel : result.models?.[0] ?? "");
@@ -149,7 +164,7 @@ export default function AiProfileWorkspace() {
       body: { action: "chat", model: selectedModel, messages: [{ role: "user", content: prompt.trim() }], maxTokens: 1200 },
     });
     const result = (data ?? {}) as GatewayResult;
-    if (error || result.error) setNotice(result.error || error?.message || "پاسخی دریافت نشد.");
+    if (error || result.error) setNotice(result.error || await gatewayErrorMessage(error, "پاسخی دریافت نشد."));
     else setAnswer(result.content ?? "");
     setBusy(false);
   }
