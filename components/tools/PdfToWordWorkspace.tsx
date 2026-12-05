@@ -120,7 +120,7 @@ function getLineCells(line: ExtractedLine): ExtractedSegment[] {
       current = { ...segment };
       continue;
     }
-    const gap = current.x - (segment.x + segment.width);
+    const gap: number = Number(current.x) - (Number(segment.x) + Number(segment.width));
     const threshold = Math.max(8, Math.min(current.fontSize, segment.fontSize) * 1.15);
     if (gap > threshold) {
       cells.push(current);
