@@ -30,7 +30,6 @@ export default function WordToPdfWorkspace(){
    setMessage("در حال بازسازی صفحات و قالب‌بندی سند...");
    await renderAsync(await file.arrayBuffer(),host,host,{
     className:"docx",
-    paginate:true,
     inWrapper:true,
     breakPages:true,
     ignoreLastRenderedPageBreak:false,
