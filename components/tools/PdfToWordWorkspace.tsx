@@ -167,10 +167,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
       index++;
     }
   }
-  return new Document({
-    styles: { default: { document: { run: { font: font, size: 20 } }, paragraph: { run: { font: font } } } },
-    sections: [{ properties: {}, children }]
-  });
+  return new Document({ sections: [{ properties: {}, children }] });
 }
 
 export default function PdfToWordWorkspace() {
