@@ -42,11 +42,9 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Configure remote web application URL
-        if: env.CAPACITOR_SERVER_URL == ''
+      - name: Validate remote web application URL
         run: |
-          echo "CAPACITOR_SERVER_URL must point to the deployed Vercel application." >&2
-          exit 1
+          test -n "$CAPACITOR_SERVER_URL" || { echo "Set repository variable CAPACITOR_SERVER_URL to the Vercel production URL." >&2; exit 1; }
         env:
           CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
 
@@ -57,8 +55,6 @@ jobs:
 
       - name: Sync Capacitor
         run: npx cap sync android
-        env:
-          CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
