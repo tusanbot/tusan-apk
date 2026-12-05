@@ -25,7 +25,7 @@ export const toolCatalog: ToolEntry[] = [
   { id:"pdf-compress",title:"کاهش حجم PDF",description:"بهینه‌سازی و کاهش حجم فایل PDF",icon:"🗜️",href:"/tools/pdf-manager/compress-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"image-to-pdf",title:"عکس به PDF",description:"تبدیل چند تصویر به یک فایل PDF",icon:"🖼️",href:"/tools/pdf-manager/image-to-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"pdf-to-image",title:"PDF به عکس",description:"تبدیل صفحات PDF به تصویر",icon:"🖼️",href:"/tools/pdf-manager/pdf-to-image",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
-  { id:"pdf-scan-enhancer",title:"بهبود اسکن PDF",description:"افزایش کنتراست و خوانایی صفحات اسکن‌شده؛ خروجی تصویری",icon:"📑",href:"/tools/pdf-manager/highlight-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
+  { id:"pdf-scan-enhancer",title:"بهبود اسکن PDF",description:"بهبود کنتراست، چرخش و برش صفحات اسکن‌شده؛ خروجی تصویری",icon:"📑",href:"/tools/pdf-manager/highlight-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"pdf-watermark-remover",title:"حذف واترمارک PDF",description:"حذف واترمارک‌های ساختاری پشتیبانی‌شده در PDF",icon:"🧽",href:"/tools/pdf-manager/remove-watermark",mode:"file",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"speech-to-text",title:"تبدیل گفتار به متن",description:"تبدیل گفتار به متن با سرویس تشخیص گفتار مرورگر؛ وابسته به اینترنت",icon:"🎙️",href:"/tools/speech-to-text",mode:"ai",online:true,group:"هوش مصنوعی",status:"integration" },
   { id:"word-to-pdf",title:"Word به PDF",description:"تبدیل فایل Word به PDF با حفظ ساختار سند",icon:"📄",href:"/tools/word-to-pdf",mode:"file",online:false,group:"فایل و محتوا",status:"integration" },
