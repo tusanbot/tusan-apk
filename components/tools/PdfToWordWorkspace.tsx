@@ -97,7 +97,7 @@ async function extractPdf(file: File, onProgress: (value: number, message: strin
     onProgress(Math.round((pageNumber - 1) / pdf.numPages * 100), "در حال تحلیل صفحه " + fa(pageNumber) + " از " + fa(pdf.numPages));
     const page = await pdf.getPage(pageNumber);
     const content = await page.getTextContent({ includeMarkedContent: false });
-    const raw = content.items.filter((item: any) => typeof item.str === "string" && item.str.trim());
+    const raw = content.items.filter((item: any) => typeof item.str === "string" && item.str.trim()) as any[];
     const buckets: any[][] = [];
     for (const item of raw) {
       const y = Number(item.transform?.[5] ?? 0);
