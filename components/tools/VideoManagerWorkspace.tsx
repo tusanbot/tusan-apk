@@ -67,15 +67,19 @@ export default function VideoManagerWorkspace(){
    const stream=new MediaStream(tracks);
    const chunks:BlobPart[]=[];
    const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(rate*1000000)});
+   const stopRecorder=()=>{if(recorder.state!=="inactive")recorder.stop();};
    const stopped=new Promise<Blob>((resolve,reject)=>{
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
     recorder.onerror=()=>reject(new Error("ضبط خروجی ناموفق بود."));
     recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));
    });
+   video.addEventListener("ended",stopRecorder,{once:true});
    recorder.start(500);
    await video.play();
    const draw=()=>{
-    if(!video||video.paused||video.ended)return;
+    if(!video)return;
+    if(video.ended){stopRecorder();return;}
+    if(video.paused){stopRecorder();return;}
     ctx.drawImage(video,0,0,targetWidth,targetHeight);
     setProgress(Math.min(100,Math.round((video.currentTime-from)/(to-from)*100)));
     if(video.currentTime>=to){video.pause();if(recorder.state!=="inactive")recorder.stop();return;}
@@ -83,6 +87,7 @@ export default function VideoManagerWorkspace(){
    };
    draw();
    const blob=await stopped;
+   video.removeEventListener("ended",stopRecorder);
    stream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());videoStream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());
    if(!blob.size)throw new Error("فایل خروجی خالی است؛ دوباره تلاش کنید.");
    const resultUrl=URL.createObjectURL(blob);setOutputUrl(resultUrl);setOutputSize(blob.size);setProgress(100);setMessage("پردازش تمام شد. خروجی WebM آماده دریافت است.");
