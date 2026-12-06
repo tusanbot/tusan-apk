@@ -21,7 +21,25 @@ export default function PdfToolsWorkspace({path}:{path:string}){
  const [files,setFiles]=useState<Entry[]>([]),[start,setStart]=useState("1"),[end,setEnd]=useState("1"),[pageCount,setPageCount]=useState(0),[preset,setPreset]=useState("balanced"),[rotation,setRotation]=useState(0),[cropTop,setCropTop]=useState(0),[cropRight,setCropRight]=useState(0),[cropBottom,setCropBottom]=useState(0),[cropLeft,setCropLeft]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[preview,setPreview]=useState<string[]>([]);
  useEffect(()=>()=>{preview.forEach(url=>URL.revokeObjectURL(url))},[preview]);
  const title=mode==="merge"?"ادغام PDF":mode==="split"?"تقسیم PDF":mode==="compress"?"کاهش حجم PDF":mode==="image-to-pdf"?"تبدیل عکس به PDF":mode==="pdf-to-image"?"تبدیل PDF به عکس":mode==="highlight"?"بهبود اسکن PDF":mode==="remove-watermark"?"حذف واترمارک PDF":"مدیریت PDF";
- const add=(incoming:File[])=>{const accepted=incoming.filter(f=>mode==="image-to-pdf"?f.type.startsWith("image/"):(f.type==="application/pdf"||f.name.toLowerCase().endsWith(".pdf")));if(!accepted.length){setError(mode==="image-to-pdf"?"فایل تصویری معتبر انتخاب کنید.":"فقط فایل PDF انتخاب کنید.");return;}setError("");setMessage("");setPreview([]);setFiles(old=>mode==="merge"||mode==="image-to-pdf"?[...old,...accepted.map(file=>({file,id:crypto.randomUUID()}))]:[{file:accepted[0],id:crypto.randomUUID()}]);if(mode==="split")void inspect(accepted[0]);};
+ const add=(incoming:File[])=>{
+  const accepted=incoming.filter(file=>{
+   const isImage=file.type==="image/jpeg"||file.type==="image/png";
+   const isPdf=file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf");
+   return mode==="image-to-pdf" ? isImage&&file.size>0&&file.size<=30*1024*1024 : isPdf&&file.size>0&&file.size<=100*1024*1024;
+  });
+  if(!accepted.length){setError(mode==="image-to-pdf"?"فقط JPG یا PNG معتبر تا سقف ۳۰ مگابایت انتخاب کنید.":"فقط PDF معتبر تا سقف ۱۰۰ مگابایت انتخاب کنید.");return;}
+  setError("");setMessage("");setPreview([]);
+  setFiles(old=>{
+   if(mode==="merge"||mode==="image-to-pdf"){
+    const remaining=Math.max(0,30-old.length),selected=accepted.slice(0,remaining);
+    if(!selected.length){setError("حداکثر ۳۰ فایل را می‌توانید هم‌زمان پردازش کنید.");return old;}
+    if(selected.length<accepted.length)setError("به‌دلیل محدودیت تعداد، بخشی از فایل‌ها اضافه نشدند.");
+    return [...old,...selected.map(file=>({file,id:crypto.randomUUID()}))];
+   }
+   return [{file:accepted[0],id:crypto.randomUUID()}];
+  });
+  if(mode==="split")void inspect(accepted[0]);
+ };
  const clear=()=>{setFiles([]);setPageCount(0);setStart("1");setEnd("1");setRotation(0);setCropTop(0);setCropRight(0);setCropBottom(0);setCropLeft(0);setMessage("");setError("");setPreview([])};
  const remove=(id:string)=>setFiles(old=>old.filter(x=>x.id!==id));
  const move=(index:number,delta:number)=>setFiles(old=>{const next=[...old],to=index+delta;if(to<0||to>=next.length)return old;[next[index],next[to]]=[next[to],next[index]];return next;});
@@ -35,7 +53,10 @@ export default function PdfToolsWorkspace({path}:{path:string}){
     const output=await PDFDocument.create();for(const entry of files){const source=await PDFDocument.load(await entry.file.arrayBuffer());const pages=await output.copyPages(source,source.getPageIndices());pages.forEach(page=>output.addPage(page));}
     const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-merged.pdf");setMessage("فایل‌های PDF با حفظ ترتیب انتخاب‌شده ادغام شدند.");
    }else if(mode==="split"){
-    const source=await PDFDocument.load(await files[0].file.arrayBuffer());const total=source.getPageCount();const from=Math.max(1,Math.min(total,Number(start)||1));const to=Math.max(from,Math.min(total,Number(end)||total));
+    const source=await PDFDocument.load(await files[0].file.arrayBuffer());const total=source.getPageCount();
+    const from=Number(start),to=Number(end);
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to>total)throw new Error("بازه صفحات معتبر نیست؛ شماره شروع و پایان باید عدد صحیح و در محدوده تعداد صفحات فایل باشند.");
+
     const output=await PDFDocument.create();const pages=await output.copyPages(source,Array.from({length:to-from+1},(_,i)=>from-1+i));pages.forEach(page=>output.addPage(page));
     const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-pages-"+from+"-"+to+".pdf");setMessage(fa(to-from+1)+" صفحه استخراج شد.");
    }else if(mode==="image-to-pdf"){
