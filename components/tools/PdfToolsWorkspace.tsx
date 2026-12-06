@@ -29,15 +29,12 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   });
   if(!accepted.length){setError(mode==="image-to-pdf"?"فقط JPG یا PNG معتبر تا سقف ۳۰ مگابایت انتخاب کنید.":"فقط PDF معتبر تا سقف ۱۰۰ مگابایت انتخاب کنید.");return;}
   setError("");setMessage("");setPreview([]);
-  setFiles(old=>{
-   if(mode==="merge"||mode==="image-to-pdf"){
-    const remaining=Math.max(0,30-old.length),selected=accepted.slice(0,remaining);
-    if(!selected.length){setError("حداکثر ۳۰ فایل را می‌توانید هم‌زمان پردازش کنید.");return old;}
-    if(selected.length<accepted.length)setError("به‌دلیل محدودیت تعداد، بخشی از فایل‌ها اضافه نشدند.");
-    return [...old,...selected.map(file=>({file,id:crypto.randomUUID()}))];
-   }
-   return [{file:accepted[0],id:crypto.randomUUID()}];
-  });
+  if(mode==="merge"||mode==="image-to-pdf"){
+   const remaining=Math.max(0,30-files.length),selected=accepted.slice(0,remaining);
+   if(!selected.length){setError("حداکثر ۳۰ فایل را می‌توانید هم‌زمان پردازش کنید.");return;}
+   if(selected.length<accepted.length)setError("به‌دلیل محدودیت تعداد، بخشی از فایل‌ها اضافه نشدند.");
+   setFiles([...files,...selected.map(file=>({file,id:crypto.randomUUID()}))]);
+  }else setFiles([{file:accepted[0],id:crypto.randomUUID()}]);
   if(mode==="split")void inspect(accepted[0]);
  };
  const clear=()=>{setFiles([]);setPageCount(0);setStart("1");setEnd("1");setRotation(0);setCropTop(0);setCropRight(0);setCropBottom(0);setCropLeft(0);setMessage("");setError("");setPreview([])};
