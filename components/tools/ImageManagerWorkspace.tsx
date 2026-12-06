@@ -74,7 +74,7 @@ export default function ImageManagerWorkspace() {
   }
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
-    <header className="rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><ImageIcon size={28}/><h1 className="mt-4 text-2xl font-black">مدیریت عکس</h1><p className="mt-2 text-sm leading-7 text-slate-300">تغییر اندازه، تبدیل فرمت، فشرده‌سازی، چرخش و آینه‌ای‌کردن چند تصویر؛ همه پردازش‌ها روی دستگاه انجام می‌شوند.</p></header>
+    <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><button type="button" onClick={()=>window.history.back()} className="tool-back-link">← بازگشت</button><ImageIcon size={28}/><h1 className="mt-4 text-2xl font-black">مدیریت عکس</h1><p className="mt-2 text-sm leading-7 text-slate-300">تغییر اندازه، تبدیل فرمت، فشرده‌سازی، چرخش و آینه‌ای‌کردن چند تصویر؛ همه پردازش‌ها روی دستگاه انجام می‌شوند.</p></header>
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
       <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
       <button onClick={()=>inputRef.current?.click()} className="flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5"><Upload size={26}/><strong className="mt-2">انتخاب یک یا چند تصویر</strong><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WEBP · حداکثر ۳۰ مگابایت برای هر فایل</span></button>
