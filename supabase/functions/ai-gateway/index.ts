@@ -239,11 +239,13 @@ Deno.serve(async (req: Request) => {
       const model = typeof body.model === "string" ? body.model.trim() : "";
       const input = typeof body.input === "string" ? body.input.trim() : "";
       const voice = typeof body.voice === "string" ? body.voice.trim() : "";
-      if (!model || !/(tts|orpheus)/i.test(model) || !input || input.length > 5000 || !voice || voice.length > 80) {
+      if (!model || !/^canopylabs\\/orpheus-(v1-english|arabic-saudi)$/.test(model) || !input || input.length > (model.includes("arabic") ? 200 : 5000) || !voice || voice.length > 80) {
         return json({ error: "مدل، متن یا شناسه صدای انتخاب‌شده معتبر نیست." }, 400);
       }
       const available = await groqModels(apiKey);
       if (!available.includes(model)) return json({ error: "مدل تبدیل متن به گفتار در کلید شما فعال نیست." }, 400);
+      const validVoices = model.includes("arabic") ? ["Abdullah", "Fahad", "Sultan", "Lulwa", "Noura", "Aisha"] : ["troy", "hannah", "austin"];
+      if (!validVoices.includes(voice)) return json({ error: "صدای انتخاب‌شده برای این مدل معتبر نیست." }, 400);
       const upstream = await fetch("https://api.groq.com/openai/v1/audio/speech", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -269,6 +271,10 @@ Deno.serve(async (req: Request) => {
       const messages = body.messages;
       if (!model || model.length > 120 || !Array.isArray(messages) || messages.length < 1 || messages.length > 40) {
         return json({ error: "مدل یا پیام‌های ارسالی معتبر نیستند." }, 400);
+      }
+      const available = await groqModels(apiKey);
+      if (!available.includes(model) || /(whisper|tts|orpheus|prompt-guard)/i.test(model)) {
+        return json({ error: "مدل انتخاب‌شده برای تولید متن در دسترس یا سازگار نیست." }, 400);
       }
       const safeMessages = messages.map((message: unknown) => {
         if (!message || typeof message !== "object") throw new Error("ساختار پیام معتبر نیست.");
