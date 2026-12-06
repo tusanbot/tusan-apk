@@ -56,8 +56,11 @@ export default function VideoManagerWorkspace(){
   try{
    canvas.width=targetWidth;canvas.height=targetHeight;
    const ctx=canvas.getContext("2d");if(!ctx)throw new Error("امکان پردازش تصویر وجود ندارد.");
-   video.pause();video.currentTime=from;
-   await new Promise<void>((resolve,reject)=>{const done=()=>{video.removeEventListener("seeked",done);resolve();};video.addEventListener("seeked",done,{once:true});video.addEventListener("error",()=>reject(new Error("خواندن ویدیو ناموفق بود.")),{once:true});});
+   video.pause();
+   if(Math.abs(video.currentTime-from)>.05){
+    video.currentTime=from;
+    await new Promise<void>((resolve,reject)=>{const done=()=>resolve();video.addEventListener("seeked",done,{once:true});video.addEventListener("error",()=>reject(new Error("خواندن ویدیو ناموفق بود.")),{once:true});});
+   }
    const videoStream=captureVideo.call(video);
    const canvasStream=canvas.captureStream(30);
    const tracks=[...canvasStream.getVideoTracks(),...(mute?[]:videoStream.getAudioTracks())];
