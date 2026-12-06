@@ -48,7 +48,7 @@ export default function VideoManagerWorkspace(){
   const targetHeight=Math.max(1,Math.round(video.videoHeight*targetWidth/video.videoWidth));
   const rate=Math.max(.3,Math.min(20,Number(bitrate)||2.5));
   if(to<=from){setError("زمان پایان باید از زمان شروع بیشتر باشد.");return;}
-  if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof video.captureStream!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
+  const captureVideo=(video as HTMLVideoElement & {captureStream?:()=>MediaStream}).captureStream;\n  if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof captureVideo!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   if(!mime){setError("کدک WebM در این مرورگر پشتیبانی نمی‌شود.");return;}
   setBusy(true);setProgress(0);setError("");setMessage("در حال آماده‌سازی خروجی WebM...");
@@ -57,7 +57,7 @@ export default function VideoManagerWorkspace(){
    const ctx=canvas.getContext("2d");if(!ctx)throw new Error("امکان پردازش تصویر وجود ندارد.");
    video.pause();video.currentTime=from;
    await new Promise<void>((resolve,reject)=>{const done=()=>{video.removeEventListener("seeked",done);resolve();};video.addEventListener("seeked",done,{once:true});video.addEventListener("error",()=>reject(new Error("خواندن ویدیو ناموفق بود.")),{once:true});});
-   const videoStream=video.captureStream();
+   const videoStream=captureVideo.call(video);
    const canvasStream=canvas.captureStream(30);
    const tracks=[...canvasStream.getVideoTracks(),...(mute?[]:videoStream.getAudioTracks())];
    const stream=new MediaStream(tracks);
@@ -79,7 +79,7 @@ export default function VideoManagerWorkspace(){
    };
    draw();
    const blob=await stopped;
-   stream.getTracks().forEach(t=>t.stop());videoStream.getTracks().forEach(t=>t.stop());
+   stream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());videoStream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());
    if(!blob.size)throw new Error("فایل خروجی خالی است؛ دوباره تلاش کنید.");
    const resultUrl=URL.createObjectURL(blob);setOutputUrl(resultUrl);setOutputSize(blob.size);setProgress(100);setMessage("پردازش تمام شد. خروجی WebM آماده دریافت است.");
   }catch(e){setError(e instanceof Error?e.message:"پردازش ویدیو ناموفق بود.");}
