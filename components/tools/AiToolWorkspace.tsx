@@ -214,7 +214,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const options = chatModels;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
       <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
       <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isAzureSpeechTool ? `پردازش آنلاین با ${speechProvider === "ditfa" ? "Ditfa" : "Azure Speech"}` : "پردازش آنلاین با Groq"}</span></div>
       <h1 className="mt-4 text-2xl font-black">{tool.title}</h1>
