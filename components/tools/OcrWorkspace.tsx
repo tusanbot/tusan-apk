@@ -51,6 +51,9 @@ export default function OcrWorkspace() {
     let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | undefined = undefined;
     try {
       worker=await createWorker(language,1,{
+        workerPath:"/ocr/worker.min.js",
+        corePath:"/ocr",
+        workerBlobURL:false,
         langPath:"https://tessdata.projectnaptha.com/4.0.0",
         cachePath:"tusan-ocr-v6-4.0.0",
         cacheMethod:"write",
@@ -99,7 +102,7 @@ export default function OcrWorkspace() {
         setText(result.data.text);
         setProgress(100);
       }
-      setMessage("استخراج متن انجام شد. داده زبان در حافظه محلی مرورگر (IndexedDB) ذخیره می‌شود و در استفاده‌های بعدی معمولاً دوباره دانلود نمی‌شود.");
+      setMessage("استخراج متن انجام شد. موتور OCR همراه برنامه اجرا شد و مدل زبان در حافظه محلی مرورگر (IndexedDB) ذخیره می‌شود؛ در استفاده‌های بعدی معمولاً نیازی به اینترنت نیست.");
     }catch(cause){
       setError(cause instanceof Error?cause.message:"استخراج متن ناموفق بود. اتصال اینترنت، فضای ذخیره‌سازی و فرمت فایل را بررسی کنید.");
       setMessage("");
@@ -167,7 +170,7 @@ export default function OcrWorkspace() {
       {message&&<p aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{message}</p>}
       {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-7 text-red-800">{error}</p>}
       {text!==""&&<div className="mt-5"><label className="block text-sm font-bold">متن استخراج‌شده<textarea dir="auto" value={text} onChange={e=>setText(e.target.value)} rows={12} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>void copyText()} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 text-sm font-bold"><Copy size={16}/>کپی متن</button><button type="button" onClick={downloadText} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white"><Download size={16}/>دریافت TXT</button><button type="button" onClick={()=>void downloadWord()} className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] px-4 text-sm font-bold"><FileType2 size={16}/>دریافت Word</button></div></div>}
-      <p className="mt-5 text-xs leading-6 text-[var(--text-muted)]">در اجرای نخست، موتور OCR و داده زبان دریافت می‌شوند. داده زبان در حافظه محلی مرورگر (IndexedDB) نگهداری می‌شود؛ پس از دریافت کامل فایل‌های موردنیاز، پردازش فایل بدون ارسال آن به سرور انجام می‌شود. پاک‌کردن داده‌های سایت یا نصب مجدد برنامه ممکن است نیاز به دریافت دوباره داشته باشد.</p>
+      <p className="mt-5 text-xs leading-6 text-[var(--text-muted)]">موتور OCR و فایل‌های اجرایی آن همراه برنامه نصب می‌شوند. فقط مدل زبان در اولین استفاده دریافت و در حافظه محلی مرورگر (IndexedDB) ذخیره می‌شود؛ پس از دریافت موفق مدل، OCR بدون اینترنت و بدون ارسال فایل به سرور کار می‌کند. پاک‌کردن داده‌های سایت یا نصب مجدد برنامه ممکن است نیاز به دریافت دوباره داشته باشد.</p>
     </section>
   </main>;
 }
