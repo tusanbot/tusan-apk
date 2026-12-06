@@ -21,6 +21,27 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [models, setModels] = useState<string[]>([]);
   const [model, setModel] = useState("");
   const [input, setInput] = useState("");
+  const [letterRecipient, setLetterRecipient] = useState("");
+  const [letterSender, setLetterSender] = useState("");
+  const [letterSubject, setLetterSubject] = useState("");
+  const [letterType, setLetterType] = useState("درخواست");
+  const [letterTone, setLetterTone] = useState("رسمی و محترمانه");
+  const [researchField, setResearchField] = useState("");
+  const [researchLevel, setResearchLevel] = useState("کارشناسی ارشد");
+  const [researchInterests, setResearchInterests] = useState("");
+  const [researchMethod, setResearchMethod] = useState("پیشنهاد روش مناسب");
+  const [researchConstraints, setResearchConstraints] = useState("");
+  const [correctionTone, setCorrectionTone] = useState("حفظ لحن فعلی");
+  const [correctionScope, setCorrectionScope] = useState("اصلاح کامل املا، دستور و نشانه‌گذاری");
+  const [documentTask, setDocumentTask] = useState("خلاصه‌سازی ساختاریافته");
+  const [documentFocus, setDocumentFocus] = useState("");
+  const [studySubject, setStudySubject] = useState("");
+  const [studyLevel, setStudyLevel] = useState("متوسطه");
+  const [studyStyle, setStudyStyle] = useState("توضیح مرحله‌به‌مرحله");
+  const [promptGoal, setPromptGoal] = useState("");
+  const [promptPlatform, setPromptPlatform] = useState("مدل زبانی عمومی");
+  const [promptFormat, setPromptFormat] = useState("ساختاریافته");
+  const [promptConstraints, setPromptConstraints] = useState("");
   const [output, setOutput] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,14 +88,43 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
+  function buildPrompt() {
+    const source = input.trim();
+    const lines: string[] = [];
+    switch (tool.id) {
+      case "official-letter-ai":
+        lines.push("نوع نامه: " + letterType, "گیرنده: " + (letterRecipient || "مشخص نشده"), "فرستنده: " + (letterSender || "مشخص نشده"), "موضوع: " + (letterSubject || "با توجه به شرح درخواست تعیین شود"), "لحن: " + letterTone, "شرح درخواست و اطلاعات واقعی:", source, "نامه را با موضوع، متن، درخواست روشن، پایان‌بندی و محل امضا آماده کن. اطلاعات نامعلوم را داخل کروشه مشخص کن.");
+        break;
+      case "thesis-idea-ai":
+        lines.push("رشته/حوزه: " + researchField, "مقطع: " + researchLevel, "علاقه‌مندی‌ها: " + researchInterests, "روش ترجیحی: " + researchMethod, "محدودیت‌ها: " + researchConstraints, "شرح بیشتر: " + source, "حداقل ۵ موضوع محدود و قابل اجرا پیشنهاد بده و برای هرکدام مسئله، پرسش، نوآوری احتمالی، روش، داده موردنیاز و ریسک اجرا را بنویس. منبع ساختگی نده.");
+        break;
+      case "writing-correction-ai":
+        lines.push("دامنه اصلاح: " + correctionScope, "لحن خروجی: " + correctionTone, "متن برای اصلاح:", source, "ابتدا نسخه نهایی را کامل ارائه کن؛ سپس تغییرات مهم را خلاصه کن.");
+        break;
+      case "ai-documents":
+        lines.push("نوع تحلیل: " + documentTask, "تمرکز ویژه: " + (documentFocus || "تمام نکات مهم"), "متن سند:", source, "اطلاعات را فقط از متن استخراج کن، موارد ناموجود را حدس نزن و اعداد/تاریخ‌ها/تعهدات را دقیق نقل کن.");
+        break;
+      case "ai-study":
+        lines.push("درس یا موضوع: " + studySubject, "سطح آموزشی: " + studyLevel, "سبک آموزش: " + studyStyle, "سؤال یا مبحث:", source, "راه‌حل را متناسب با سطح مخاطب مرحله‌به‌مرحله توضیح بده و در پایان پاسخ نهایی و یک تمرین مشابه ارائه کن.");
+        break;
+      case "ai-prompt":
+        lines.push("هدف پرامپت: " + (promptGoal || source), "پلتفرم مقصد: " + promptPlatform, "قالب خروجی مطلوب: " + promptFormat, "محدودیت‌ها: " + promptConstraints, "زمینه و جزئیات تکمیلی: " + source, "یک پرامپت کامل با نقش، هدف، زمینه، ورودی‌ها، مراحل، محدودیت‌ها و قالب خروجی بساز.");
+        break;
+      default:
+        return source;
+    }
+    return lines.join("\n");
+  }
+
   async function runText() {
-    if (!supabase || !input.trim()) return;
+    const prompt = buildPrompt();
+    if (!supabase || !prompt.trim()) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
         body: { action: "chat", model, messages: [
           { role: "system", content: instructions[tool.id] ?? "به فارسی دقیق، روشن و کاربردی پاسخ بده." },
-          { role: "user", content: input.trim() },
+          { role: "user", content: prompt },
         ], maxTokens: 2400 },
       });
       const result = (data ?? {}) as Result;
@@ -121,6 +171,11 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const isTts = tool.id === "text-to-speech-ai";
   const isAzureSpeechTool = isStt || isTts;
   const isDocs = tool.id === "ai-documents";
+  const isLetter = tool.id === "official-letter-ai";
+  const isThesis = tool.id === "thesis-idea-ai";
+  const isCorrection = tool.id === "writing-correction-ai";
+  const isStudy = tool.id === "ai-study";
+  const isPrompt = tool.id === "ai-prompt";
   const voiceOptions = ["fa-IR-DilaraNeural", "fa-IR-FaridNeural"];
   const hasModels = isAzureSpeechTool ? (ditfaSpeechConfigured || azureSpeechConfigured) : chatModels.length > 0;
   const options = chatModels;
