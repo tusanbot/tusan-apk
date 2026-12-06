@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ToolWorkspace from "@/components/tools/ToolWorkspace";
 import AiProfileWorkspace from "@/components/tools/AiProfileWorkspace";
+import AiToolWorkspace from "@/components/tools/AiToolWorkspace";
 import PdfToolsWorkspace from "@/components/tools/PdfToolsWorkspace";
 import OcrWorkspace from "@/components/tools/OcrWorkspace";
 import PdfToWordWorkspace from "@/components/tools/PdfToWordWorkspace";
@@ -21,6 +22,7 @@ export default async function ToolPage({params}:Props){
   const {slug}=await params;const tool=getToolByPath("/tools/"+slug.join("/"));
   if(!tool)return notFound();
   if (tool.href === "/tools/ai-profile") return <AiProfileWorkspace/>;
+  if (tool.mode === "ai" && tool.status === "ready") return <AiToolWorkspace tool={tool}/>;
   if (tool.href === "/tools/ocr") return <OcrWorkspace/>;
   if (tool.href === "/tools/pdf-to-word") return <PdfToWordWorkspace/>;
   if (tool.href === "/tools/word-to-pdf") return <WordToPdfWorkspace/>;
