@@ -171,7 +171,18 @@ Deno.serve(async (req: Request) => {
     const user = await authenticatedUser(req);
     if (!user) return json({ error: "برای استفاده ابتدا وارد حساب اپلیکیشن شوید." }, 401);
 
-    const body = await req.json() as Json;
+    let formData: FormData | null = null;
+    let body: Json;
+    if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
+      formData = await req.formData();
+      body = {
+        action: formData.get("action"),
+        model: formData.get("model"),
+        language: formData.get("language"),
+      };
+    } else {
+      body = await req.json() as Json;
+    }
     const action = body.action;
 
     if (action === "save_key") {
@@ -193,6 +204,65 @@ Deno.serve(async (req: Request) => {
       return json({ models: await groqModels(credential.apiKey), fingerprint: credential.fingerprint });
     }
     const apiKey = credential.apiKey;
+
+    if (action === "transcribe") {
+      const model = typeof body.model === "string" ? body.model : "";
+      const file = formData?.get("file");
+      if (!model.startsWith("whisper-") || !(file instanceof File)) {
+        return json({ error: "مدل Whisper یا فایل صوتی معتبر انتخاب نشده است." }, 400);
+      }
+      if (file.size < 1 || file.size > 24 * 1024 * 1024) {
+        return json({ error: "حجم فایل باید کمتر از ۲۴ مگابایت باشد." }, 413);
+      }
+      const available = await groqModels(apiKey);
+      if (!available.includes(model)) return json({ error: "مدل انتخاب‌شده در کلید Groq شما فعال نیست." }, 400);
+      const upstreamForm = new FormData();
+      upstreamForm.append("file", file, file.name);
+      upstreamForm.append("model", model);
+      upstreamForm.append("response_format", "json");
+      const language = typeof body.language === "string" ? body.language.trim() : "";
+      if (language) upstreamForm.append("language", language);
+      const upstream = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: upstreamForm,
+      });
+      const result = await upstream.json();
+      if (!upstream.ok) {
+        const message = typeof result?.error?.message === "string" ? result.error.message.slice(0, 300) : "تبدیل گفتار توسط Groq ناموفق بود.";
+        return json({ error: message }, upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
+      }
+      return json({ text: typeof result.text === "string" ? result.text : "", model });
+    }
+
+    if (action === "speech") {
+      const model = typeof body.model === "string" ? body.model.trim() : "";
+      const input = typeof body.input === "string" ? body.input.trim() : "";
+      const voice = typeof body.voice === "string" ? body.voice.trim() : "";
+      if (!model || !/(tts|orpheus)/i.test(model) || !input || input.length > 5000 || !voice || voice.length > 80) {
+        return json({ error: "مدل، متن یا شناسه صدای انتخاب‌شده معتبر نیست." }, 400);
+      }
+      const available = await groqModels(apiKey);
+      if (!available.includes(model)) return json({ error: "مدل تبدیل متن به گفتار در کلید شما فعال نیست." }, 400);
+      const upstream = await fetch("https://api.groq.com/openai/v1/audio/speech", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, input, voice, response_format: "wav" }),
+      });
+      if (!upstream.ok) {
+        const detail = await upstream.text();
+        let message = "تولید گفتار توسط Groq ناموفق بود.";
+        try {
+          const parsed = JSON.parse(detail);
+          if (typeof parsed?.error?.message === "string") message = parsed.error.message.slice(0, 300);
+        } catch { /* Keep the safe fallback. */ }
+        return json({ error: message }, upstream.status >= 400 && upstream.status < 500 ? upstream.status : 502);
+      }
+      const bytes = new Uint8Array(await upstream.arrayBuffer());
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return json({ audioBase64: btoa(binary), contentType: upstream.headers.get("content-type") ?? "audio/wav", model });
+    }
 
     if (action === "chat") {
       const model = typeof body.model === "string" ? body.model.trim() : "";
