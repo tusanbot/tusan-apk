@@ -46,7 +46,7 @@ export default function ToolWorkspace({tool}:{tool:ToolEntry}) {
       <h1 className="mt-4 text-2xl font-black">{tool.title}</h1><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
-    {tool.status==="integration" ? <section className="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+    {tool.status==="disabled" ? <section className="rounded-3xl border border-slate-300 bg-slate-100 p-5 text-slate-800"><h2 className="font-black">این ابزار فعلاً غیرفعال است.</h2><p className="mt-2 text-sm leading-7">{tool.disabledReason || "ارائه‌دهنده یا مدل سازگار هنوز به اپلیکیشن متصل نشده است."}</p><p className="mt-3 text-sm leading-7">به‌محض اضافه‌شدن سرویس معتبر، ابزار از همین بخش فعال خواهد شد.</p></section> : tool.status==="integration" ? <section className="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
       <h2 className="font-black">این ابزار در فهرست برنامه ثبت شده؛ انتقال فنی آن هنوز کامل نیست.</h2>
       <p className="mt-2 text-sm leading-7">برای جلوگیری از نمایش قابلیت غیرواقعی، فعلاً عملیات اصلی فعال نشده است. در این مرحله باید کتابخانه یا سرویس وابسته، پردازش فایل، دسترسی‌ها و آزمون موبایل منتقل و بررسی شود.</p>
       {tool.online&&<p className="mt-3 flex items-center gap-2 text-sm font-bold"><Wifi size={16}/>این قابلیت پس از اتصال سرویس آنلاین و تنظیم امن کلیدهای سرور فعال می‌شود.</p>}
