@@ -43,7 +43,9 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [promptFormat, setPromptFormat] = useState("ساختاریافته");
   const [promptConstraints, setPromptConstraints] = useState("");
   const [output, setOutput] = useState("");
-  const [file, setFile] = useState<File | null>(null);\n  const [documentFile, setDocumentFile] = useState<File | null>(null);\n  const [extractingDocument, setExtractingDocument] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [extractingDocument, setExtractingDocument] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
