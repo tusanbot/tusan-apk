@@ -30,16 +30,14 @@ export default function ImageManagerWorkspace() {
     const incoming = Array.from(files);
     const supported = incoming.filter(f => ["image/jpeg", "image/png", "image/webp"].includes(f.type) && f.size > 0 && f.size <= 30 * 1024 * 1024);
     const rejected = incoming.length - supported.length;
-    setItems(old => {
-      const remaining = Math.max(0, 20 - old.length);
-      const accepted = supported.slice(0, remaining);
-      if (!accepted.length) {
-        setMessage(remaining === 0 ? "حداکثر ۲۰ تصویر را می‌توانید هم‌زمان پردازش کنید." : "فقط JPG، PNG یا WebP معتبر تا سقف ۳۰ مگابایت برای هر فایل پشتیبانی می‌شود.");
-        return old;
-      }
-      setMessage(accepted.length + " تصویر اضافه شد." + (rejected || supported.length > remaining ? " برخی فایل‌ها به‌دلیل فرمت، حجم یا محدودیت تعداد پذیرفته نشدند." : ""));
-      return [...old, ...accepted.map(file => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))];
-    });
+    const remaining = Math.max(0, 20 - items.length);
+    const accepted = supported.slice(0, remaining);
+    if (!accepted.length) {
+      setMessage(remaining === 0 ? "حداکثر ۲۰ تصویر را می‌توانید هم‌زمان پردازش کنید." : "فقط JPG، PNG یا WebP معتبر تا سقف ۳۰ مگابایت برای هر فایل پشتیبانی می‌شود.");
+      return;
+    }
+    setItems([...items, ...accepted.map(file => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))]);
+    setMessage(accepted.length + " تصویر اضافه شد." + (rejected || supported.length > remaining ? " برخی فایل‌ها به‌دلیل فرمت، حجم یا محدودیت تعداد پذیرفته نشدند." : ""));
   }
 
   async function processOne(item: ImageItem) {
