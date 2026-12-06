@@ -24,6 +24,9 @@ export default function OcrWorkspace() {
     setMessage("در حال آماده‌سازی موتور OCR؛ دریافت زبان در اجرای نخست ممکن است به اینترنت نیاز داشته باشد.");
     let worker: Awaited<ReturnType<typeof createWorker>>|undefined;
     try {
+      if(file.size>MAX_FILE_SIZE)throw new Error("حجم فایل نباید بیشتر از ۲۵ مگابایت باشد.");
+      const isPdf=file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf");
+      if(!isPdf&&!file.type.startsWith("image/"))throw new Error("فقط فایل تصویر یا PDF پشتیبانی می‌شود.");
       worker=await createWorker(language,1,{
         langPath:"https://tessdata.projectnaptha.com/4.0.0",
         cacheMethod:"write",
