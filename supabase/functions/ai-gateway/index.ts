@@ -239,7 +239,7 @@ Deno.serve(async (req: Request) => {
       const model = typeof body.model === "string" ? body.model.trim() : "";
       const input = typeof body.input === "string" ? body.input.trim() : "";
       const voice = typeof body.voice === "string" ? body.voice.trim() : "";
-      if (!model || !/^canopylabs\\/orpheus-(v1-english|arabic-saudi)$/.test(model) || !input || input.length > (model.includes("arabic") ? 200 : 5000) || !voice || voice.length > 80) {
+      if (!model || !/^canopylabs\/orpheus-(v1-english|arabic-saudi)$/.test(model) || !input || input.length > (model.includes("arabic") ? 200 : 5000) || !voice || voice.length > 80) {
         return json({ error: "مدل، متن یا شناسه صدای انتخاب‌شده معتبر نیست." }, 400);
       }
       const available = await groqModels(apiKey);
