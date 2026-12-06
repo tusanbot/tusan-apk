@@ -5,7 +5,7 @@ import { createWorker } from "tesseract.js";
 import { FileText, Loader2, Upload, Copy, Download, Trash2 } from "lucide-react";
 
 type Props = { onBack?: () => void };
-const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
+const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);\nconst MAX_FILE_SIZE=25*1024*1024;\nconst MAX_PDF_PAGES=30;
 
 export default function OcrWorkspace() {
   const [file,setFile]=useState<File|null>(null);
@@ -27,7 +27,7 @@ export default function OcrWorkspace() {
         cacheMethod:"write",
         logger:(event)=>{if(event.status==="recognizing text")setProgress(Math.round((event.progress??0)*100));}
       });
-      if(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf")) {
+      if(isPdf) {
         const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs",import.meta.url).toString();
         const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
@@ -35,7 +35,7 @@ export default function OcrWorkspace() {
         for(let i=1;i<=pdf.numPages;i++){
           setMessage("در حال استخراج متن صفحه "+fa(i)+" از "+fa(pdf.numPages));
           const page=await pdf.getPage(i);
-          const viewport=page.getViewport({scale:1.8});
+          const viewport=page.getViewport({scale:1.5});
           const canvas=document.createElement("canvas");
           canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
           const context=canvas.getContext("2d");
@@ -81,7 +81,7 @@ export default function OcrWorkspace() {
       </label>
       <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center">
         <Upload size={28} className="text-[var(--primary)]"/><strong className="mt-2">{file?file.name:"انتخاب تصویر یا فایل PDF"}</strong>
-        <span className="mt-1 text-xs text-[var(--text-muted)]">JPG، PNG، WEBP و PDF</span>
+        <span className="mt-1 text-xs text-[var(--text-muted)]">JPG، PNG، WEBP و PDF · حداکثر ۲۵ مگابایت · PDF تا ۳۰ صفحه</span>
         <input type="file" accept="image/*,application/pdf,.pdf" className="hidden" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]??null);setText("");setError("");setMessage("");}}/>
       </label>
       <div className="mt-4 flex gap-2">
