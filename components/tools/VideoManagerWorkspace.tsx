@@ -9,7 +9,7 @@ const formatTime=(n:number)=>{const s=Math.max(0,Math.floor(n));return String(Ma
 export default function VideoManagerWorkspace(){
  const videoRef=useRef<HTMLVideoElement>(null);
  const canvasRef=useRef<HTMLCanvasElement>(null);
- const rafRef=useRef<number|null>(null);
+ const rafRef=useRef<number|null>(null);\n const urlRef=useRef("");\n const outputUrlRef=useRef("");
  const [file,setFile]=useState<File|null>(null);
  const [url,setUrl]=useState("");
  const [start,setStart]=useState("0");
@@ -25,7 +25,7 @@ export default function VideoManagerWorkspace(){
  const [outputUrl,setOutputUrl]=useState("");
  const [outputSize,setOutputSize]=useState(0);
 
- useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);},[url,outputUrl]);
+ useEffect(()=>{urlRef.current=url;},[url]);\n useEffect(()=>{outputUrlRef.current=outputUrl;},[outputUrl]);\n useEffect(()=>()=>{if(urlRef.current)URL.revokeObjectURL(urlRef.current);if(outputUrlRef.current)URL.revokeObjectURL(outputUrlRef.current);if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);},[]);
 
  function choose(f:File|null){
   if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);
