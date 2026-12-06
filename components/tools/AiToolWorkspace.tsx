@@ -46,9 +46,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         const available = Array.isArray(result.models) ? result.models : [];
         setModels(available);
         const firstChat = available.find((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
-        const firstTts = available.find((id) => /(tts|orpheus)/i.test(id));
+        const firstTts = available.find((id) => /orpheus-v1-english/i.test(id)) ?? available.find((id) => /(tts|orpheus)/i.test(id));
         const firstWhisper = available.find((id) => /whisper/i.test(id));
         setModel(tool.id === "speech-to-text" ? (firstWhisper ?? "") : tool.id === "text-to-speech-ai" ? (firstTts ?? "") : (firstChat ?? ""));
+        if (firstTts) setVoice(/arabic/i.test(firstTts) ? "Abdullah" : "troy");
       }
     });
     return () => { active = false; };
@@ -80,7 +81,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const form = new FormData();
       form.append("action", "transcribe");
       form.append("model", model);
-      form.append("language", ""); 
+      form.append("language", "fa"); 
       form.append("file", file, file.name);
       const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
       const result = (data ?? {}) as Result;
@@ -101,7 +102,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       if (error || result.error || !result.audioBase64) throw new Error(result.error || error?.message || "تولید صوت انجام نشد.");
       const binary = atob(result.audioBase64);
       const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      const blob = new Blob([bytes], { type: result.contentType || "audio/wav" });
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: result.contentType || "audio/wav" });
       setAudioUrl(URL.createObjectURL(blob));
       setOutput("فایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
@@ -111,6 +112,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const isStt = tool.id === "speech-to-text";
   const isTts = tool.id === "text-to-speech-ai";
   const isDocs = tool.id === "ai-documents";
+  const isArabicTts = /arabic/i.test(model);
+  const voiceOptions = isArabicTts ? ["Abdullah", "Fahad", "Sultan", "Lulwa", "Noura", "Aisha"] : ["troy", "hannah", "austin"];
   const hasModels = isStt ? audioModels.length > 0 : isTts ? ttsModels.length > 0 : chatModels.length > 0;
   const options = isStt ? audioModels : isTts ? ttsModels : chatModels;
 
@@ -131,8 +134,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       </div>}
       {hasModels && <label className="block text-sm font-bold">مدل فعال<select value={model} onChange={(e) => setModel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{options.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}
       {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">mp3 · wav · m4a · ogg · webm · mp4</span><input type="file" accept="audio/*,video/mp4,video/webm" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
-      <><label className="block text-sm font-bold">{isTts ? "متن برای تبدیل به گفتار" : isDocs ? "متن سند یا محتوای استخراج‌شده" : "درخواست شما"}<textarea value={input} onChange={(e) => setInput(e.target.value)} rows={isDocs ? 12 : 7} maxLength={isTts ? 5000 : 30000} placeholder={isTts ? "متن موردنظر برای خواندن..." : isDocs ? "متن سند را اینجا جای‌گذاری کنید..." : "درخواست خود را با جزئیات بنویسید..."} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label>
-      {isTts && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">زبان<select value={language} onChange={(e) => { setLanguage(e.target.value); setVoice(e.target.value === "ar" ? "taif" : "Fritz-PlayAI"); }} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option value="en">انگلیسی</option><option value="ar">عربی (لهجه سعودی، در صورت پشتیبانی مدل)</option></select></label><label className="block text-sm font-bold">شناسه صدا<input value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3" dir="ltr"/></label></div>}</>}
+      <><label className="block text-sm font-bold">{isTts ? "متن برای تبدیل به گفتار" : isDocs ? "متن سند یا محتوای استخراج‌شده" : "درخواست شما"}<textarea value={input} onChange={(e) => setInput(e.target.value)} rows={isDocs ? 12 : 7} maxLength={isTts ? (isArabicTts ? 200 : 5000) : 30000} placeholder={isTts ? "متن موردنظر برای خواندن..." : isDocs ? "متن سند را اینجا جای‌گذاری کنید..." : "درخواست خود را با جزئیات بنویسید..."} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label>
+      {isTts && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">صدا<select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{voiceOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><p className="self-end text-xs leading-6 text-[var(--text-muted)]">{isArabicTts ? "این مدل فقط عربی با لهجه سعودی تولید می‌کند؛ سقف هر درخواست ۲۰۰ نویسه است." : "این مدل برای تولید گفتار انگلیسی است و فارسی را پشتیبانی نمی‌کند."}</p></div>}</>}
       <button disabled={busy || !hasModels || (isStt ? !file : !input.trim())} onClick={isStt ? transcribe : isTts ? synthesize : runText} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 font-black text-white disabled:opacity-50">{busy ? <><LoaderCircle className="animate-spin"/>در حال پردازش...</> : <><Sparkles size={18}/>{isStt ? "تبدیل گفتار به متن" : isTts ? "تولید فایل صوتی" : "اجرای ابزار هوشمند"}</>}</button>
       {notice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-950">{notice}</p>}
       {output && <div className="rounded-2xl bg-[var(--surface-muted)] p-4"><h2 className="mb-2 font-black">نتیجه</h2><p className="whitespace-pre-wrap text-sm leading-8">{output}</p>{audioUrl && <div className="mt-3 space-y-3"><audio controls src={audioUrl} className="w-full"/><a href={audioUrl} download="tusan-speech.wav" className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</a></div>}<button onClick={() => navigator.clipboard.writeText(output)} className="mt-3 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-bold">کپی نتیجه</button></div>}
