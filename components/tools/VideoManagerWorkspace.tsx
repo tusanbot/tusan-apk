@@ -48,7 +48,8 @@ export default function VideoManagerWorkspace(){
   const targetHeight=Math.max(1,Math.round(video.videoHeight*targetWidth/video.videoWidth));
   const rate=Math.max(.3,Math.min(20,Number(bitrate)||2.5));
   if(to<=from){setError("زمان پایان باید از زمان شروع بیشتر باشد.");return;}
-  const captureVideo=(video as HTMLVideoElement & {captureStream?:()=>MediaStream}).captureStream;\n  if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof captureVideo!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
+  const captureVideo=(video as HTMLVideoElement & {captureStream?:()=>MediaStream}).captureStream;
+  if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof captureVideo!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   if(!mime){setError("کدک WebM در این مرورگر پشتیبانی نمی‌شود.");return;}
   setBusy(true);setProgress(0);setError("");setMessage("در حال آماده‌سازی خروجی WebM...");
