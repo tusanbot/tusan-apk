@@ -74,7 +74,7 @@ export default function OcrWorkspace() {
   }
 
   return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><button type="button" onClick={()=>window.history.back()} className="tool-back-link">← بازگشت</button>
       <div className="flex items-center justify-between gap-3"><span className="text-2xl">🔎</span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200">آفلاین پس از دریافت اولیه</span></div>
       <h1 className="mt-4 text-2xl font-black">تبدیل عکس و PDF به متن (OCR)</h1>
       <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن فارسی و انگلیسی از تصویر و صفحات PDF؛ پردازش فایل روی دستگاه انجام می‌شود.</p>
