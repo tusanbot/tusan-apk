@@ -26,15 +26,22 @@ const output = path.join(root, "public", "ocr");
 await mkdir(output, { recursive: true });
 await cp(workerSource, path.join(output, "worker.min.js"));
 
-const coreFiles = (await readdir(coreRoot, { withFileTypes: true }))
-  .filter((entry) => entry.isFile() && /^tesseract-core.*\.(?:js|wasm)$/.test(entry.name));
+const coreNames = (await readdir(coreRoot))
+  .filter((name) => name.startsWith("tesseract-core") && (name.endsWith(".js") || name.endsWith(".wasm")));
 
-if (!coreFiles.some((entry) => entry.name.endsWith(".wasm.js"))) {
-  throw new Error("Tesseract.js-core runtime files were not found; OCR assets cannot be bundled.");
+const requiredCore = [
+  "tesseract-core.wasm.js",
+  "tesseract-core-simd.wasm.js",
+  "tesseract-core-lstm.wasm.js",
+  "tesseract-core-simd-lstm.wasm.js"
+];
+const missing = requiredCore.filter((name) => !coreNames.includes(name));
+if (missing.length) {
+  throw new Error(`Missing Tesseract core assets in ${coreRoot}: ${missing.join(", ")}. Found: ${coreNames.join(", ") || "none"}`);
 }
 
-for (const entry of coreFiles) {
-  await cp(path.join(coreRoot, entry.name), path.join(output, entry.name));
+for (const name of coreNames) {
+  await cp(path.join(coreRoot, name), path.join(output, name));
 }
 
-console.log(`Prepared OCR worker and ${coreFiles.length} core assets in public/ocr`);
+console.log(`Prepared OCR worker and ${coreNames.length} core assets in public/ocr`);
