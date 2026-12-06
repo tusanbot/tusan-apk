@@ -1,0 +1,181 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { ToolEntry } from "@/lib/tool-catalog";
+import { Download, Plus, Printer, Trash2 } from "lucide-react";
+
+const fa = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(n);
+const parse = (s: string) => {
+  const v = s.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬,]/g, "").replace(/٫/g, ".");
+  return v.trim() === "" ? NaN : Number(v);
+};
+const days = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
+const Field = ({ label, value, onChange, type = "text", placeholder = "" }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) => <label className="block text-sm font-bold">{label}<input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 outline-none focus:border-[var(--primary)]" /></label>;
+const Area = ({ label, value, onChange, rows = 4 }: { label: string; value: string; onChange: (v: string) => void; rows?: number }) => <label className="block text-sm font-bold">{label}<textarea value={value} onChange={e => onChange(e.target.value)} rows={rows} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 leading-7 outline-none focus:border-[var(--primary)]" /></label>;
+const Select = ({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) => <label className="block text-sm font-bold">{label}<select value={value} onChange={e => onChange(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-2xl border border-[var(--border)] p-4"><h2 className="mb-4 font-black">{title}</h2>{children}</section>;
+const download = (name: string, value: string, type = "text/plain") => { const url = URL.createObjectURL(new Blob([value], { type: type + ";charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+const print = () => window.print();
+
+type Line = { title: string; qty: string; price: string };
+type FormField = { id: number; label: string; type: string; required: boolean; options: string };
+type Lesson = Record<string, string>;
+
+export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
+  const [notice, setNotice] = useState("");
+  const [seller, setSeller] = useState("کافی‌نت توسن");
+  const [buyer, setBuyer] = useState("");
+  const [sellerInfo, setSellerInfo] = useState("");
+  const [buyerInfo, setBuyerInfo] = useState("");
+  const [invoiceNo, setInvoiceNo] = useState("۱۰۰۱");
+  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
+  const [lines, setLines] = useState<Line[]>([{ title: "", qty: "1", price: "" }]);
+  const [vat, setVat] = useState("10");
+  const [discount, setDiscount] = useState("0");
+  const [payment, setPayment] = useState("");
+  const subtotal = lines.reduce((s, x) => s + Math.max(0, parse(x.qty) || 0) * Math.max(0, parse(x.price) || 0), 0);
+  const discountAmount = Math.min(subtotal, subtotal * Math.max(0, Math.min(100, parse(discount) || 0)) / 100);
+  const taxAmount = (subtotal - discountAmount) * Math.max(0, Math.min(100, parse(vat) || 0)) / 100;
+  const total = subtotal - discountAmount + taxAmount;
+
+  const [fullName, setFullName] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [city, setCity] = useState("");
+  const [summary, setSummary] = useState("");
+  const [experience, setExperience] = useState("");
+  const [education, setEducation] = useState("");
+  const [skills, setSkills] = useState("");
+  const [courses, setCourses] = useState("");
+  const [languages, setLanguages] = useState("");
+  const [website, setWebsite] = useState("");
+
+  const [candidate, setCandidate] = useState("");
+  const [school, setSchool] = useState("");
+  const [grade, setGrade] = useState("");
+  const [slogan, setSlogan] = useState("");
+  const [promises, setPromises] = useState("");
+  const [campaignContact, setCampaignContact] = useState("");
+
+  const [planTitle, setPlanTitle] = useState("برنامه مطالعه هفتگی");
+  const [planStart, setPlanStart] = useState("08:00");
+  const [planEnd, setPlanEnd] = useState("21:00");
+  const [lessons, setLessons] = useState<Lesson[]>(() => days.map(() => ({})));
+  const [formTitle, setFormTitle] = useState("فرم اطلاعات مشتری");
+  const [formDescription, setFormDescription] = useState("");
+  const [formFields, setFormFields] = useState<FormField[]>([{ id: 1, label: "نام و نام خانوادگی", type: "text", required: true, options: "" }, { id: 2, label: "شماره تماس", type: "tel", required: true, options: "" }]);
+  const [nextField, setNextField] = useState(3);
+
+  const [category, setCategory] = useState("length");
+  const [fromUnit, setFromUnit] = useState("km");
+  const [toUnit, setToUnit] = useState("m");
+  const [amount, setAmount] = useState("1");
+  const units: Record<string, { label: string; factor?: number; offset?: number }[]> = {
+    length: [{ label: "میلی‌متر", factor: .001 }, { label: "سانتی‌متر", factor: .01 }, { label: "متر", factor: 1 }, { label: "کیلومتر", factor: 1000 }, { label: "اینچ", factor: .0254 }, { label: "فوت", factor: .3048 }, { label: "مایل", factor: 1609.344 }],
+    mass: [{ label: "میلی‌گرم", factor: .000001 }, { label: "گرم", factor: .001 }, { label: "کیلوگرم", factor: 1 }, { label: "تن", factor: 1000 }, { label: "پوند", factor: .45359237 }, { label: "اونس", factor: .0283495 }],
+    area: [{ label: "متر مربع", factor: 1 }, { label: "کیلومتر مربع", factor: 1e6 }, { label: "هکتار", factor: 10000 }, { label: "جریب", factor: 1000 }, { label: "فوت مربع", factor: .092903 }],
+    volume: [{ label: "میلی‌لیتر", factor: .001 }, { label: "لیتر", factor: 1 }, { label: "متر مکعب", factor: 1000 }, { label: "گالن آمریکا", factor: 3.78541 }],
+    speed: [{ label: "متر بر ثانیه", factor: 1 }, { label: "کیلومتر بر ساعت", factor: 1 / 3.6 }, { label: "مایل بر ساعت", factor: .44704 }, { label: "گره دریایی", factor: .514444 }],
+    time: [{ label: "ثانیه", factor: 1 }, { label: "دقیقه", factor: 60 }, { label: "ساعت", factor: 3600 }, { label: "روز", factor: 86400 }, { label: "هفته", factor: 604800 }],
+    data: [{ label: "بایت", factor: 1 }, { label: "کیلوبایت", factor: 1024 }, { label: "مگابایت", factor: 1048576 }, { label: "گیگابایت", factor: 1073741824 }, { label: "ترابایت", factor: 1099511627776 }],
+    temperature: [{ label: "سلسیوس" }, { label: "فارنهایت" }, { label: "کلوین" }]
+  };
+  const convertResult = useMemo(() => {
+    const n = parse(amount); if (!Number.isFinite(n)) return NaN;
+    if (category === "temperature") {
+      const c = fromUnit === "سلسیوس" ? n : fromUnit === "فارنهایت" ? (n - 32) * 5 / 9 : n - 273.15;
+      return toUnit === "سلسیوس" ? c : toUnit === "فارنهایت" ? c * 9 / 5 + 32 : c + 273.15;
+    }
+    const a = units[category]?.find(x => x.label === fromUnit)?.factor ?? 1;
+    const b = units[category]?.find(x => x.label === toUnit)?.factor ?? 1;
+    return n * a / b;
+  }, [amount, category, fromUnit, toUnit]);
+
+  const [loanAmount, setLoanAmount] = useState("100000000");
+  const [loanRate, setLoanRate] = useState("18");
+  const [loanMonths, setLoanMonths] = useState("36");
+  const loanSchedule = useMemo(() => {
+    const p = parse(loanAmount), annual = parse(loanRate), n = Math.floor(parse(loanMonths));
+    if (!(p > 0) || !(annual >= 0) || !(n > 0) || n > 600) return [];
+    const r = annual / 1200, pay = r === 0 ? p / n : p * r / (1 - Math.pow(1 + r, -n));
+    let balance = p;
+    return Array.from({ length: n }, (_, i) => { const interest = balance * r; const principal = Math.min(balance, pay - interest); balance = Math.max(0, balance - principal); return { month: i + 1, pay: principal + interest, principal, interest, balance }; });
+  }, [loanAmount, loanRate, loanMonths]);
+
+  const [coursesRows, setCoursesRows] = useState([{ name: "", grade: "", credits: "1" }]);
+  const [scale, setScale] = useState("20");
+  const validCourses = coursesRows.filter(x => x.name.trim() && Number.isFinite(parse(x.grade)) && parse(x.grade) >= 0 && parse(x.grade) <= (parse(scale) || 20) && Number.isFinite(parse(x.credits)) && parse(x.credits) > 0);
+  const creditSum = validCourses.reduce((s, x) => s + parse(x.credits), 0);
+  const gpa = creditSum ? validCourses.reduce((s, x) => s + parse(x.grade) * parse(x.credits), 0) / creditSum : NaN;
+
+  const [birthDate, setBirthDate] = useState("");
+  const age = useMemo(() => {
+    if (!birthDate) return null;
+    const birth = new Date(birthDate + "T12:00:00"), now = new Date();
+    if (Number.isNaN(birth.getTime()) || birth > now) return null;
+    let y = now.getFullYear() - birth.getFullYear(), m = now.getMonth() - birth.getMonth(), d = now.getDate() - birth.getDate();
+    if (d < 0) { m--; d += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
+    if (m < 0) { y--; m += 12; }
+    const jalali = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "long", day: "numeric" }).format(birth);
+    return { y, m, d, jalali };
+  }, [birthDate]);
+
+  const [qrType, setQrType] = useState("text");
+  const [qrValue, setQrValue] = useState("");
+  const [qrExtra, setQrExtra] = useState("");
+  const [qrImage, setQrImage] = useState("");
+  async function makeQr() {
+    const value = qrType === "url" ? (qrValue.match(/^https?:\/\//i) ? qrValue : "https://" + qrValue)
+      : qrType === "wifi" ? "WIFI:T:WPA;S:" + qrValue.replace(/[;,:\\]/g, "\\$&") + ";P:" + qrExtra.replace(/[;,:\\]/g, "\\$&") + ";;"
+      : qrType === "email" ? "mailto:" + qrValue
+      : qrType === "phone" ? "tel:" + qrValue
+      : qrType === "sms" ? "smsto:" + qrValue + ":" + qrExtra
+      : qrValue;
+    if (!value.trim()) { setNotice("محتوای QR را وارد کنید."); return; }
+    try { const QR = (await import("qrcode")).default; setQrImage(await QR.toDataURL(value, { width: 720, margin: 3, errorCorrectionLevel: "H" })); setNotice("QR Code با موفقیت ساخته شد."); }
+    catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
+  }
+
+  const isInvoice = tool.id === "invoice-builder";
+  const isResume = tool.id === "resume-builder";
+  const isPoster = tool.id === "student-council-poster";
+  const isPlan = tool.id === "weekly-study-plan";
+  const isForm = tool.id === "cybercafe-form-builder";
+  const isUnit = tool.id === "unit-converter";
+  const isLoan = tool.id === "loan-calculator";
+  const isAverage = tool.id === "average-calculator";
+  const isAge = tool.id === "age-calculator";
+  const isQr = tool.id === "qr-code-generator";
+
+  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
+    <header className="rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><div className="text-2xl">{tool.icon}</div><h1 className="mt-3 text-2xl font-black">{tool.title}</h1><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p></header>
+
+    {isInvoice && <><Section title="مشخصات فاکتور"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام فروشنده" value={seller} onChange={setSeller}/><Field label="نام خریدار" value={buyer} onChange={setBuyer}/><Field label="شماره فاکتور" value={invoiceNo} onChange={setInvoiceNo}/><Field label="تاریخ" type="date" value={invoiceDate} onChange={setInvoiceDate}/><Area label="اطلاعات فروشنده (نشانی، تلفن، شناسه)" value={sellerInfo} onChange={setSellerInfo}/><Area label="اطلاعات خریدار" value={buyerInfo} onChange={setBuyerInfo}/></div></Section>
+      <Section title="اقلام فاکتور"><div className="space-y-3">{lines.map((x, i) => <div key={i} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_100px_140px_40px]"><Field label="شرح کالا یا خدمت" value={x.title} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,title:v}:z))}/><Field label="تعداد" value={x.qty} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,qty:v}:z))}/><Field label="قیمت واحد (تومان)" value={x.price} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,price:v}:z))}/><button aria-label="حذف ردیف" onClick={()=>setLines(old=>old.filter((_,j)=>i!==j))} className="self-end rounded-lg p-2 text-red-600"><Trash2 size={18}/></button><p className="text-xs text-[var(--text-muted)] sm:col-span-4">جمع ردیف: {fa((Math.max(0,parse(x.qty)||0))*(Math.max(0,parse(x.price)||0)))} تومان</p></div>)}</div><button onClick={()=>setLines(old=>[...old,{title:"",qty:"1",price:""}])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن قلم</button></Section>
+      <Section title="تخفیف، مالیات و پرداخت"><div className="grid gap-3 sm:grid-cols-3"><Field label="تخفیف (%)" value={discount} onChange={setDiscount}/><Field label="مالیات (%)" value={vat} onChange={setVat}/><Field label="روش پرداخت" value={payment} onChange={setPayment}/></div><div className="mt-4 space-y-2 text-sm"><p>جمع جزء: {fa(subtotal)} تومان</p><p>تخفیف: {fa(discountAmount)} تومان</p><p>مالیات: {fa(taxAmount)} تومان</p><strong className="block text-xl text-[var(--primary)]">مبلغ نهایی: {fa(total)} تومان</strong></div></Section>
+      <div className="flex gap-2 print:hidden"><button onClick={print} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={()=>download("invoice.csv",["شرح,تعداد,قیمت واحد,جمع",...lines.map(x=>[x.title,x.qty,x.price,(parse(x.qty)||0)*(parse(x.price)||0)].join(",")),"","","مبلغ نهایی,"+total].join("\n"),"text/csv")} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
+      <div className="hidden print:block"><h2>{seller}</h2><h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p></div></>}
+
+    {isResume && <><Section title="اطلاعات فردی و تماس"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/><Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/><Field label="شماره تماس" value={phone} onChange={setPhone}/><Field label="ایمیل" value={email} onChange={setEmail}/><Field label="شهر محل سکونت" value={city} onChange={setCity}/><Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/></div></Section><Section title="محتوای رزومه"><div className="space-y-3"><Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/><Area label="سوابق شغلی (سمت، سازمان، تاریخ و دستاوردها)" value={experience} onChange={setExperience}/><Area label="تحصیلات" value={education} onChange={setEducation}/><Area label="مهارت‌ها" value={skills} onChange={setSkills}/><Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/><Area label="زبان‌ها" value={languages} onChange={setLanguages}/></div></Section><button onClick={print} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>پیش‌نمایش و چاپ رزومه</button><article className="hidden print:block"><h1>{fullName}</h1><h2>{jobTitle}</h2><p>{phone} · {email} · {city} · {website}</p>{[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["مهارت‌ها",skills],["دوره‌ها",courses],["زبان‌ها",languages]].map(([h,v])=><section key={h}><h3>{h}</h3><p style={{whiteSpace:"pre-wrap"}}>{v}</p></section>)}</article></>}
+
+    {isPoster && <><Section title="مشخصات نامزد انتخابات"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={candidate} onChange={setCandidate}/><Field label="مدرسه" value={school} onChange={setSchool}/><Field label="پایه و کلاس" value={grade} onChange={setGrade}/><Field label="راه ارتباطی (اختیاری)" value={campaignContact} onChange={setCampaignContact}/></div><div className="mt-3 space-y-3"><Field label="شعار انتخاباتی" value={slogan} onChange={setSlogan}/><Area label="برنامه‌ها و وعده‌های انتخاباتی (هر مورد در یک خط)" value={promises} onChange={setPromises}/></div></Section><button onClick={print} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ پوستر</button><article className="hidden print:block border-4 border-black p-8 text-center"><h1 className="text-4xl font-black">انتخابات شورای دانش‌آموزی</h1><h2 className="mt-8 text-5xl font-black">{candidate}</h2><p className="mt-4 text-2xl">{school} · {grade}</p><h3 className="mt-8 text-3xl font-bold">{slogan}</h3><ul className="mt-8 list-disc text-right text-xl leading-10">{promises.split("\n").filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul><p className="mt-8">{campaignContact}</p></article></>}
+
+    {isPlan && <><Section title="تنظیم برنامه"><div className="grid gap-3 sm:grid-cols-3"><Field label="عنوان برنامه" value={planTitle} onChange={setPlanTitle}/><Field label="شروع روز" type="time" value={planStart} onChange={setPlanStart}/><Field label="پایان روز" type="time" value={planEnd} onChange={setPlanEnd}/></div><p className="mt-3 text-xs text-[var(--text-muted)]">برای هر روز، فعالیت‌ها را در خانه‌های جدول بنویسید. برنامه در همین دستگاه نگهداری موقت می‌شود.</p></Section><Section title="برنامه هفتگی"><div className="space-y-3">{days.map((day,i)=><div key={day} className="rounded-xl bg-[var(--surface-muted)] p-3"><h3 className="mb-2 font-black">{day}</h3><textarea value={lessons[i].tasks??""} onChange={e=>setLessons(old=>old.map((x,j)=>j===i?{...x,tasks:e.target.value}:x))} rows={3} placeholder="مثلاً ۸ تا ۹ ریاضی؛ ۹ تا ۹:۳۰ استراحت..." className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 leading-7"/></div>)}</div></Section><div className="flex gap-2 print:hidden"><button onClick={print} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ برنامه</button><button onClick={()=>download("weekly-study-plan.txt",planTitle+"\n"+days.map((d,i)=>d+"\n"+(lessons[i].tasks??"")).join("\n\n"))} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div></>}
+
+    {isForm && <><Section title="مشخصات فرم"><div className="space-y-3"><Field label="عنوان فرم" value={formTitle} onChange={setFormTitle}/><Area label="توضیحات فرم" value={formDescription} onChange={setFormDescription}/></div></Section><Section title="فیلدهای فرم"><div className="space-y-3">{formFields.map(f=><div key={f.id} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_150px_auto_auto]"><Field label="عنوان فیلد" value={f.label} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,label:v}:x))}/><Select label="نوع پاسخ" value={f.type} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,type:v}:x))} options={[["text","متن کوتاه"],["textarea","متن بلند"],["tel","شماره تماس"],["email","ایمیل"],["date","تاریخ"],["number","عدد"],["select","انتخابی"]]}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.required} onChange={e=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,required:e.target.checked}:x))}/>اجباری</label><button aria-label="حذف فیلد" onClick={()=>setFormFields(old=>old.filter(x=>x.id!==f.id))} className="self-end p-2 text-red-600"><Trash2 size={18}/></button>{f.type==="select"&&<div className="sm:col-span-4"><Field label="گزینه‌ها (با ویرگول جدا کنید)" value={f.options} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,options:v}:x))}/></div>}</div>)}</div><button onClick={()=>{setFormFields(old=>[...old,{id:nextField,label:"",type:"text",required:false,options:""}]);setNextField(x=>x+1);}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن فیلد</button></Section><Section title="پیش‌نمایش فرم"><h3 className="font-black">{formTitle}</h3><p className="mb-4 mt-1 text-sm text-[var(--text-muted)]">{formDescription}</p><div className="space-y-3">{formFields.map(f=><label key={f.id} className="block text-sm font-bold">{f.label||"فیلد بدون عنوان"} {f.required&&<span className="text-red-600">*</span>}{f.type==="textarea"?<textarea disabled rows={2} className="mt-2 w-full rounded-xl border border-[var(--border)] p-3"/>:f.type==="select"?<select disabled className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] p-3"><option>انتخاب کنید</option>{f.options.split(",").filter(Boolean).map(o=><option key={o}>{o.trim()}</option>)}</select>:<input disabled type={f.type} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] p-3"/>}</label>)}</div></Section><button onClick={()=>download("form-schema.json",JSON.stringify({title:formTitle,description:formDescription,fields:formFields},null,2),"application/json")} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Download size={17}/>دریافت ساختار فرم (JSON)</button><p className="text-xs leading-6 text-[var(--text-muted)]">این ابزار فرم قابل چاپ/تعریف فیلد می‌سازد؛ ذخیره پاسخ‌ها یا ارسال آنلاین در این نسخه فعال نیست.</p></>}
+
+    {isUnit && <Section title="تبدیل واحد"><div className="grid gap-3 sm:grid-cols-2"><Select label="دسته‌بندی" value={category} onChange={v=>{setCategory(v);const list=units[v];setFromUnit(v==="temperature"?"سلسیوس":list[0].label);setToUnit(v==="temperature"?"فارنهایت":list[1].label);}} options={[[ "length","طول"],["mass","وزن و جرم"],["area","مساحت"],["volume","حجم"],["speed","سرعت"],["time","زمان"],["data","حجم داده"],["temperature","دما"]]}/><Field label="مقدار" value={amount} onChange={setAmount}/><Select label="از واحد" value={fromUnit} onChange={setFromUnit} options={units[category].map((u,i)=>[category==="temperature"?u.label:String(i),u.label])}/><Select label="به واحد" value={toUnit} onChange={setToUnit} options={units[category].map((u,i)=>[category==="temperature"?u.label:String(i),u.label])}/></div><div className="mt-5 rounded-xl bg-[var(--surface-muted)] p-5 text-center"><p className="text-sm text-[var(--text-muted)]">نتیجه تبدیل</p><strong className="mt-2 block text-3xl text-[var(--primary)]">{Number.isFinite(convertResult)?fa(convertResult):"مقدار معتبر وارد کنید"}</strong><p className="mt-2 text-xs text-[var(--text-muted)]">{fromUnit} ← {toUnit}</p></div></Section>}
+
+    {isLoan && <><Section title="مشخصات وام"><div className="grid gap-3 sm:grid-cols-3"><Field label="مبلغ وام (تومان)" value={loanAmount} onChange={setLoanAmount}/><Field label="سود سالانه (%)" value={loanRate} onChange={setLoanRate}/><Field label="مدت (ماه)" value={loanMonths} onChange={setLoanMonths}/></div></Section>{loanSchedule.length>0?<Section title="نتیجه و جدول اقساط"><div className="grid grid-cols-2 gap-3 text-center"><div className="rounded-xl bg-[var(--surface-muted)] p-3"><p className="text-xs">قسط ماهانه</p><strong>{fa(loanSchedule[0].pay)} تومان</strong></div><div className="rounded-xl bg-[var(--surface-muted)] p-3"><p className="text-xs">کل سود</p><strong>{fa(loanSchedule.reduce((s,x)=>s+x.interest,0))} تومان</strong></div></div><div className="mt-4 max-h-96 overflow-auto"><table className="w-full text-right text-xs"><thead><tr><th className="p-2">قسط</th><th>اصل</th><th>سود</th><th>مانده</th></tr></thead><tbody>{loanSchedule.map(x=><tr key={x.month} className="border-t border-[var(--border)]"><td className="p-2">{fa(x.month)}</td><td>{fa(x.principal)}</td><td>{fa(x.interest)}</td><td>{fa(x.balance)}</td></tr>)}</tbody></table></div><button onClick={()=>download("loan-schedule.csv",["month,principal,interest,balance",...loanSchedule.map(x=>[x.month,x.principal,x.interest,x.balance].join(","))].join("\n"),"text/csv")} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white"><Download size={16}/>دریافت جدول اقساط</button></Section>:<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">مبلغ، نرخ و مدت را معتبر وارد کنید. مدت باید بین ۱ تا ۶۰۰ ماه باشد.</p>}</>}
+
+    {isAverage && <><Section title="نمرات و واحدها"><Field label="مقیاس نمره (مثلاً ۲۰ یا ۱۰۰)" value={scale} onChange={setScale}/><div className="mt-3 space-y-3">{coursesRows.map((x,i)=><div key={i} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_100px_100px_auto]"><Field label="نام درس" value={x.name} onChange={v=>setCoursesRows(old=>old.map((z,j)=>i===j?{...z,name:v}:z))}/><Field label="نمره" value={x.grade} onChange={v=>setCoursesRows(old=>old.map((z,j)=>i===j?{...z,grade:v}:z))}/><Field label="واحد" value={x.credits} onChange={v=>setCoursesRows(old=>old.map((z,j)=>i===j?{...z,credits:v}:z))}/><button onClick={()=>setCoursesRows(old=>old.filter((_,j)=>i!==j))} className="self-end p-2 text-red-600"><Trash2 size={18}/></button></div>)}</div><button onClick={()=>setCoursesRows(old=>[...old,{name:"",grade:"",credits:"1"}])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن درس</button></Section><Section title="معدل وزنی"><strong className="text-3xl text-[var(--primary)]">{Number.isFinite(gpa)?fa(gpa):"نمره معتبر وارد کنید"}</strong><p className="mt-2 text-xs text-[var(--text-muted)]">درس‌های معتبر: {fa(validCourses.length)} از {fa(coursesRows.length)} · مجموع واحد: {fa(creditSum)}</p></Section></>}
+
+    {isAge && <Section title="محاسبه سن"><Field label="تاریخ تولد" type="date" value={birthDate} onChange={setBirthDate}/>{birthDate&&<div className="mt-4 rounded-xl bg-[var(--surface-muted)] p-5 text-center">{age?<><strong className="block text-3xl text-[var(--primary)]">{fa(age.y)} سال، {fa(age.m)} ماه و {fa(age.d)} روز</strong><p className="mt-3 text-sm">تاریخ تولد در تقویم شمسی: {age.jalali}</p></>:<p role="alert">تاریخ تولد نباید در آینده باشد.</p>}</div>}<p className="mt-3 text-xs text-[var(--text-muted)]">محاسبه دقیق فاصله تقویمی انجام می‌شود؛ تاریخ ورودی از انتخابگر تاریخ دستگاه گرفته می‌شود و معادل شمسی نیز نمایش داده می‌شود.</p></Section>}
+
+    {isQr && <><Section title="نوع QR Code"><Select label="محتوا" value={qrType} onChange={setQrType} options={[["text","متن ساده"],["url","آدرس وب‌سایت"],["wifi","اتصال Wi-Fi"],["email","ایمیل"],["phone","شماره تلفن"],["sms","پیامک"]]}/><div className="mt-3 space-y-3">{qrType==="wifi"?<><Field label="نام شبکه (SSID)" value={qrValue} onChange={setQrValue}/><Field label="رمز شبکه" value={qrExtra} onChange={setQrExtra}/></>:qrType==="sms"?<><Field label="شماره مقصد" value={qrValue} onChange={setQrValue}/><Area label="متن پیامک" value={qrExtra} onChange={setQrExtra}/></>:<Field label={qrType==="url"?"نشانی وب":qrType==="email"?"آدرس ایمیل":qrType==="phone"?"شماره تلفن":"متن QR"} value={qrValue} onChange={setQrValue}/>}</div><button onClick={()=>void makeQr()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white">ساخت QR Code</button>{qrImage&&<div className="mt-4 flex flex-col items-center gap-3"><img src={qrImage} alt="QR تولیدشده" className="h-64 w-64 bg-white p-2"/><a href={qrImage} download="tusan-qr.png" className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold">ذخیره PNG</a></div>}</Section></>}
+
+    {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
+    <div className="text-center text-xs text-[var(--text-muted)]">پردازش و محاسبات این ابزار روی دستگاه انجام می‌شود.</div>
+  </main>;
+}
