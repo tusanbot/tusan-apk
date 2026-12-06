@@ -34,6 +34,8 @@ export default function AiProfileWorkspace() {
   const [displayName, setDisplayName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [apiKey, setApiKey] = useState("");
+  const [ditfaApiKey, setDitfaApiKey] = useState("");
+  const [ditfaFingerprint, setDitfaFingerprint] = useState("");
   const [azureSpeechKey, setAzureSpeechKey] = useState("");
   const [azureRegion, setAzureRegion] = useState("");
   const [azureSpeechFingerprint, setAzureSpeechFingerprint] = useState("");
@@ -74,6 +76,7 @@ export default function AiProfileWorkspace() {
         if (!active || error) return;
         const status = (data ?? {}) as GatewayResult;
         setAzureSpeechFingerprint(status.azureSpeech?.fingerprint ?? "");
+        setDitfaFingerprint(status.ditfaSpeech?.fingerprint ?? "");
       });
     supabase.functions.invoke("ai-gateway", { body: { action: "models" } })
       .then(({ data, error }) => {
@@ -139,6 +142,36 @@ export default function AiProfileWorkspace() {
     } finally { setBusy(false); }
   }
 
+
+
+  async function saveDitfaKey() {
+    const supabase = getAppSupabase();
+    if (!supabase || !ditfaApiKey.trim()) return;
+    setBusy(true); setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-gateway", {
+        body: { action: "save_ditfa_key", apiKey: ditfaApiKey.trim() },
+      });
+      const result = (data ?? {}) as GatewayResult;
+      if (error || result.error) throw new Error(result.error || error?.message || "ثبت کلید Ditfa انجام نشد.");
+      setDitfaFingerprint(result.fingerprint ?? "");
+      setDitfaApiKey("");
+      setNotice("کلید Ditfa اعتبارسنجی و به‌صورت رمزگذاری‌شده ذخیره شد.");
+    } catch (error) {
+      setNotice(await gatewayErrorMessage(error, "ثبت کلید Ditfa انجام نشد."));
+    } finally { setBusy(false); }
+  }
+
+  async function deleteDitfaKey() {
+    const supabase = getAppSupabase();
+    if (!supabase || !window.confirm("کلید Ditfa ذخیره‌شده حذف شود؟")) return;
+    setBusy(true); setNotice("");
+    const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_ditfa_key" } });
+    const result = (data ?? {}) as GatewayResult;
+    if (!error && !result.error) setDitfaFingerprint("");
+    setNotice(error ? (result.error || await gatewayErrorMessage(error, "حذف کلید Ditfa انجام نشد.")) : "کلید Ditfa حذف شد.");
+    setBusy(false);
+  }
 
   async function saveAzureSpeechKey() {
     const supabase = getAppSupabase();
@@ -220,7 +253,7 @@ export default function AiProfileWorkspace() {
       <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
       <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
       <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">حساب مستقل اپلیکیشن توسن و مدیریت امن کلیدهای شخصی Groq و Azure؛ بدون اتصال به حساب سایت.</p>
+      <p className="mt-2 text-sm leading-7 text-slate-300">حساب مستقل اپلیکیشن توسن و مدیریت امن کلیدهای Groq، Ditfa و Azure؛ بدون اتصال به حساب سایت.</p>
     </header>
 
     {!configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
@@ -242,6 +275,17 @@ export default function AiProfileWorkspace() {
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
       </section>
 
+
+
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · سرویس رایگان صوت فارسی</h2>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید API درگاه Ditfa را وارد کنید. اتصال با API واقعی اعتبارسنجی و سپس با AES-GCM در سرور ذخیره می‌شود. کلید باید با sk-dp- شروع شود؛ نیازی به Region نیست.</p>
+        {ditfaFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Ditfa متصل است · شناسه {ditfaFingerprint}</div>}
+        <label className="mt-4 block text-sm font-bold">Ditfa API Key<input dir="ltr" autoComplete="off" spellCheck={false} type="password" value={ditfaApiKey} onChange={e=>setDitfaApiKey(e.target.value)} placeholder="sk-dp-..." className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
+        <button disabled={busy||!ditfaApiKey.trim()} onClick={saveDitfaKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید Ditfa"}</button>
+        {ditfaFingerprint && <button onClick={deleteDitfaKey} disabled={busy} className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600"><Trash2 size={15}/>حذف کلید Ditfa</button>}
+        <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">مدل‌های گفتار فارسی Ditfa در سطح رایگان سهمیه روزانه دارند؛ سهمیه و محدودیت هر مدل تابع حساب Ditfa است.</p>
+      </section>
 
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Azure AI Speech · سرویس صوت فارسی</h2>
