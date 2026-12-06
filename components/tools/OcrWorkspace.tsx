@@ -36,6 +36,7 @@ export default function OcrWorkspace() {
         const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs",import.meta.url).toString();
         const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+        if(pdf.numPages>MAX_PDF_PAGES){await pdf.destroy();throw new Error("این نسخه حداکثر ۳۰ صفحه PDF را در هر نوبت پردازش می‌کند.");}
         const pages:string[]=[];
         for(let i=1;i<=pdf.numPages;i++){
           setMessage("در حال استخراج متن صفحه "+fa(i)+" از "+fa(pdf.numPages));
