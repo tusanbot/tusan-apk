@@ -85,9 +85,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     setBusy(true); setNotice(""); setOutput("");
     try {
       const form = new FormData();
-      form.append("action", "transcribe");
-      form.append("model", model);
-      form.append("language", "fa"); 
+      form.append("action", "azure_transcribe");
       form.append("file", file, file.name);
       const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
       const result = (data ?? {}) as Result;
@@ -102,7 +100,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     setBusy(true); setNotice(""); setOutput("");
     try {
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
-        body: { action: "speech", model, input: input.trim(), voice },
+        body: { action: "azure_speech", input: input.trim(), voice },
       });
       const result = (data ?? {}) as Result;
       if (error || result.error || !result.audioBase64) throw new Error(result.error || error?.message || "تولید صوت انجام نشد.");
@@ -117,11 +115,11 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   const isStt = tool.id === "speech-to-text";
   const isTts = tool.id === "text-to-speech-ai";
+  const isAzureSpeechTool = isStt || isTts;
   const isDocs = tool.id === "ai-documents";
-  const isArabicTts = /arabic/i.test(model);
-  const voiceOptions = isArabicTts ? ["Abdullah", "Fahad", "Sultan", "Lulwa", "Noura", "Aisha"] : ["troy", "hannah", "austin"];
-  const hasModels = isStt ? audioModels.length > 0 : isTts ? ttsModels.length > 0 : chatModels.length > 0;
-  const options = isStt ? audioModels : isTts ? ttsModels : chatModels;
+  const voiceOptions = ["fa-IR-DilaraNeural", "fa-IR-FaridNeural"];
+  const hasModels = isAzureSpeechTool ? azureSpeechConfigured : chatModels.length > 0;
+  const options = chatModels;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
