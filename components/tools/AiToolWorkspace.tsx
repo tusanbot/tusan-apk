@@ -7,7 +7,6 @@ import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 
 type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string };
-const fa = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
 
 const instructions: Record<string, string> = {
   "official-letter-ai": "نقش کارشناس مکاتبات اداری فارسی را داری. بر اساس اطلاعات کاربر نامه‌ای رسمی، دقیق، مؤدبانه و آماده استفاده بنویس. اگر اطلاعات ضروری کم است، با جای‌خالی مشخص کن و چیزی را جعل نکن.",
@@ -28,7 +27,6 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [notice, setNotice] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [voice, setVoice] = useState("Fritz-PlayAI");
-  const [language, setLanguage] = useState("en");
 
   const supabase = getAppSupabase();
   const chatModels = useMemo(() => models.filter((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id)), [models]);
@@ -132,7 +130,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       {!hasModels && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
         مدل سازگار برای این ابزار در فهرست کلید فعلی پیدا نشد یا کلید در دسترس نیست. ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و مدل‌ها را بررسی کنید.
       </div>}
-      {hasModels && <label className="block text-sm font-bold">مدل فعال<select value={model} onChange={(e) => setModel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{options.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}
+      {hasModels && <label className="block text-sm font-bold">مدل فعال<select value={model} onChange={(e) => { const next = e.target.value; setModel(next); if (isTts) setVoice(/arabic/i.test(next) ? "Abdullah" : "troy"); }} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{options.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}
       {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">mp3 · wav · m4a · ogg · webm · mp4</span><input type="file" accept="audio/*,video/mp4,video/webm" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
       <><label className="block text-sm font-bold">{isTts ? "متن برای تبدیل به گفتار" : isDocs ? "متن سند یا محتوای استخراج‌شده" : "درخواست شما"}<textarea value={input} onChange={(e) => setInput(e.target.value)} rows={isDocs ? 12 : 7} maxLength={isTts ? (isArabicTts ? 200 : 5000) : 30000} placeholder={isTts ? "متن موردنظر برای خواندن..." : isDocs ? "متن سند را اینجا جای‌گذاری کنید..." : "درخواست خود را با جزئیات بنویسید..."} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label>
       {isTts && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">صدا<select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{voiceOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select></label><p className="self-end text-xs leading-6 text-[var(--text-muted)]">{isArabicTts ? "این مدل فقط عربی با لهجه سعودی تولید می‌کند؛ سقف هر درخواست ۲۰۰ نویسه است." : "این مدل برای تولید گفتار انگلیسی است و فارسی را پشتیبانی نمی‌کند."}</p></div>}</>}
