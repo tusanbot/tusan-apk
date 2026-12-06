@@ -5,7 +5,9 @@ import { createWorker } from "tesseract.js";
 import { FileText, Loader2, Upload, Copy, Download, Trash2 } from "lucide-react";
 
 type Props = { onBack?: () => void };
-const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);\nconst MAX_FILE_SIZE=25*1024*1024;\nconst MAX_PDF_PAGES=30;
+const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
+const MAX_FILE_SIZE=25*1024*1024;
+const MAX_PDF_PAGES=30;
 
 export default function OcrWorkspace() {
   const [file,setFile]=useState<File|null>(null);
