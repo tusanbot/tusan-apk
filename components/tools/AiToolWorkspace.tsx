@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, FileAudio, LoaderCircle, Mic, Play, Sparkles, Volume2, Wifi } from "lucide-react";
+import { ArrowRight, Bot, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 
@@ -43,7 +43,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [promptFormat, setPromptFormat] = useState("ساختاریافته");
   const [promptConstraints, setPromptConstraints] = useState("");
   const [output, setOutput] = useState("");
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(null);\n  const [documentFile, setDocumentFile] = useState<File | null>(null);\n  const [extractingDocument, setExtractingDocument] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
@@ -114,6 +114,37 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         return source;
     }
     return lines.join("\n");
+  }
+
+  async function extractDocument() {
+    if (!documentFile) return;
+    setExtractingDocument(true); setNotice("");
+    try {
+      const ext = documentFile.name.toLowerCase().split(".").pop();
+      let extracted = "";
+      if (ext === "txt" || documentFile.type === "text/plain") {
+        extracted = await documentFile.text();
+      } else if (ext === "pdf" || documentFile.type === "application/pdf") {
+        const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
+        const pdf = await pdfjs.getDocument({ data: await documentFile.arrayBuffer() }).promise;
+        if (pdf.numPages > 100) throw new Error("فایل PDF بیش از ۱۰۰ صفحه دارد. لطفاً نسخه کوتاه‌تری انتخاب کنید.");
+        const pages: string[] = [];
+        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+          const page = await pdf.getPage(pageNo);
+          const content = await page.getTextContent();
+          pages.push(content.items.map(item => "str" in item ? item.str : "").join(" "));
+        }
+        extracted = pages.join("\\n\\n");
+      } else {
+        throw new Error("در حال حاضر فایل‌های PDF و TXT پشتیبانی می‌شوند. فایل Word را ابتدا به PDF یا TXT تبدیل کنید.");
+      }
+      if (!extracted.trim()) throw new Error("متنی از فایل استخراج نشد؛ ممکن است PDF اسکن‌شده باشد. برای آن از ابزار OCR استفاده کنید.");
+      setInput(extracted.slice(0, 30000));
+      setNotice(extracted.length > 30000 ? "متن استخراج شد؛ به دلیل محدودیت درخواست، فقط ۳۰ هزار نویسه نخست بارگذاری شد." : "متن فایل استخراج و در کادر تحلیل قرار گرفت.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "استخراج متن فایل ناموفق بود.");
+    } finally { setExtractingDocument(false); }
   }
 
   async function runText() {
@@ -203,9 +234,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       {isDocs && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">نوع تحلیل<select value={documentTask} onChange={e=>setDocumentTask(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["خلاصه‌سازی ساختاریافته","استخراج تاریخ‌ها و مهلت‌ها","استخراج تعهدات و بندهای مهم","بررسی اعداد و مبالغ","پرسش و پاسخ از متن","شناسایی ابهام‌ها و ریسک‌ها"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">تمرکز ویژه<input value={documentFocus} onChange={e=>setDocumentFocus(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3" placeholder="اختیاری"/></label></div>}
       {isStudy && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">درس / موضوع<input value={studySubject} onChange={e=>setStudySubject(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">سطح آموزشی<select value={studyLevel} onChange={e=>setStudyLevel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["ابتدایی","متوسطه","کنکور","دانشگاه","پیشرفته"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">سبک توضیح<select value={studyStyle} onChange={e=>setStudyStyle(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>توضیح مرحله‌به‌مرحله</option><option>پاسخ کوتاه و مستقیم</option><option>آموزش از پایه با مثال</option><option>حل تشریحی و اثبات</option></select></label></div>}
       {isPrompt && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">هدف پرامپت<input value={promptGoal} onChange={e=>setPromptGoal(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">پلتفرم مقصد<select value={promptPlatform} onChange={e=>setPromptPlatform(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["مدل زبانی عمومی","ChatGPT","Claude","Gemini","مدل تولید تصویر","مدل تولید ویدیو","ابزار برنامه‌نویسی"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">قالب خروجی<select value={promptFormat} onChange={e=>setPromptFormat(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>ساختاریافته</option><option>JSON</option><option>Markdown</option><option>فهرست مرحله‌ای</option></select></label><label className="block text-sm font-bold">محدودیت‌ها<input value={promptConstraints} onChange={e=>setPromptConstraints(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label></div>}
+      {isDocs && <div className="rounded-xl border border-[var(--border)] p-3"><label className="flex cursor-pointer items-center gap-3 text-sm font-bold"><Upload size={19}/>انتخاب سند PDF یا TXT<input type="file" accept=".pdf,.txt,application/pdf,text/plain" className="hidden" onChange={e=>setDocumentFile(e.target.files?.[0]??null)}/></label>{documentFile&&<p className="mt-2 text-xs text-[var(--text-muted)]">{documentFile.name} · {(documentFile.size/1024/1024).toFixed(2)} MB</p>}<button type="button" disabled={!documentFile||extractingDocument} onClick={()=>void extractDocument()} className="mt-3 min-h-10 rounded-lg bg-[var(--surface-muted)] px-3 text-sm font-bold disabled:opacity-50">{extractingDocument?"در حال استخراج...":"استخراج متن فایل و انتقال به کادر تحلیل"}</button></div>}
       <label className="block text-sm font-bold">{isTts ? "متن برای تبدیل به گفتار" : isDocs ? "متن سند یا محتوای استخراج‌شده" : isLetter ? "شرح درخواست و جزئیات واقعی" : isThesis ? "شرح مسئله یا زمینه پژوهش" : isCorrection ? "متن برای اصلاح" : isStudy ? "سؤال یا مبحث درسی" : isPrompt ? "شرح ایده و جزئیات تکمیلی" : "درخواست شما"}<textarea value={input} onChange={(e) => setInput(e.target.value)} rows={isDocs || isCorrection ? 12 : 7} maxLength={isTts ? (speechProvider === "ditfa" ? 4096 : 5000) : 30000} placeholder={isTts ? "متن موردنظر برای خواندن..." : isDocs ? "متن سند را اینجا جای‌گذاری کنید..." : "اطلاعات و جزئیات را اینجا وارد کنید..."} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label>
       {isTts && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">صدای فارسی<select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{(speechProvider === "ditfa" ? ["default"] : voiceOptions).map((item) => <option key={item} value={item}>{item === "default" ? "صدای پیش‌فرض Ditfa" : item === "fa-IR-DilaraNeural" ? "Dilara · زن" : "Farid · مرد"}</option>)}</select></label><p className="self-end text-xs leading-6 text-[var(--text-muted)]">{speechProvider === "ditfa" ? "صدای پیش‌فرض فارسی؛ سقف هر درخواست ۴۰۹۶ نویسه." : "دو صدای فارسی ایران؛ سقف هر درخواست ۵۰۰۰ نویسه."}</p></div>}</>}
-      <button disabled={busy || !hasModels || (isStt ? !file : !input.trim())} onClick={isStt ? transcribe : isTts ? synthesize : runText} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 font-black text-white disabled:opacity-50">{busy ? <><LoaderCircle className="animate-spin"/>در حال پردازش...</> : <><Sparkles size={18}/>{isStt ? "تبدیل گفتار به متن" : isTts ? "تولید فایل صوتی" : "اجرای ابزار هوشمند"}</>}</button>
+      <button disabled={busy || !hasModels || (isStt ? !file : !(input.trim() || (isPrompt && promptGoal.trim())))} onClick={isStt ? transcribe : isTts ? synthesize : runText} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 font-black text-white disabled:opacity-50">{busy ? <><LoaderCircle className="animate-spin"/>در حال پردازش...</> : <><Sparkles size={18}/>{isStt ? "تبدیل گفتار به متن" : isTts ? "تولید فایل صوتی" : "اجرای ابزار هوشمند"}</>}</button>
       {notice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-950">{notice}</p>}
       {output && <div className="rounded-2xl bg-[var(--surface-muted)] p-4"><h2 className="mb-2 font-black">نتیجه</h2><p className="whitespace-pre-wrap text-sm leading-8">{output}</p>{audioUrl && <div className="mt-3 space-y-3"><audio controls src={audioUrl} className="w-full"/><a href={audioUrl} download="tusan-speech.mp3" className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</a></div>}<button onClick={() => navigator.clipboard.writeText(output)} className="mt-3 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-bold">کپی نتیجه</button></div>}
     </section>
