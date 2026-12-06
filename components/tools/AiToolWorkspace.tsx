@@ -6,7 +6,7 @@ import { ArrowRight, Bot, FileAudio, LoaderCircle, Mic, Play, Sparkles, Volume2,
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 
-type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string };
+type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; azureSpeech?: { configured?: boolean }; };
 
 const instructions: Record<string, string> = {
   "official-letter-ai": "نقش کارشناس مکاتبات اداری فارسی را داری. بر اساس اطلاعات کاربر نامه‌ای رسمی، دقیق، مؤدبانه و آماده استفاده بنویس. اگر اطلاعات ضروری کم است، با جای‌خالی مشخص کن و چیزی را جعل نکن.",
@@ -26,7 +26,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
-  const [voice, setVoice] = useState("Fritz-PlayAI");
+  const [voice, setVoice] = useState("fa-IR-DilaraNeural");
+  const [azureSpeechConfigured, setAzureSpeechConfigured] = useState(false);
 
   const supabase = getAppSupabase();
   const chatModels = useMemo(() => models.filter((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id)), [models]);
@@ -36,6 +37,16 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   useEffect(() => {
     let active = true;
     if (!supabase) { setNotice("اتصال به سرویس حساب کاربری پیکربندی نشده است."); return; }
+    if (tool.id === "speech-to-text" || tool.id === "text-to-speech-ai") {
+      supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(({ data, error }) => {
+        if (!active) return;
+        const result = (data ?? {}) as Result;
+        const configured = !error && result.azureSpeech?.configured === true;
+        setAzureSpeechConfigured(configured);
+        if (!configured) setNotice("برای استفاده از ابزار صوت فارسی، ابتدا کلید Azure Speech را در پروفایل هوش مصنوعی ثبت کنید.");
+      });
+      return () => { active = false; };
+    }
     supabase.functions.invoke("ai-gateway", { body: { action: "models" } }).then(({ data, error }) => {
       if (!active) return;
       const result = (data ?? {}) as Result;
@@ -44,10 +55,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         const available = Array.isArray(result.models) ? result.models : [];
         setModels(available);
         const firstChat = available.find((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
-        const firstTts = available.find((id) => /orpheus-v1-english/i.test(id)) ?? available.find((id) => /(tts|orpheus)/i.test(id));
-        const firstWhisper = available.find((id) => /whisper/i.test(id));
-        setModel(tool.id === "speech-to-text" ? (firstWhisper ?? "") : tool.id === "text-to-speech-ai" ? (firstTts ?? "") : (firstChat ?? ""));
-        if (firstTts) setVoice(/arabic/i.test(firstTts) ? "Abdullah" : "troy");
+        setModel(firstChat ?? "");
       }
     });
     return () => { active = false; };
