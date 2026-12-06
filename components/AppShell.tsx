@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Grid2X2, UserRound, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun } from "lucide-react";
 
 const items = [
   { href: "/", label: "خانه", icon: Home, exact: true },
@@ -12,6 +13,19 @@ const items = [
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [dark, setDark] = useState(false);
+  useEffect(() => {
+    const saved = window.localStorage.getItem("tusan-theme");
+    const enabled = saved === "dark";
+    setDark(enabled);
+    document.documentElement.dataset.theme = enabled ? "dark" : "light";
+  }, []);
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    window.localStorage.setItem("tusan-theme", next ? "dark" : "light");
+  }
   return (
     <div className="app-shell">
       <div className="app-topbar">
@@ -19,7 +33,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <span className="brand-mark"><Sparkles size={19} strokeWidth={2.5}/></span>
           <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
         </Link>
-        <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
+        <div className="topbar-actions">
+          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={dark ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"} title={dark ? "حالت روشن" : "حالت تاریک"}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
+          <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
+        </div>
       </div>
       <div className="app-content">{children}</div>
       <nav className="bottom-nav" aria-label="ناوبری اصلی">
