@@ -31,8 +31,6 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   const supabase = getAppSupabase();
   const chatModels = useMemo(() => models.filter((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id)), [models]);
-  const audioModels = useMemo(() => models.filter((id) => /whisper/i.test(id)), [models]);
-  const ttsModels = useMemo(() => models.filter((id) => /^canopylabs\/orpheus-(v1-english|arabic-saudi)$/.test(id)), [models]);
 
   useEffect(() => {
     let active = true;
@@ -64,7 +62,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
 
   async function runText() {
-    if (!supabase || !input.trim() || !model) return;
+    if (!supabase || !input.trim()) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
@@ -81,7 +79,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function transcribe() {
-    if (!supabase || !file || !model) return;
+    if (!supabase || !file) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
       const form = new FormData();
