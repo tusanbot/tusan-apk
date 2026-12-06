@@ -6,7 +6,7 @@ import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, Log
 import Link from "next/link";
 import { getAppSupabase } from "@/lib/supabase/client";
 
-type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; azureSpeech?: { configured?: boolean; fingerprint?: string }; };
+type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; azureSpeech?: { configured?: boolean; fingerprint?: string }; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
 async function gatewayErrorMessage(error: unknown, fallback: string): Promise<string> {
   if (error && typeof error === "object" && "context" in error) {
