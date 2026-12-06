@@ -6,7 +6,7 @@ import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, Log
 import Link from "next/link";
 import { getAppSupabase } from "@/lib/supabase/client";
 
-type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null };
+type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; azureSpeech?: { configured?: boolean; fingerprint?: string }; };
 
 async function gatewayErrorMessage(error: unknown, fallback: string): Promise<string> {
   if (error && typeof error === "object" && "context" in error) {
@@ -34,6 +34,9 @@ export default function AiProfileWorkspace() {
   const [displayName, setDisplayName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [apiKey, setApiKey] = useState("");
+  const [azureSpeechKey, setAzureSpeechKey] = useState("");
+  const [azureRegion, setAzureRegion] = useState("");
+  const [azureSpeechFingerprint, setAzureSpeechFingerprint] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [fingerprint, setFingerprint] = useState("");
   const [models, setModels] = useState<string[]>([]);
@@ -66,6 +69,12 @@ export default function AiProfileWorkspace() {
     let active = true;
     supabase.from("app_profiles").select("display_name").eq("user_id", user.id).maybeSingle()
       .then(({ data }) => { if (active && data?.display_name) setDisplayName(data.display_name); });
+    supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } })
+      .then(({ data, error }) => {
+        if (!active || error) return;
+        const status = (data ?? {}) as GatewayResult;
+        setAzureSpeechFingerprint(status.azureSpeech?.fingerprint ?? "");
+      });
     supabase.functions.invoke("ai-gateway", { body: { action: "models" } })
       .then(({ data, error }) => {
         if (!active) return;
@@ -130,6 +139,36 @@ export default function AiProfileWorkspace() {
     } finally { setBusy(false); }
   }
 
+
+  async function saveAzureSpeechKey() {
+    const supabase = getAppSupabase();
+    if (!supabase || !azureSpeechKey.trim() || !azureRegion.trim()) return;
+    setBusy(true); setNotice("");
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-gateway", {
+        body: { action: "save_azure_speech_key", apiKey: azureSpeechKey.trim(), region: azureRegion.trim() },
+      });
+      const result = (data ?? {}) as GatewayResult;
+      if (error || result.error) throw new Error(result.error || error?.message || "ثبت Azure Speech انجام نشد.");
+      setAzureSpeechFingerprint(result.fingerprint ?? "");
+      setAzureSpeechKey("");
+      setNotice("کلید Azure Speech اعتبارسنجی شد؛ صداهای فارسی شناسایی و تنظیمات به‌صورت رمزگذاری‌شده ذخیره شدند.");
+    } catch (error) {
+      setNotice(await gatewayErrorMessage(error, "ثبت Azure Speech انجام نشد."));
+    } finally { setBusy(false); }
+  }
+
+  async function deleteAzureSpeechKey() {
+    const supabase = getAppSupabase();
+    if (!supabase || !window.confirm("تنظیمات Azure Speech ذخیره‌شده حذف شود؟")) return;
+    setBusy(true); setNotice("");
+    const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_azure_speech_key" } });
+    const result = (data ?? {}) as GatewayResult;
+    if (!error && !result.error) setAzureSpeechFingerprint("");
+    setNotice(error ? (result.error || await gatewayErrorMessage(error, "حذف تنظیمات انجام نشد.")) : "تنظیمات Azure Speech حذف شد.");
+    setBusy(false);
+  }
+
   async function deleteKey() {
     const supabase = getAppSupabase();
     if (!supabase || !window.confirm("کلید Groq ذخیره‌شده حذف شود؟")) return;
@@ -181,7 +220,7 @@ export default function AiProfileWorkspace() {
       <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
       <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
       <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">حساب مستقل اپلیکیشن توسن و مدیریت امن کلید شخصی Groq؛ بدون اتصال به حساب سایت.</p>
+      <p className="mt-2 text-sm leading-7 text-slate-300">حساب مستقل اپلیکیشن توسن و مدیریت امن کلیدهای شخصی Groq و Azure؛ بدون اتصال به حساب سایت.</p>
     </header>
 
     {!configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
@@ -201,6 +240,18 @@ export default function AiProfileWorkspace() {
         <p dir="ltr" className="mt-2 break-all text-left text-xs text-[var(--text-muted)]">{user.email}</p>
         <label className="mt-4 block text-sm font-bold">نام نمایشی<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
+      </section>
+
+
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Azure AI Speech · سرویس صوت فارسی</h2>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید منبع Speech و منطقه‌ای را که هنگام ساخت منبع در Azure انتخاب کرده‌اید وارد کنید. پیش از ذخیره، کلید با سرویس Microsoft اعتبارسنجی می‌شود و وجود دو صدای فارسی Dilara و Farid بررسی خواهد شد.</p>
+        {azureSpeechFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Azure Speech متصل است · شناسه {azureSpeechFingerprint}</div>}
+        <label className="mt-4 block text-sm font-bold">Azure Speech API Key<input dir="ltr" autoComplete="off" spellCheck={false} type="password" value={azureSpeechKey} onChange={e=>setAzureSpeechKey(e.target.value)} placeholder="کلید منبع Speech" className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
+        <label className="mt-3 block text-sm font-bold">منطقه Azure (Region)<input dir="ltr" autoComplete="off" value={azureRegion} onChange={e=>setAzureRegion(e.target.value)} placeholder="مثلاً westeurope یا germanywestcentral" className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
+        <button disabled={busy||!azureSpeechKey.trim()||!azureRegion.trim()} onClick={saveAzureSpeechKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن Azure Speech"}</button>
+        {azureSpeechFingerprint && <button onClick={deleteAzureSpeechKey} disabled={busy} className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600"><Trash2 size={15}/>حذف تنظیمات Azure Speech</button>}
+        <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">کلید خام در دستگاه ذخیره نمی‌شود. سرویس فقط برای قابلیت‌های صوتی فارسی استفاده می‌شود.</p>
       </section>
 
       <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
