@@ -183,6 +183,47 @@ async function saveAzureSpeechCredential(userId: string, apiKey: string, region:
   return json({ saved: true, fingerprint: encrypted.fingerprint, voices: persianVoices });
 }
 
+
+async function saveDitfaCredential(userId: string, apiKey: string) {
+  if (!/^sk-dp-[A-Za-z0-9_-]{16,480}$/.test(apiKey)) {
+    return json({ error: "ساختار کلید Ditfa معتبر نیست؛ کلید باید با sk-dp- شروع شود." }, 400);
+  }
+  const validation = await fetch("https://gateway.ditfa.com/v1/models", {
+    headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+  });
+  if (!validation.ok) {
+    if (validation.status === 401 || validation.status === 403) {
+      throw new PublicApiError("کلید Ditfa معتبر نیست یا دسترسی آن محدود شده است.", 401);
+    }
+    if (validation.status === 429) throw new PublicApiError("محدودیت درخواست Ditfa فعال شده است؛ کمی بعد دوباره تلاش کنید.", 429);
+    throw new PublicApiError("درگاه Ditfa در حال حاضر پاسخ معتبر نمی‌دهد.", 502);
+  }
+  const catalog = await validation.json().catch(() => null);
+  if (!catalog || !Array.isArray(catalog.data)) {
+    throw new PublicApiError("پاسخ فهرست مدل‌های Ditfa معتبر نیست.", 502);
+  }
+  const encrypted = await encryptSecret(apiKey);
+  const response = await adminRequest("ai_provider_credentials?on_conflict=user_id,provider", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({
+      user_id: userId, provider: "ditfa",
+      ciphertext: encrypted.ciphertext, nonce: encrypted.nonce,
+      key_fingerprint: encrypted.fingerprint, key_version: 1,
+      validated_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }),
+  });
+  if (!response.ok) {
+    console.error("AI_GATEWAY_STORAGE_ERROR", response.status);
+    throw new PublicApiError("کلید Ditfa معتبر است، اما ذخیره امن آن در سرور انجام نشد.", 500);
+  }
+  return json({ saved: true, fingerprint: encrypted.fingerprint });
+}
+
+async function loadDitfaCredential(userId: string): Promise<{ apiKey: string; fingerprint: string } | null> {
+  return await loadCredential(userId, "ditfa");
+}
+
 async function loadAzureSpeech(userId: string): Promise<{ apiKey: string; region: string; fingerprint: string } | null> {
   const credential = await loadCredential(userId, "azure_speech");
   if (!credential) return null;
@@ -243,8 +284,8 @@ Deno.serve(async (req: Request) => {
       return await saveCredential(user.id, body.apiKey.trim());
     }
 
-    if (action === "delete_key" || action === "delete_azure_speech_key") {
-      const provider = action === "delete_key" ? "groq" : "azure_speech";
+    if (action === "delete_key" || action === "delete_azure_speech_key" || action === "delete_ditfa_key") {
+      const provider = action === "delete_key" ? "groq" : action === "delete_azure_speech_key" ? "azure_speech" : "ditfa";
       const query = new URLSearchParams({ user_id: "eq." + user.id, provider: "eq." + provider });
       const response = await adminRequest("ai_provider_credentials?" + query, { method: "DELETE" });
       if (!response.ok) throw new Error("حذف کلید انجام نشد.");
@@ -252,14 +293,21 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "provider_status") {
-      const [groq, azureSpeech] = await Promise.all([
+      const [groq, azureSpeech, ditfaSpeech] = await Promise.all([
         loadCredential(user.id, "groq"),
         loadCredential(user.id, "azure_speech"),
+        loadCredential(user.id, "ditfa"),
       ]);
       return json({
         groq: { configured: !!groq, fingerprint: groq?.fingerprint ?? "" },
         azureSpeech: { configured: !!azureSpeech, fingerprint: azureSpeech?.fingerprint ?? "" },
+        ditfaSpeech: { configured: !!ditfaSpeech, fingerprint: ditfaSpeech?.fingerprint ?? "" },
       });
+    }
+
+    if (action === "save_ditfa_key") {
+      if (typeof body.apiKey !== "string") return json({ error: "کلید Ditfa را وارد کنید." }, 400);
+      return await saveDitfaCredential(user.id, body.apiKey.trim());
     }
 
     if (action === "save_azure_speech_key") {
@@ -267,6 +315,75 @@ Deno.serve(async (req: Request) => {
         return json({ error: "کلید و منطقه Azure Speech را وارد کنید." }, 400);
       }
       return await saveAzureSpeechCredential(user.id, body.apiKey.trim(), body.region.trim());
+    }
+
+
+    if (action === "ditfa_transcribe" || action === "ditfa_speech") {
+      const ditfa = await loadDitfaCredential(user.id);
+      if (!ditfa) return json({ error: "ابتدا کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید." }, 409);
+
+      if (action === "ditfa_transcribe") {
+        const file = formData?.get("file");
+        if (!(file instanceof File) || file.size < 1 || file.size > 25 * 1024 * 1024) {
+          return json({ error: "فایل صوتی معتبر با حجم حداکثر ۲۵ مگابایت انتخاب کنید." }, 413);
+        }
+        const allowed = /\.(wav|mp3|m4a|ogg|webm|flac)$/i.test(file.name)
+          || ["audio/wav", "audio/x-wav", "audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/ogg", "audio/webm", "audio/flac"].includes(file.type);
+        if (!allowed) return json({ error: "فرمت فایل پشتیبانی نمی‌شود؛ WAV، MP3، M4A، OGG، WEBM یا FLAC انتخاب کنید." }, 415);
+        const upstreamForm = new FormData();
+        upstreamForm.append("model", "ditfa/fa-stt-v1");
+        upstreamForm.append("file", file, file.name);
+        upstreamForm.append("response_format", "json");
+        upstreamForm.append("language", "fa");
+        const upstream = await fetch("https://gateway.ditfa.com/v1/audio/transcriptions", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${ditfa.apiKey}` },
+          body: upstreamForm,
+        });
+        const raw = await upstream.text();
+        let result: Json = {};
+        try { result = JSON.parse(raw) as Json; } catch { /* The provider may return plain text. */ }
+        if (!upstream.ok) {
+          const message = upstream.status === 401 || upstream.status === 403
+            ? "Ditfa کلید را نپذیرفت یا دسترسی مدل گفتار به متن برای این کلید فعال نیست."
+            : upstream.status === 429 ? "سهمیه رایگان یا محدودیت درخواست Ditfa تمام شده است."
+            : upstream.status === 413 ? "حجم فایل از محدودیت Ditfa بیشتر است."
+            : "تبدیل گفتار توسط Ditfa انجام نشد؛ فرمت فایل یا وضعیت سرویس را بررسی کنید.";
+          return json({ error: message }, upstream.status === 429 ? 429 : upstream.status >= 500 ? 502 : upstream.status);
+        }
+        const text = typeof result.text === "string" ? result.text : raw;
+        return json({ text, provider: "ditfa", model: "ditfa/fa-stt-v1" });
+      }
+
+      const input = typeof body.input === "string" ? body.input.trim() : "";
+      if (!input || input.length > 4096) {
+        return json({ error: "متن باید بین ۱ تا ۴۰۹۶ نویسه باشد." }, 400);
+      }
+      const upstream = await fetch("https://gateway.ditfa.com/v1/audio/speech", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${ditfa.apiKey}`,
+          "Content-Type": "application/json",
+          Accept: "audio/mpeg",
+        },
+        body: JSON.stringify({
+          model: "ditfa/fa-tts-v1",
+          input,
+          voice: "default",
+          response_format: "mp3",
+        }),
+      });
+      if (!upstream.ok) {
+        const message = upstream.status === 401 || upstream.status === 403
+          ? "Ditfa کلید را نپذیرفت یا دسترسی مدل متن به گفتار برای این کلید فعال نیست."
+          : upstream.status === 429 ? "سهمیه رایگان یا محدودیت درخواست Ditfa تمام شده است."
+          : "تبدیل متن به گفتار توسط Ditfa ناموفق بود.";
+        return json({ error: message }, upstream.status === 429 ? 429 : upstream.status >= 500 ? 502 : upstream.status);
+      }
+      const bytes = new Uint8Array(await upstream.arrayBuffer());
+      let binary = "";
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return json({ audioBase64: btoa(binary), contentType: upstream.headers.get("content-type") ?? "audio/mpeg", provider: "ditfa", model: "ditfa/fa-tts-v1" });
     }
 
     if (action === "azure_transcribe" || action === "azure_speech") {
