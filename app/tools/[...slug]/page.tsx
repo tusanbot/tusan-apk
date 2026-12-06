@@ -8,6 +8,7 @@ import OcrWorkspace from "@/components/tools/OcrWorkspace";
 import PdfToWordWorkspace from "@/components/tools/PdfToWordWorkspace";
 import WordToPdfWorkspace from "@/components/tools/WordToPdfWorkspace";
 import CustomToolWorkspace from "@/components/tools/CustomToolWorkspace";
+import ImageManagerWorkspace from "@/components/tools/ImageManagerWorkspace";
 import { getToolByPath, toolCatalog } from "@/lib/tool-catalog";
 
 type Props={params:Promise<{slug:string[]}>};
@@ -23,6 +24,7 @@ export default async function ToolPage({params}:Props){
   const {slug}=await params;const tool=getToolByPath("/tools/"+slug.join("/"));
   if(!tool)return notFound();
   if (tool.href === "/tools/ai-profile") return <AiProfileWorkspace/>;
+  if (tool.id === "image-manager") return <ImageManagerWorkspace/>;
   if (["invoice-builder","resume-builder","student-council-poster","weekly-study-plan","cybercafe-form-builder","unit-converter","loan-calculator","average-calculator","age-calculator","qr-code-generator"].includes(tool.id)) return <CustomToolWorkspace tool={tool}/>;
   if (tool.mode === "ai" && tool.status === "ready") return <AiToolWorkspace tool={tool}/>;
   if (tool.href === "/tools/ocr") return <OcrWorkspace/>;
