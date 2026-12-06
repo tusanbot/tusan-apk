@@ -9,7 +9,7 @@ The app is a static Next.js export used by Cloudflare Pages and Capacitor. Dynam
 - `app_subscriptions` and `ai_usage_ledger` establish the app-owned entitlement and accounting model.
 - `ai_provider_credentials` stores only AES-GCM ciphertext and nonce. Client roles have no grants; the service role is used only inside the Edge Function.
 - `ai-gateway` supports personal Groq keys, key validation, model discovery, chat completions, and usage recording.
-- Azure Speech BYOK is supported for Persian speech-to-text and neural text-to-speech. The user supplies a Speech resource key and region; the gateway validates the Persian `fa-IR` voices and stores the key plus region as AES-GCM ciphertext. Only `fa-IR-DilaraNeural` and `fa-IR-FaridNeural` are enabled for TTS.
+- Ditfa BYOK is the primary provider for Persian speech-to-text and text-to-speech. The user supplies an `sk-dp-` API key; the gateway validates it against `GET https://gateway.ditfa.com/v1/models` and stores it as AES-GCM ciphertext. STT uses `ditfa/fa-stt-v1` at `/audio/transcriptions` (WAV, MP3, M4A, OGG, WEBM or FLAC; provider limit 25 MB / 2 minutes). TTS uses `ditfa/fa-tts-v1` at `/audio/speech`, with the `default` voice and MP3 output (maximum 4,096 characters per request). The provider currently advertises free daily limits of 60 minutes STT and 30 minutes TTS for verified accounts; actual account/model availability is controlled by Ditfa. Azure Speech remains supported as a fallback, with the Speech resource key and region stored together as AES-GCM ciphertext.
 - Azure Speech short-audio transcription currently accepts WAV/PCM mono 16 kHz or OGG/Opus files. The short-audio REST endpoint has Azure format and duration constraints; long audio and arbitrary video formats are not enabled in this phase.
 - Image, video, audio generation providers remain separate integrations; Groq is used only for text/chat in this phase.
 
@@ -34,7 +34,7 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 
 ## Deliberate limitations
 
-- The first release uses BYOK (personal Groq and Azure Speech credentials). The shared app credit path is represented in the subscription and usage schema but is not enabled yet.
+- The first release uses BYOK (personal Groq and Ditfa credentials; Azure Speech remains an optional fallback). The shared app credit path is represented in the subscription and usage schema but is not enabled yet.
 - Provider credentials are encrypted at rest with AES-GCM. Rotating `AI_KEY_ENCRYPTION_SECRET` requires a planned re-encryption migration; do not rotate it casually.
 - The function currently records token usage for BYOK requests; no shared-credit deduction or paid entitlement enforcement is enabled.
 - The current browser client persists its Supabase session in `sessionStorage`; this is not equivalent to encrypted native secure storage. Review Capacitor-native secure storage before treating the session as protected at rest.
