@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Download, Film, Upload } from "lucide-react";
+
+const fa=(n:number)=>new Intl.NumberFormat("fa-IR",{maximumFractionDigits:1}).format(n);
+const formatTime=(n:number)=>{const s=Math.max(0,Math.floor(n));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
+
+export default function VideoManagerWorkspace(){
+ const videoRef=useRef<HTMLVideoElement>(null);
+ const canvasRef=useRef<HTMLCanvasElement>(null);
+ const rafRef=useRef<number|null>(null);
+ const [file,setFile]=useState<File|null>(null);
+ const [url,setUrl]=useState("");
+ const [start,setStart]=useState("0");
+ const [end,setEnd]=useState("");
+ const [width,setWidth]=useState("1280");
+ const [bitrate,setBitrate]=useState("2.5");
+ const [mute,setMute]=useState(false);
+ const [busy,setBusy]=useState(false);
+ const [progress,setProgress]=useState(0);
+ const [message,setMessage]=useState("");
+ const [error,setError]=useState("");
+ const [duration,setDuration]=useState(0);
+ const [outputUrl,setOutputUrl]=useState("");
+ const [outputSize,setOutputSize]=useState(0);
+
+ useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);},[url,outputUrl]);
+
+ function choose(f:File|null){
+  if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);
+  setOutputUrl("");setOutputSize(0);setFile(f);setError("");setMessage("");
+  if(!f){setUrl("");return;}
+  if(!f.type.startsWith("video/")){setError("فقط فایل ویدیویی انتخاب کنید.");setFile(null);setUrl("");return;}
+  if(f.size>500*1024*1024){setError("حجم فایل نباید بیشتر از ۵۰۰ مگابایت باشد.");setFile(null);setUrl("");return;}
+  setUrl(URL.createObjectURL(f));
+ }
+
+ async function process(){
+  const video=videoRef.current,canvas=canvasRef.current;
+  if(!video||!canvas||!file||busy)return;
+  const from=Math.max(0,Number(start)||0),to=Math.min(duration,Number(end)||duration);
+  const targetWidth=Math.max(160,Math.min(3840,Number(width)||1280));
+  const targetHeight=Math.max(1,Math.round(video.videoHeight*targetWidth/video.videoWidth));
+  const rate=Math.max(.3,Math.min(20,Number(bitrate)||2.5));
+  if(to<=from){setError("زمان پایان باید از زمان شروع بیشتر باشد.");return;}
+  if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof video.captureStream!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
+  const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mime){setError("کدک WebM در این مرورگر پشتیبانی نمی‌شود.");return;}
+  setBusy(true);setProgress(0);setError("");setMessage("در حال آماده‌سازی خروجی WebM...");
+  try{
+   canvas.width=targetWidth;canvas.height=targetHeight;
+   const ctx=canvas.getContext("2d");if(!ctx)throw new Error("امکان پردازش تصویر وجود ندارد.");
+   video.pause();video.currentTime=from;
+   await new Promise<void>((resolve,reject)=>{const done=()=>{video.removeEventListener("seeked",done);resolve();};video.addEventListener("seeked",done,{once:true});video.addEventListener("error",()=>reject(new Error("خواندن ویدیو ناموفق بود.")),{once:true});});
+   const videoStream=video.captureStream();
+   const canvasStream=canvas.captureStream(30);
+   const tracks=[...canvasStream.getVideoTracks(),...(mute?[]:videoStream.getAudioTracks())];
+   const stream=new MediaStream(tracks);
+   const chunks:BlobPart[]=[];
+   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(rate*1000000)});
+   const stopped=new Promise<Blob>((resolve,reject)=>{
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+    recorder.onerror=()=>reject(new Error("ضبط خروجی ناموفق بود."));
+    recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));
+   });
+   recorder.start(500);
+   await video.play();
+   const draw=()=>{
+    if(!video||video.paused||video.ended)return;
+    ctx.drawImage(video,0,0,targetWidth,targetHeight);
+    setProgress(Math.min(100,Math.round((video.currentTime-from)/(to-from)*100)));
+    if(video.currentTime>=to){video.pause();if(recorder.state!=="inactive")recorder.stop();return;}
+    rafRef.current=requestAnimationFrame(draw);
+   };
+   draw();
+   const blob=await stopped;
+   stream.getTracks().forEach(t=>t.stop());videoStream.getTracks().forEach(t=>t.stop());
+   if(!blob.size)throw new Error("فایل خروجی خالی است؛ دوباره تلاش کنید.");
+   const resultUrl=URL.createObjectURL(blob);setOutputUrl(resultUrl);setOutputSize(blob.size);setProgress(100);setMessage("پردازش تمام شد. خروجی WebM آماده دریافت است.");
+  }catch(e){setError(e instanceof Error?e.message:"پردازش ویدیو ناموفق بود.");}
+  finally{setBusy(false);if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);if(videoRef.current)videoRef.current.pause();}
+ }
+
+ return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
+  <header className="rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Film size={28}/><h1 className="mt-4 text-2xl font-black">مدیریت ویدیو</h1><p className="mt-2 text-sm leading-7 text-slate-300">برش زمانی، تغییر وضوح و فشرده‌سازی ویدیو با پردازش محلی و خروجی WebM؛ فایل شما به سرور ارسال نمی‌شود.</p></header>
+  <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+   <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center"><Upload size={27}/><strong className="mt-2">{file?file.name:"انتخاب فایل ویدیویی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">حداکثر ۵۰۰ مگابایت · وابسته به پشتیبانی مرورگر</span><input type="file" accept="video/*" className="hidden" onChange={e=>choose(e.target.files?.[0]??null)}/></label>
+   {url&&<div className="mt-4"><video ref={videoRef} src={url} controls playsInline onLoadedMetadata={e=>{const d=e.currentTarget.duration;setDuration(d);setEnd(String(Math.floor(d)));}} className="max-h-72 w-full rounded-xl bg-black"/><p className="mt-2 text-xs text-[var(--text-muted)]">مدت ویدیو: {formatTime(duration)} · وضوح: {videoRef.current?.videoWidth??"—"} × {videoRef.current?.videoHeight??"—"}</p></div>}
+  </section>
+  {file&&<section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"><h2 className="mb-4 font-black">تنظیمات پردازش</h2><div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">شروع (ثانیه)<input type="number" min="0" max={duration} step=".1" value={start} onChange={e=>setStart(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">پایان (ثانیه)<input type="number" min="0" max={duration} step=".1" value={end} onChange={e=>setEnd(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">عرض خروجی (پیکسل)<select value={width} onChange={e=>setWidth(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="3840">4K · 3840</option><option value="1920">Full HD · 1920</option><option value="1280">HD · 1280</option><option value="854">480p · 854</option><option value="640">360p · 640</option></select></label><label className="block text-sm font-bold">بیت‌ریت تقریبی: {bitrate} Mbps<input type="range" min=".3" max="12" step=".1" value={bitrate} onChange={e=>setBitrate(e.target.value)} className="mt-3 w-full"/></label></div><label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={mute} onChange={e=>setMute(e.target.checked)}/>حذف صدای ویدیو</label><button disabled={busy||!duration} onClick={()=>void process()} className="mt-5 min-h-12 w-full rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":"برش و فشرده‌سازی ویدیو"}</button>{busy&&<div className="mt-3"><div className="mb-2 flex justify-between text-xs"><span>پیشرفت</span><span>{fa(progress)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full bg-[var(--primary)]" style={{width:progress+"%"}}/></div></div>}{outputUrl&&<div className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3"><p className="text-sm font-bold">خروجی آماده است · {fa(Math.round(outputSize/1024))} کیلوبایت</p><video src={outputUrl} controls className="mt-3 max-h-60 w-full rounded-lg"/><a href={outputUrl} download="tusan-video.webm" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white"><Download size={16}/>دریافت ویدیو</a></div>}{message&&<p role="status" className="mt-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{message}</p>}{error&&<p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}</section>}
+  <canvas ref={canvasRef} className="hidden"/>
+  <p className="text-xs leading-6 text-[var(--text-muted)]">محدودیت‌ها: خروجی این نسخه WebM است؛ تبدیل مستقیم به MP4، افزودن زیرنویس و تدوین چندکلیپی پشتیبانی نمی‌شود. هنگام پردازش، ویدیو تقریباً با سرعت پخش پردازش می‌شود و بهتر است برنامه در پیش‌زمینه بماند.</p>
+ </main>;
+}
