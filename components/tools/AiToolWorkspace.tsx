@@ -31,7 +31,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const supabase = getAppSupabase();
   const chatModels = useMemo(() => models.filter((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id)), [models]);
   const audioModels = useMemo(() => models.filter((id) => /whisper/i.test(id)), [models]);
-  const ttsModels = useMemo(() => models.filter((id) => /(tts|orpheus)/i.test(id)), [models]);
+  const ttsModels = useMemo(() => models.filter((id) => /^canopylabs\\/orpheus-(v1-english|arabic-saudi)$/.test(id)), [models]);
 
   useEffect(() => {
     let active = true;
