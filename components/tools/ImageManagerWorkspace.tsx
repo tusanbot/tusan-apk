@@ -1,0 +1,94 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload } from "lucide-react";
+
+type ImageItem = { id: string; file: File; url: string };
+const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+
+export default function ImageManagerWorkspace() {
+  const [items, setItems] = useState<ImageItem[]>([]);
+  const [width, setWidth] = useState("1200");
+  const [height, setHeight] = useState("");
+  const [keepRatio, setKeepRatio] = useState(true);
+  const [format, setFormat] = useState<"image/jpeg" | "image/png" | "image/webp">("image/webp");
+  const [quality, setQuality] = useState("85");
+  const [rotation, setRotation] = useState("0");
+  const [flipH, setFlipH] = useState(false);
+  const [flipV, setFlipV] = useState(false);
+  const [grayscale, setGrayscale] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => items.forEach(x => URL.revokeObjectURL(x.url)), [items]);
+
+  function addFiles(files: FileList | null) {
+    if (!files) return;
+    const valid = Array.from(files).filter(f => f.type.startsWith("image/") && f.size <= 30 * 1024 * 1024);
+    if (!valid.length) { setMessage("فایل معتبر تصویری تا سقف ۳۰ مگابایت انتخاب کنید."); return; }
+    setItems(old => [...old, ...valid.map(file => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))]);
+    setMessage(valid.length + " تصویر اضافه شد.");
+  }
+
+  async function processOne(item: ImageItem) {
+    const image = new Image();
+    image.src = item.url;
+    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("بارگذاری تصویر ناموفق بود.")); });
+    const targetW = Math.max(1, Math.min(12000, Number(width) || image.naturalWidth));
+    const targetH = keepRatio ? Math.round(image.naturalHeight * targetW / image.naturalWidth) : Math.max(1, Math.min(12000, Number(height) || image.naturalHeight));
+    const angle = ((Number(rotation) || 0) % 360 + 360) % 360;
+    const sideways = angle === 90 || angle === 270;
+    const canvas = document.createElement("canvas");
+    canvas.width = sideways ? targetH : targetW;
+    canvas.height = sideways ? targetW : targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("امکان پردازش تصویر در این دستگاه وجود ندارد.");
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+    if (grayscale) ctx.filter = "grayscale(1)";
+    ctx.drawImage(image, -targetW / 2, -targetH / 2, targetW, targetH);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("ساخت فایل خروجی ناموفق بود.")), format, Math.max(.1, Math.min(1, Number(quality) / 100 || .85))));
+    const ext = format === "image/jpeg" ? "jpg" : format === "image/png" ? "png" : "webp";
+    const name = item.file.name.replace(/\.[^.]+$/, "") + "-tusan." + ext;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return blob.size;
+  }
+
+  async function processAll() {
+    if (!items.length || busy) return;
+    setBusy(true); setMessage("");
+    try {
+      let total = 0;
+      for (const item of items) total += await processOne(item);
+      setMessage("پردازش " + fa(items.length) + " تصویر انجام شد. حجم کل خروجی: " + fa(Math.round(total / 1024)) + " کیلوبایت.");
+    } catch (e) { setMessage(e instanceof Error ? e.message : "پردازش تصویر ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+
+  function remove(id: string) {
+    setItems(old => { const found = old.find(x => x.id === id); if (found) URL.revokeObjectURL(found.url); return old.filter(x => x.id !== id); });
+  }
+
+  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
+    <header className="rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><ImageIcon size={28}/><h1 className="mt-4 text-2xl font-black">مدیریت عکس</h1><p className="mt-2 text-sm leading-7 text-slate-300">تغییر اندازه، تبدیل فرمت، فشرده‌سازی، چرخش و آینه‌ای‌کردن چند تصویر؛ همه پردازش‌ها روی دستگاه انجام می‌شوند.</p></header>
+    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+      <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
+      <button onClick={()=>inputRef.current?.click()} className="flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5"><Upload size={26}/><strong className="mt-2">انتخاب یک یا چند تصویر</strong><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WEBP · حداکثر ۳۰ مگابایت برای هر فایل</span></button>
+      {items.length>0&&<div className="mt-4 space-y-2">{items.map(x=><div key={x.id} className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)] p-2"><img src={x.url} alt="" className="h-14 w-14 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{x.file.name}</p><p className="text-xs text-[var(--text-muted)]">{fa(x.file.width||0)} · {fa(Math.round(x.file.size/1024))} کیلوبایت</p></div><button onClick={()=>remove(x.id)} aria-label="حذف تصویر" className="p-2 text-red-600"><Trash2 size={17}/></button></div>)}</div>}
+    </section>
+    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"><h2 className="mb-4 font-black">تنظیمات خروجی</h2>
+      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">عرض خروجی (پیکسل)<input type="number" min="1" max="12000" value={width} onChange={e=>setWidth(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">ارتفاع خروجی (پیکسل)<input type="number" min="1" max="12000" value={height} onChange={e=>setHeight(e.target.value)} disabled={keepRatio} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3 disabled:opacity-50"/></label>
+      <label className="block text-sm font-bold">فرمت خروجی<select value={format} onChange={e=>setFormat(e.target.value as typeof format)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="image/webp">WebP · حجم کمتر</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG · بدون افت کیفیت</option></select></label>
+      <label className="block text-sm font-bold">کیفیت: {fa(Number(quality)||85)}٪<input type="range" min="10" max="100" value={quality} onChange={e=>setQuality(e.target.value)} disabled={format==="image/png"} className="mt-3 w-full"/></label>
+      <label className="block text-sm font-bold">چرخش<select value={rotation} onChange={e=>setRotation(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="0">بدون چرخش</option><option value="90">۹۰ درجه ساعت‌گرد</option><option value="180">۱۸۰ درجه</option><option value="270">۹۰ درجه پادساعت‌گرد</option></select></label>
+      <div className="flex flex-wrap items-center gap-4 self-end text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={keepRatio} onChange={e=>setKeepRatio(e.target.checked)}/>حفظ نسبت ابعاد</label><label className="flex items-center gap-2"><input type="checkbox" checked={flipH} onChange={e=>setFlipH(e.target.checked)}/>آینه افقی</label><label className="flex items-center gap-2"><input type="checkbox" checked={flipV} onChange={e=>setFlipV(e.target.checked)}/>آینه عمودی</label><label className="flex items-center gap-2"><input type="checkbox" checked={grayscale} onChange={e=>setGrayscale(e.target.checked)}/>سیاه‌وسفید</label></div></div>
+      <button disabled={!items.length||busy} onClick={()=>void processAll()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":<><Download size={17}/>پردازش و دریافت تصاویر</>}</button>
+      <button disabled={!items.length||busy} onClick={()=>{items.forEach(x=>URL.revokeObjectURL(x.url));setItems([]);setMessage("");}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-sm font-bold disabled:opacity-50"><RotateCcw size={15}/>پاک‌سازی</button>
+      {message&&<p role="status" className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">{message}</p>}
+    </section>
+  </main>;
+}
