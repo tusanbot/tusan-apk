@@ -27,7 +27,7 @@ await mkdir(output, { recursive: true });
 await cp(workerSource, path.join(output, "worker.min.js"));
 
 const coreFiles = (await readdir(coreRoot, { withFileTypes: true }))
-  .filter((entry) => entry.isFile() && /^tesseract-core.*\\.(?:js|wasm)$/.test(entry.name));
+  .filter((entry) => entry.isFile() && /^tesseract-core.*\.(?:js|wasm)$/.test(entry.name));
 
 if (!coreFiles.some((entry) => entry.name.endsWith(".wasm.js"))) {
   throw new Error("Tesseract.js-core runtime files were not found; OCR assets cannot be bundled.");
