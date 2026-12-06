@@ -6,7 +6,7 @@ import { ArrowRight, Bot, FileAudio, LoaderCircle, Mic, Play, Sparkles, Volume2,
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 
-type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; azureSpeech?: { configured?: boolean }; };
+type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; azureSpeech?: { configured?: boolean }; ditfaSpeech?: { configured?: boolean }; };
 
 const instructions: Record<string, string> = {
   "official-letter-ai": "نقش کارشناس مکاتبات اداری فارسی را داری. بر اساس اطلاعات کاربر نامه‌ای رسمی، دقیق، مؤدبانه و آماده استفاده بنویس. اگر اطلاعات ضروری کم است، با جای‌خالی مشخص کن و چیزی را جعل نکن.",
@@ -28,6 +28,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [audioUrl, setAudioUrl] = useState("");
   const [voice, setVoice] = useState("fa-IR-DilaraNeural");
   const [azureSpeechConfigured, setAzureSpeechConfigured] = useState(false);
+  const [ditfaSpeechConfigured, setDitfaSpeechConfigured] = useState(false);
+  const [speechProvider, setSpeechProvider] = useState<"ditfa" | "azure" | "">("");
 
   const supabase = getAppSupabase();
   const chatModels = useMemo(() => models.filter((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id)), [models]);
@@ -39,9 +41,13 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(({ data, error }) => {
         if (!active) return;
         const result = (data ?? {}) as Result;
-        const configured = !error && result.azureSpeech?.configured === true;
-        setAzureSpeechConfigured(configured);
-        if (!configured) setNotice("برای استفاده از ابزار صوت فارسی، ابتدا کلید Azure Speech را در پروفایل هوش مصنوعی ثبت کنید.");
+        const ditfaConfigured = !error && result.ditfaSpeech?.configured === true;
+        const azureConfigured = !error && result.azureSpeech?.configured === true;
+        setDitfaSpeechConfigured(ditfaConfigured);
+        setAzureSpeechConfigured(azureConfigured);
+        setSpeechProvider(ditfaConfigured ? "ditfa" : azureConfigured ? "azure" : "");
+        setVoice(ditfaConfigured ? "default" : "fa-IR-DilaraNeural");
+        if (!ditfaConfigured && !azureConfigured) setNotice("برای استفاده از ابزار صوت فارسی، کلید Ditfa یا Azure Speech را در پروفایل هوش مصنوعی ثبت کنید.");
       });
       return () => { active = false; };
     }
@@ -79,11 +85,11 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function transcribe() {
-    if (!supabase || !file) return;
+    if (!supabase || !file || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
       const form = new FormData();
-      form.append("action", "azure_transcribe");
+      form.append("action", speechProvider === "ditfa" ? "ditfa_transcribe" : "azure_transcribe");
       form.append("file", file, file.name);
       const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
       const result = (data ?? {}) as Result;
@@ -94,11 +100,11 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function synthesize() {
-    if (!supabase || !input.trim() || !model) return;
+    if (!supabase || !input.trim() || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
-        body: { action: "azure_speech", input: input.trim(), voice },
+        body: { action: speechProvider === "ditfa" ? "ditfa_speech" : "azure_speech", input: input.trim(), voice: speechProvider === "ditfa" ? "default" : voice },
       });
       const result = (data ?? {}) as Result;
       if (error || result.error || !result.audioBase64) throw new Error(result.error || error?.message || "تولید صوت انجام نشد.");
@@ -116,32 +122,32 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const isAzureSpeechTool = isStt || isTts;
   const isDocs = tool.id === "ai-documents";
   const voiceOptions = ["fa-IR-DilaraNeural", "fa-IR-FaridNeural"];
-  const hasModels = isAzureSpeechTool ? azureSpeechConfigured : chatModels.length > 0;
+  const hasModels = isAzureSpeechTool ? (ditfaSpeechConfigured || azureSpeechConfigured) : chatModels.length > 0;
   const options = chatModels;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
       <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
-      <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isAzureSpeechTool ? "پردازش آنلاین با Azure Speech" : "پردازش آنلاین با Groq"}</span></div>
+      <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isAzureSpeechTool ? `پردازش آنلاین با ${speechProvider === "ditfa" ? "Ditfa" : "Azure Speech"}` : "پردازش آنلاین با Groq"}</span></div>
       <h1 className="mt-4 text-2xl font-black">{tool.title}</h1>
       <p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
     <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
       <div className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">
-        {isStt ? "فایل صوتی فارسی را انتخاب کنید. Azure Speech از فارسی ایران پشتیبانی می‌کند؛ در این نسخه فایل WAV با PCM مونو ۱۶ کیلوهرتز یا OGG با کدک Opus پذیرفته می‌شود." : isTts ? "متن فارسی با صدای عصبی طبیعی Azure Speech خوانده می‌شود. دو صدای فارسی ایران، زن و مرد، در دسترس هستند." : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
+        {isStt ? (speechProvider === "ditfa" ? "فایل صوتی فارسی را انتخاب کنید. Ditfa فرمت‌های WAV، MP3، M4A، OGG، WEBM و FLAC را تا ۲۵ مگابایت و حداکثر ۲ دقیقه می‌پذیرد." : "فایل صوتی فارسی را انتخاب کنید. Azure Speech در این نسخه WAV با PCM مونو ۱۶ کیلوهرتز یا OGG با کدک Opus را می‌پذیرد.") : isTts ? (speechProvider === "ditfa" ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "متن فارسی با صداهای Dilara و Farid در Azure Speech خوانده می‌شود.") : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
       </div>
       {!hasModels && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
-        {isAzureSpeechTool ? "کلید Azure Speech هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
+        {isAzureSpeechTool ? "کلید Ditfa یا Azure Speech هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
       </div>}
       {!isAzureSpeechTool && hasModels && <label className="block text-sm font-bold">مدل فعال<select value={model} onChange={(e) => setModel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{options.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}
-      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">WAV · OGG (حداکثر ۶۰ ثانیه)</span><input type="file" accept=".wav,.ogg,audio/wav,audio/ogg" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
-      <><label className="block text-sm font-bold">{isTts ? "متن برای تبدیل به گفتار" : isDocs ? "متن سند یا محتوای استخراج‌شده" : "درخواست شما"}<textarea value={input} onChange={(e) => setInput(e.target.value)} rows={isDocs ? 12 : 7} maxLength={isTts ? 5000 : 30000} placeholder={isTts ? "متن موردنظر برای خواندن..." : isDocs ? "متن سند را اینجا جای‌گذاری کنید..." : "درخواست خود را با جزئیات بنویسید..."} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label>
-      {isTts && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">صدای فارسی<select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{voiceOptions.map((item) => <option key={item} value={item}>{item === "fa-IR-DilaraNeural" ? "Dilara · زن" : "Farid · مرد"}</option>)}</select></label><p className="self-end text-xs leading-6 text-[var(--text-muted)]">صدای طبیعی فارسی ایران؛ سقف هر درخواست ۵۰۰۰ نویسه.</p></div>}</>}
+      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">{speechProvider === "ditfa" ? "WAV · MP3 · M4A · OGG · WEBM · FLAC (حداکثر ۲ دقیقه)" : "WAV · OGG"}</span><input type="file" accept={speechProvider === "ditfa" ? ".wav,.mp3,.m4a,.ogg,.webm,.flac,audio/*" : ".wav,.ogg,audio/wav,audio/ogg"} className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
+      <><label className="block text-sm font-bold">{isTts ? "متن برای تبدیل به گفتار" : isDocs ? "متن سند یا محتوای استخراج‌شده" : "درخواست شما"}<textarea value={input} onChange={(e) => setInput(e.target.value)} rows={isDocs ? 12 : 7} maxLength={isTts ? (speechProvider === "ditfa" ? 4096 : 5000) : 30000} placeholder={isTts ? "متن موردنظر برای خواندن..." : isDocs ? "متن سند را اینجا جای‌گذاری کنید..." : "درخواست خود را با جزئیات بنویسید..."} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label>
+      {isTts && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">صدای فارسی<select value={voice} onChange={(e) => setVoice(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{(speechProvider === "ditfa" ? ["default"] : voiceOptions).map((item) => <option key={item} value={item}>{item === "default" ? "صدای پیش‌فرض Ditfa" : item === "fa-IR-DilaraNeural" ? "Dilara · زن" : "Farid · مرد"}</option>)}</select></label><p className="self-end text-xs leading-6 text-[var(--text-muted)]">{speechProvider === "ditfa" ? "صدای پیش‌فرض فارسی؛ سقف هر درخواست ۴۰۹۶ نویسه." : "دو صدای فارسی ایران؛ سقف هر درخواست ۵۰۰۰ نویسه."}</p></div>}</>}
       <button disabled={busy || !hasModels || (isStt ? !file : !input.trim())} onClick={isStt ? transcribe : isTts ? synthesize : runText} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 font-black text-white disabled:opacity-50">{busy ? <><LoaderCircle className="animate-spin"/>در حال پردازش...</> : <><Sparkles size={18}/>{isStt ? "تبدیل گفتار به متن" : isTts ? "تولید فایل صوتی" : "اجرای ابزار هوشمند"}</>}</button>
       {notice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-950">{notice}</p>}
       {output && <div className="rounded-2xl bg-[var(--surface-muted)] p-4"><h2 className="mb-2 font-black">نتیجه</h2><p className="whitespace-pre-wrap text-sm leading-8">{output}</p>{audioUrl && <div className="mt-3 space-y-3"><audio controls src={audioUrl} className="w-full"/><a href={audioUrl} download="tusan-speech.mp3" className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</a></div>}<button onClick={() => navigator.clipboard.writeText(output)} className="mt-3 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-bold">کپی نتیجه</button></div>}
     </section>
-    <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isAzureSpeechTool ? "پردازش گفتار از طریق Azure Speech انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>
+    <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isAzureSpeechTool ? `پردازش گفتار از طریق ${speechProvider === "ditfa" ? "Ditfa" : "Azure Speech"} انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود.` : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>
   </main>;
 }
