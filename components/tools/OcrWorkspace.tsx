@@ -48,7 +48,7 @@ export default function OcrWorkspace() {
     setBusy(true);setProgress(0);setText("");setError("");
     setMessage("در حال آماده‌سازی موتور OCR و مدل زبان؛ دریافت اولیه ممکن است به اینترنت نیاز داشته باشد.");
     let worker: Awaited<ReturnType<typeof createWorker>>|undefined;
-    let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs")["getDocument"]>>["promise"] extends Promise<infer T>?T:never;
+    let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | undefined;
     try {
       worker=await createWorker(language,1,{
         langPath:"https://tessdata.projectnaptha.com/4.0.0",
