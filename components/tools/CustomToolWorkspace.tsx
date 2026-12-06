@@ -65,7 +65,8 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [formTitle, setFormTitle] = useState("فرم اطلاعات مشتری");
   const [formDescription, setFormDescription] = useState("");
   const [formFields, setFormFields] = useState<FormField[]>([{ id: 1, label: "نام و نام خانوادگی", type: "text", required: true, options: "" }, { id: 2, label: "شماره تماس", type: "tel", required: true, options: "" }]);
-  const [nextField, setNextField] = useState(3);\n  const [formResponses, setFormResponses] = useState<Record<number,string>>({});
+  const [nextField, setNextField] = useState(3);
+  const [formResponses, setFormResponses] = useState<Record<number,string>>({});
 
   const [category, setCategory] = useState("length");
   const [fromUnit, setFromUnit] = useState("کیلومتر");
