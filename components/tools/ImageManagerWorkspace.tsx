@@ -20,15 +20,26 @@ export default function ImageManagerWorkspace() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const itemsRef = useRef<ImageItem[]>(items);
+  itemsRef.current = items;
 
-  useEffect(() => () => items.forEach(x => URL.revokeObjectURL(x.url)), [items]);
+  useEffect(() => () => itemsRef.current.forEach(x => URL.revokeObjectURL(x.url)), []);
 
   function addFiles(files: FileList | null) {
     if (!files) return;
-    const valid = Array.from(files).filter(f => f.type.startsWith("image/") && f.size <= 30 * 1024 * 1024);
-    if (!valid.length) { setMessage("فایل معتبر تصویری تا سقف ۳۰ مگابایت انتخاب کنید."); return; }
-    setItems(old => [...old, ...valid.map(file => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))]);
-    setMessage(valid.length + " تصویر اضافه شد.");
+    const incoming = Array.from(files);
+    const supported = incoming.filter(f => ["image/jpeg", "image/png", "image/webp"].includes(f.type) && f.size > 0 && f.size <= 30 * 1024 * 1024);
+    const rejected = incoming.length - supported.length;
+    setItems(old => {
+      const remaining = Math.max(0, 20 - old.length);
+      const accepted = supported.slice(0, remaining);
+      if (!accepted.length) {
+        setMessage(remaining === 0 ? "حداکثر ۲۰ تصویر را می‌توانید هم‌زمان پردازش کنید." : "فقط JPG، PNG یا WebP معتبر تا سقف ۳۰ مگابایت برای هر فایل پشتیبانی می‌شود.");
+        return old;
+      }
+      setMessage(accepted.length + " تصویر اضافه شد." + (rejected || supported.length > remaining ? " برخی فایل‌ها به‌دلیل فرمت، حجم یا محدودیت تعداد پذیرفته نشدند." : ""));
+      return [...old, ...accepted.map(file => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))];
+    });
   }
 
   async function processOne(item: ImageItem) {
@@ -36,7 +47,10 @@ export default function ImageManagerWorkspace() {
     image.src = item.url;
     await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("بارگذاری تصویر ناموفق بود.")); });
     const targetW = Math.max(1, Math.min(12000, Number(width) || image.naturalWidth));
-    const targetH = keepRatio ? Math.round(image.naturalHeight * targetW / image.naturalWidth) : Math.max(1, Math.min(12000, Number(height) || image.naturalHeight));
+    const rawHeight = Number(height);
+    if (!keepRatio && (!Number.isFinite(rawHeight) || rawHeight < 1 || rawHeight > 12000)) throw new Error("ارتفاع خروجی باید بین ۱ تا ۱۲۰۰۰ پیکسل باشد.");
+    const targetH = keepRatio ? Math.round(image.naturalHeight * targetW / image.naturalWidth) : rawHeight;
+    if (targetW * targetH > 40000000) throw new Error("ابعاد خروجی بیش از ظرفیت امن پردازش این دستگاه است؛ عرض یا ارتفاع را کاهش دهید.");
     const angle = ((Number(rotation) || 0) % 360 + 360) % 360;
     const sideways = angle === 90 || angle === 270;
     const canvas = document.createElement("canvas");
@@ -50,6 +64,7 @@ export default function ImageManagerWorkspace() {
     if (grayscale) ctx.filter = "grayscale(1)";
     ctx.drawImage(image, -targetW / 2, -targetH / 2, targetW, targetH);
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("ساخت فایل خروجی ناموفق بود.")), format, Math.max(.1, Math.min(1, Number(quality) / 100 || .85))));
+    if (blob.type !== format) throw new Error("مرورگر این فرمت خروجی را پشتیبانی نمی‌کند؛ فرمت دیگری انتخاب کنید.");
     const ext = format === "image/jpeg" ? "jpg" : format === "image/png" ? "png" : "webp";
     const name = item.file.name.replace(/\.[^.]+$/, "") + "-tusan." + ext;
     const url = URL.createObjectURL(blob);
@@ -76,7 +91,7 @@ export default function ImageManagerWorkspace() {
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
     <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><button type="button" onClick={()=>window.history.back()} className="tool-back-link">← بازگشت</button><ImageIcon size={28}/><h1 className="mt-4 text-2xl font-black">مدیریت عکس</h1><p className="mt-2 text-sm leading-7 text-slate-300">تغییر اندازه، تبدیل فرمت، فشرده‌سازی، چرخش و آینه‌ای‌کردن چند تصویر؛ همه پردازش‌ها روی دستگاه انجام می‌شوند.</p></header>
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-      <input ref={inputRef} type="file" accept="image/*" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
+      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
       <button onClick={()=>inputRef.current?.click()} className="flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5"><Upload size={26}/><strong className="mt-2">انتخاب یک یا چند تصویر</strong><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WEBP · حداکثر ۳۰ مگابایت برای هر فایل</span></button>
       {items.length>0&&<div className="mt-4 space-y-2">{items.map(x=><div key={x.id} className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)] p-2"><img src={x.url} alt="" className="h-14 w-14 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{x.file.name}</p><p className="text-xs text-[var(--text-muted)]">{fa(Math.round(x.file.size/1024))} کیلوبایت</p></div><button onClick={()=>remove(x.id)} aria-label="حذف تصویر" className="p-2 text-red-600"><Trash2 size={17}/></button></div>)}</div>}
     </section>
