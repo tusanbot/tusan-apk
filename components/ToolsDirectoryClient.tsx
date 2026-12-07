@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Search, ArrowUpLeft, Wifi, WifiOff, Sparkles, Calculator, Files, Image as ImageIcon, FileText, X, Clock3 } from "lucide-react";
+import { Search, ArrowUpLeft, Wifi, WifiOff, Sparkles, Calculator, Files, Image as ImageIcon, FileText, X, Clock3, CheckCircle2 } from "lucide-react";
 import { toolCatalog } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
 
