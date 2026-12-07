@@ -122,7 +122,7 @@ export default function SubscriptionPage() {
 
     <section className="subscription-policy">
       <div className="subscription-section-heading"><div><span>جزئیات دسترسی</span><h2>سهمیه ابزارها و امکانات پلاس</h2></div></div>
-      <p className="subscription-note">این مقادیر، سیاست پایه فعلی و قابل تنظیم هستند. اتصال نهایی کنترل سهمیه به تمام عملیات ابزارها در مرحله بعد تکمیل می‌شود.</p>
+      <p className="subscription-note">این مقادیر سیاست پایه و قابل تنظیم هستند. کنترل سهمیه اکنون برای خروجی فاکتورساز و تبدیل PDF به Word فعال است؛ اتصال سایر ابزارها به‌صورت مرحله‌ای انجام می‌شود.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-right text-sm">
           <thead><tr><th className="p-3">ابزار و معیار</th><th className="p-3">رایگان روزانه</th><th className="p-3">رایگان ماهانه</th><th className="p-3">توسن پلاس</th></tr></thead>
