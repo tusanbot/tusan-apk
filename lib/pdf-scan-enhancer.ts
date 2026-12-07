@@ -142,22 +142,30 @@ export function enhanceScannedCanvas(canvas:HTMLCanvasElement,options:ScanEnhanc
   // Require most neighbours to be darker so fine Persian dots and edges survive.
   if(noise>0){
     const toned=new Uint8ClampedArray(p);
-    const strength=noise*.88;
+    const strength=noise*.9;
     for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
       const i=(y*width+x)*4;
       const center=original[i]*.299+original[i+1]*.587+original[i+2]*.114;
-      if(center<178)continue;
-      let darker=0,sum=0,count=0;
+      // Dark ink, Persian dots, stamps and signature strokes are deliberately excluded.
+      if(center<190)continue;
+      let darker=0,sum=0;
       for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
         if(ox===0&&oy===0)continue;
         const ni=((y+oy)*width+x+ox)*4;
         const neighbour=original[ni]*.299+original[ni+1]*.587+original[ni+2]*.114;
-        if(center-neighbour>24){darker++;sum+=neighbour;count++;}
+        if(center-neighbour>28){darker++;sum+=neighbour;}
       }
-      if(darker>=6&&count){
-        const localMean=sum/count;
-        const corrected=toned[i]+(localMean-toned[i])*strength;
-        p[i]=p[i+1]=p[i+2]=clamp(Math.round(corrected),0,255);
+      // Four darker neighbours identify an isolated bright speck without blurring edges.
+      if(darker>=4){
+        const localMean=sum/darker;
+        const tonedLum=toned[i]*.299+toned[i+1]*.587+toned[i+2]*.114;
+        if(center-localMean<28||tonedLum<1)continue;
+        const target=Math.min(center,localMean+8);
+        const corrected=tonedLum+(target-tonedLum)*strength;
+        const factor=corrected/tonedLum;
+        p[i]=clamp(Math.round(toned[i]*factor),0,255);
+        p[i+1]=clamp(Math.round(toned[i+1]*factor),0,255);
+        p[i+2]=clamp(Math.round(toned[i+2]*factor),0,255);
       }
     }
   }
