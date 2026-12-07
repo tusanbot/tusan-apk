@@ -46,6 +46,8 @@ export const toolCatalog: ToolEntry[] = [
   { id:"ai-prompt",title:"پرامپت‌ساز",description:"تبدیل ایده خام به پرامپت حرفه‌ای",icon:"✨",href:"/tools/ai-prompt",mode:"ai",online:true,group:"هوش مصنوعی",status:"ready" }
 ];
 
+export const visibleToolCatalog = toolCatalog.filter((tool) => tool.status !== "disabled");
+
 export function getToolByPath(path: string) {
   return toolCatalog.find((tool) => tool.href === path);
 }

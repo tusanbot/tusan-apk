@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpLeft, Calculator, Files, Image as ImageIcon, Sparkles, WifiOff, Zap, ShieldCheck } from "lucide-react";
-import { toolCatalog } from "@/lib/tool-catalog";
+import { visibleToolCatalog as toolCatalog } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
 
 const categories = [
