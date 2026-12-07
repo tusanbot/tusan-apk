@@ -129,7 +129,7 @@ export function enhanceScannedCanvas(canvas:HTMLCanvasElement,options:ScanEnhanc
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
     const i=(y*width+x)*4,cell=Math.min(grid-1,Math.floor(y/ch))*grid+Math.min(grid-1,Math.floor(x/cw)),local=bg[cell];
     const lum=original[i]*.299+original[i+1]*.587+original[i+2]*.114;
-    const corrected=clamp(255-(local-lum)*(1.15+bgPower*2.7),0,255);
+    const ratio=local>0?lum/local:1;const low=0.54+bgPower*0.08,high=0.84;const corrected=clamp((ratio-low)/(high-low),0,1)*255;
     let value=lum*(1-bgPower)+corrected*bgPower;
     const gamma=1+textPower*1.05;value=255*Math.pow(clamp(value/255,0,1),gamma);
     if(value>218)value=255-(255-value)*(1-noise*.88);
