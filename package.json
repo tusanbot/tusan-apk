@@ -32,7 +32,8 @@
     "tesseract.js": "^6.0.1",
     "docx": "^9.5.1",
     "docx-preview": "^0.4.1",
-    "html2canvas": "^1.4.1"
+    "html2canvas": "^1.4.1",
+    "@fontsource/vazirmatn": "5.3.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
