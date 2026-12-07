@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Download, Film, Upload, Settings2, X } from "lucide-react";
+import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR",{maximumFractionDigits:1}).format(n);
 const formatTime=(n:number)=>{const s=Math.max(0,Math.floor(n));return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");};
@@ -101,6 +102,16 @@ export default function VideoManagerWorkspace(){
    draw();
    const blob=await stopped;
    if(!blob.size)throw new Error("فایل خروجی خالی است؛ دوباره تلاش کنید.");
+   const usesAdvancedProfile = requestedWidth !== 1280 || Math.abs(rate - 2.5) > 0.001;
+   if (usesAdvancedProfile) {
+    const access = await checkToolFeatureAccess("video.advanced_profiles");
+    if (!access.allowed) throw new Error(quotaErrorMessage(access, "تنظیمات حرفه‌ای ویدیو"));
+   }
+   const quota = await consumeToolUsageBundle("video-manager", [
+    { metricCode: "files", units: 1 },
+    { metricCode: "minutes", units: Math.max(1, Math.ceil((to - from) / 60)) },
+   ]);
+   if (!quota.allowed) throw new Error(quotaErrorMessage(quota, "مدیریت ویدیو"));
    const resultUrl=URL.createObjectURL(blob);
    setOutputUrl(resultUrl);setOutputSize(blob.size);setProgress(100);setMessage("پردازش تمام شد. خروجی WebM آماده دریافت است.");
   }catch(e){setError(e instanceof Error?e.message:"پردازش ویدیو ناموفق بود.");setMessage("")}
