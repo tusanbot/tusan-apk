@@ -469,3 +469,20 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 :root[data-density="compact"] .appearance-section,:root[data-density="compact"] .appearance-preview { padding:13px; }
 :root[data-density="compact"] .tool-card,:root[data-density="compact"] .category-card { padding:13px; }
 :root[data-motion="reduced"] html { scroll-behavior:auto; }
+
+/* Tailwind utility surfaces inside workspaces also follow dark mode. */
+:root[data-theme="dark"] .app-content .bg-white { background-color:var(--surface)!important; }
+:root[data-theme="dark"] .app-content .bg-slate-50,
+:root[data-theme="dark"] .app-content .bg-gray-50 { background-color:var(--surface-muted)!important; }
+:root[data-theme="dark"] .app-content .text-slate-900,
+:root[data-theme="dark"] .app-content .text-slate-800,
+:root[data-theme="dark"] .app-content .text-gray-900,
+:root[data-theme="dark"] .app-content .text-gray-800 { color:var(--text)!important; }
+:root[data-theme="dark"] .app-content .text-slate-600,
+:root[data-theme="dark"] .app-content .text-slate-500,
+:root[data-theme="dark"] .app-content .text-gray-600,
+:root[data-theme="dark"] .app-content .text-gray-500 { color:var(--text-muted)!important; }
+:root[data-theme="dark"] .app-content .border-slate-100,
+:root[data-theme="dark"] .app-content .border-slate-200,
+:root[data-theme="dark"] .app-content .border-gray-100,
+:root[data-theme="dark"] .app-content .border-gray-200 { border-color:var(--border)!important; }
