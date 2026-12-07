@@ -61,11 +61,14 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    const remaining=Math.max(0,30-files.length),selected=accepted.slice(0,remaining);
    if(!selected.length){setError("حداکثر ۳۰ فایل را می‌توانید هم‌زمان پردازش کنید.");return;}
    if(selected.length<accepted.length)setError("به‌دلیل محدودیت تعداد، بخشی از فایل‌ها اضافه نشدند.");
+   const combinedBytes=files.reduce((sum,item)=>sum+item.file.size,0)+selected.reduce((sum,item)=>sum+item.size,0);
+   const totalLimit=mode==="image-to-pdf"?120*1024*1024:250*1024*1024;
+   if(combinedBytes>totalLimit){setError("حجم مجموع فایل‌ها از سقف امن این عملیات بیشتر است؛ تعداد یا حجم فایل‌ها را کاهش دهید.");return;}
    setFiles([...files,...selected.map(file=>({file,id:crypto.randomUUID()}))]);
   }else {setFiles([{file:accepted[0],id:crypto.randomUUID()}]);setFileName(accepted[0].name.replace(/\.pdf$/i,""));setCurrentPage(1);setOcrText("");}
   if(mode==="split"||mode==="highlight")void inspect(accepted[0]);
  };
- const clear=()=>{setManualQuad(null);setDragCorner(null);setFiles([]);setFileName("");setCurrentPage(1);setScanFilterPreviews([]);setOcrText("");setPageCount(0);setStart("1");setEnd("1");setRotation(0);setFineRotation(0);setCropTop(0);setCropRight(0);setCropBottom(0);setCropLeft(0);setBackgroundStrength(88);setTextStrength(72);setNoiseReduction(24);setMessage("");setError("");setPreview([])};
+ const clear=()=>{setManualQuad(null);setDragCorner(null);setFiles([]);setFileName("");setCurrentPage(1);setScanFilterPreviews([]);setScanPreview(null);setPanelOpen(false);setPanelSnapshot(null);setOcrText("");setPageCount(0);setStart("1");setEnd("1");setRotation(0);setFineRotation(0);setCropTop(0);setCropRight(0);setCropBottom(0);setCropLeft(0);setBackgroundStrength(88);setTextStrength(72);setNoiseReduction(24);setMessage("");setError("");setPreview([])};
  const remove=(id:string)=>setFiles(old=>old.filter(x=>x.id!==id));
  const move=(index:number,delta:number)=>setFiles(old=>{const next=[...old],to=index+delta;if(to<0||to>=next.length)return old;[next[index],next[to]]=[next[to],next[index]];return next;});
  async function inspect(file:File){try{const doc=await PDFDocument.load(await file.arrayBuffer());setPageCount(doc.getPageCount());setStart("1");setEnd(String(doc.getPageCount()));}catch{setError("فایل PDF قابل خواندن نیست یا رمزگذاری شده است.")}}
@@ -132,8 +135,18 @@ export default function PdfToolsWorkspace({path}:{path:string}){
     const output=await PDFDocument.create();const pages=await output.copyPages(source,Array.from({length:to-from+1},(_,i)=>from-1+i));pages.forEach(page=>output.addPage(page));
     const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-pages-"+from+"-"+to+".pdf");setMessage(fa(to-from+1)+" صفحه استخراج شد.");
    }else if(mode==="image-to-pdf"){
-    const output=await PDFDocument.create();for(const entry of files){const img=await readImage(entry.file);const embedded=img.type==="image/png"?await output.embedPng(img.data):await output.embedJpg(img.data);const page=output.addPage([595.28,841.89]);const margin=24;const scale=Math.min((page.getWidth()-margin*2)/embedded.width,(page.getHeight()-margin*2)/embedded.height);const w=embedded.width*scale,h=embedded.height*scale;page.drawImage(embedded,{x:(page.getWidth()-w)/2,y:(page.getHeight()-h)/2,width:w,height:h});}
-    const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-images.pdf");setMessage(fa(files.length)+" تصویر در یک PDF قرار گرفت.");
+    const output=await PDFDocument.create();
+    for(const entry of files){
+     const img=await readImage(entry.file);
+     if(img.width*img.height>40_000_000)throw new Error("یکی از تصاویر بیش از ۴۰ مگاپیکسل است؛ لطفاً تصویر کوچک‌تری انتخاب کنید.");
+     const embedded=img.type==="image/png"?await output.embedPng(img.data):await output.embedJpg(img.data);
+     const landscape=img.width>img.height,pageWidth=landscape?841.89:595.28,pageHeight=landscape?595.28:841.89;
+     const page=output.addPage([pageWidth,pageHeight]),margin=24;
+     const scale=Math.min((pageWidth-margin*2)/embedded.width,(pageHeight-margin*2)/embedded.height);
+     const w=embedded.width*scale,h=embedded.height*scale;
+     page.drawImage(embedded,{x:(pageWidth-w)/2,y:(pageHeight-h)/2,width:w,height:h});
+    }
+    const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-images.pdf");setMessage(fa(files.length)+" تصویر با حفظ جهت افقی یا عمودی در یک PDF قرار گرفت.");
    }else if(mode==="pdf-to-image"){
     const pdfjs=await loadPdfJs();const pdf=await pdfjs.getDocument({data:await files[0].file.arrayBuffer()}).promise;if(pdf.numPages>100){await pdf.destroy();throw new Error("این ابزار در هر نوبت حداکثر ۱۰۰ صفحه را تبدیل می‌کند.");}const urls:string[]=[];
     for(let n=1;n<=pdf.numPages;n++){setMessage("در حال تبدیل صفحه "+fa(n)+" از "+fa(pdf.numPages)+"...");const page=await pdf.getPage(n);const base=page.getViewport({scale:1.6});const pixels=base.width*base.height;const viewport=page.getViewport({scale:pixels>16_000_000?1.6*Math.sqrt(16_000_000/pixels):1.6});const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext("2d");if(!ctx)throw new Error("مرورگر امکان ساخت تصویر را فراهم نکرد.");await page.render({canvasContext:ctx,viewport}).promise;const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error("ساخت تصویر صفحه ناموفق بود.")),"image/png"));urls.push(URL.createObjectURL(blob));page.cleanup();canvas.width=1;canvas.height=1;}

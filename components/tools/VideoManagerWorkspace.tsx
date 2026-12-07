@@ -52,11 +52,13 @@ export default function VideoManagerWorkspace(){
   const targetWidth=Math.max(160,Math.min(3840,Number(width)||1280));
   const targetHeight=Math.max(1,Math.round(video.videoHeight*targetWidth/video.videoWidth));
   const rate=Math.max(.3,Math.min(20,Number(bitrate)||2.5));
-  if(to<=from){setError("زمان پایان باید از زمان شروع بیشتر باشد.");return;}
+  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from||to>duration){setError("زمان شروع و پایان معتبر نیست؛ پایان باید بعد از شروع و در محدوده ویدیو باشد.");return;}
+  if(!video.videoWidth||!video.videoHeight){setError("اطلاعات ابعاد ویدیو هنوز آماده نیست.");return;}
   const captureVideo=(video as HTMLVideoElement & {captureStream?:()=>MediaStream}).captureStream;
   if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof captureVideo!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
   if(!mime){setError("کدک WebM در این مرورگر پشتیبانی نمی‌شود.");return;}
+  let videoStream:MediaStream|undefined,canvasStream:MediaStream|undefined,recordingStream:MediaStream|undefined,recorder:MediaRecorder|undefined,endedHandler:(()=>void)|undefined;
   setBusy(true);setProgress(0);setError("");setMessage("در حال آماده‌سازی خروجی WebM...");
   try{
    canvas.width=targetWidth;canvas.height=targetHeight;
@@ -64,40 +66,47 @@ export default function VideoManagerWorkspace(){
    video.pause();
    if(Math.abs(video.currentTime-from)>.05){
     video.currentTime=from;
-    await new Promise<void>((resolve,reject)=>{const done=()=>resolve();video.addEventListener("seeked",done,{once:true});video.addEventListener("error",()=>reject(new Error("خواندن ویدیو ناموفق بود.")),{once:true});});
+    await new Promise<void>((resolve,reject)=>{
+     const done=()=>{cleanup();resolve()},failed=()=>{cleanup();reject(new Error("خواندن ویدیو ناموفق بود."))};
+     const cleanup=()=>{video.removeEventListener("seeked",done);video.removeEventListener("error",failed)};
+     video.addEventListener("seeked",done,{once:true});video.addEventListener("error",failed,{once:true});
+    });
    }
-   const videoStream=captureVideo.call(video);
-   const canvasStream=canvas.captureStream(30);
-   const tracks=[...canvasStream.getVideoTracks(),...(mute?[]:videoStream.getAudioTracks())];
-   const stream=new MediaStream(tracks);
+   videoStream=captureVideo.call(video);canvasStream=canvas.captureStream(30);
+   recordingStream=new MediaStream([...canvasStream.getVideoTracks(),...(mute?[]:videoStream.getAudioTracks())]);
    const chunks:BlobPart[]=[];
-   const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Math.round(rate*1000000)});
-   const stopRecorder=()=>{if(recorder.state!=="inactive")recorder.stop();};
+   recorder=new MediaRecorder(recordingStream,{mimeType,videoBitsPerSecond:Math.round(rate*1000000)});
+   const activeRecorder=recorder;
    const stopped=new Promise<Blob>((resolve,reject)=>{
-    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-    recorder.onerror=()=>reject(new Error("ضبط خروجی ناموفق بود."));
-    recorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));
+    activeRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    activeRecorder.onerror=()=>reject(new Error("ضبط خروجی ناموفق بود."));
+    activeRecorder.onstop=()=>resolve(new Blob(chunks,{type:mime}));
    });
-   video.addEventListener("ended",stopRecorder,{once:true});
-   recorder.start(500);
-   await video.play();
+   void stopped.catch(()=>{});
+   const stopRecording=()=>{if(activeRecorder.state!=="inactive")activeRecorder.stop()};
+   endedHandler=stopRecording;video.addEventListener("ended",endedHandler,{once:true});
+   activeRecorder.start(500);await video.play();
    const draw=()=>{
-    if(!video)return;
-    if(video.ended){stopRecorder();return;}
-    if(video.paused){stopRecorder();return;}
+    if(video.ended||video.paused){stopRecording();return;}
     ctx.drawImage(video,0,0,targetWidth,targetHeight);
     setProgress(Math.min(100,Math.round((video.currentTime-from)/(to-from)*100)));
-    if(video.currentTime>=to){video.pause();if(recorder.state!=="inactive")recorder.stop();return;}
+    if(video.currentTime>=to){video.pause();stopRecording();return;}
     rafRef.current=requestAnimationFrame(draw);
    };
    draw();
    const blob=await stopped;
-   video.removeEventListener("ended",stopRecorder);
-   stream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());videoStream.getTracks().forEach((t:MediaStreamTrack)=>t.stop());
    if(!blob.size)throw new Error("فایل خروجی خالی است؛ دوباره تلاش کنید.");
-   const resultUrl=URL.createObjectURL(blob);setOutputUrl(resultUrl);setOutputSize(blob.size);setProgress(100);setMessage("پردازش تمام شد. خروجی WebM آماده دریافت است.");
-  }catch(e){setError(e instanceof Error?e.message:"پردازش ویدیو ناموفق بود.");}
-  finally{setBusy(false);if(rafRef.current!==null)cancelAnimationFrame(rafRef.current);if(videoRef.current)videoRef.current.pause();}
+   const resultUrl=URL.createObjectURL(blob);
+   setOutputUrl(resultUrl);setOutputSize(blob.size);setProgress(100);setMessage("پردازش تمام شد. خروجی WebM آماده دریافت است.");
+  }catch(e){setError(e instanceof Error?e.message:"پردازش ویدیو ناموفق بود.");setMessage("")}
+  finally{
+   if(rafRef.current!==null){cancelAnimationFrame(rafRef.current);rafRef.current=null}
+   if(endedHandler)video.removeEventListener("ended",endedHandler);
+   if(recorder&&recorder.state!=="inactive"){try{recorder.stop()}catch{/* Recorder may already have stopped. */}}
+   video.pause();
+   const tracks=new Set<MediaStreamTrack>([...(recordingStream?.getTracks()??[]),...(canvasStream?.getTracks()??[]),...(videoStream?.getTracks()??[])]);
+   tracks.forEach(track=>track.stop());setBusy(false);
+  }
  }
 
  return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">

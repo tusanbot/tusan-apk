@@ -32,7 +32,7 @@ export default function ToolsDirectoryClient() {
     {id:"online",label:"آنلاین",count:toolCatalog.filter(t=>t.online).length},
     {id:"ready",label:"آماده استفاده",count:toolCatalog.filter(t=>t.status==="ready").length},
     {id:"soon",label:"به‌زودی",count:toolCatalog.filter(t=>t.status==="disabled").length}
-  ];
+  ].filter(option=>option.count>0);
   const filtered = useMemo(() => toolCatalog.filter(tool => {
     const matchesGroup = group === "همه" || tool.group === group;
     const haystack = (tool.title + " " + tool.description + " " + tool.group).toLocaleLowerCase("fa");

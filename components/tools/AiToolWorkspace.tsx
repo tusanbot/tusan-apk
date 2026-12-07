@@ -125,6 +125,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   async function extractDocument() {
     if (!documentFile) return;
+    if(documentFile.size>25*1024*1024){setNotice("حجم سند نباید بیشتر از ۲۵ مگابایت باشد.");return;}
     setExtractingDocument(true); setNotice("");
     try {
       const ext = documentFile.name.toLowerCase().split(".").pop();
@@ -135,14 +136,18 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).toString();
         const pdf = await pdfjs.getDocument({ data: await documentFile.arrayBuffer() }).promise;
-        if (pdf.numPages > 100) throw new Error("فایل PDF بیش از ۱۰۰ صفحه دارد. لطفاً نسخه کوتاه‌تری انتخاب کنید.");
-        const pages: string[] = [];
-        for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-          const page = await pdf.getPage(pageNo);
-          const content = await page.getTextContent();
-          pages.push(content.items.map(item => "str" in item ? item.str : "").join(" "));
-        }
-        extracted = pages.join("\n\n");
+        try {
+          if (pdf.numPages > 100) throw new Error("فایل PDF بیش از ۱۰۰ صفحه دارد. لطفاً نسخه کوتاه‌تری انتخاب کنید.");
+          const pages: string[] = [];
+          for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+            const page = await pdf.getPage(pageNo);
+            try {
+              const content = await page.getTextContent();
+              pages.push(content.items.map(item => "str" in item ? item.str : "").join(" "));
+            } finally { page.cleanup(); }
+          }
+          extracted = pages.join("\n\n");
+        } finally { await pdf.destroy(); }
       } else {
         throw new Error("در حال حاضر فایل‌های PDF و TXT پشتیبانی می‌شوند. فایل Word را ابتدا به PDF یا TXT تبدیل کنید.");
       }
@@ -157,6 +162,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   async function runText() {
     const prompt = buildPrompt();
     if (!supabase || !prompt.trim()) return;
+    if(prompt.length>30000){setNotice("متن نهایی درخواست از سقف ۳۰ هزار نویسه بیشتر است؛ متن یا جزئیات فرم را کوتاه‌تر کنید.");return;}
     setBusy(true); setNotice(""); setOutput("");
     try {
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
@@ -197,6 +203,14 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       setOutput(result.text ?? "");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
     finally { setBusy(false); }
+  }
+
+  async function copyOutput() {
+    try {
+      if(!navigator.clipboard?.writeText)throw new Error("clipboard");
+      await navigator.clipboard.writeText(output);
+      setNotice("پاسخ کپی شد.");
+    } catch { setNotice("کپی خودکار در این مرورگر در دسترس نیست؛ متن پاسخ را انتخاب و کپی کنید."); }
   }
 
   async function synthesize() {
@@ -246,7 +260,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         {isAzureSpeechTool ? "کلید Ditfa یا Azure Speech هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
       </div>}
       {!isAzureSpeechTool && hasModels && <button type="button" onClick={openModelSettings} className="flex min-h-10 items-center gap-2 self-start rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold"><Settings2 size={16}/>مدل فعال: <span dir="ltr">{model}</span></button>}
-      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">{speechProvider === "ditfa" ? "WAV · MP3 · M4A · OGG · WEBM · FLAC (حداکثر ۲۵ مگابایت)" : "WAV · OGG"}</span><input type="file" accept={speechProvider === "ditfa" ? ".wav,.mp3,.m4a,.ogg,.webm,.flac,audio/*" : ".wav,.ogg,audio/wav,audio/ogg"} className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
+      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">{speechProvider === "ditfa" ? "WAV · MP3 · M4A · OGG · WEBM · FLAC (حداکثر ۲۵ مگابایت)" : "WAV · OGG"}</span><input type="file" accept={speechProvider === "ditfa" ? ".wav,.mp3,.m4a,.ogg,.webm,.flac,audio/*" : ".wav,.ogg,audio/wav,audio/ogg"} className="hidden" onChange={(e) => {setFile(e.target.files?.[0] ?? null);setOutput("");setNotice("");e.currentTarget.value="";}}/></label> :
       <>{isLetter && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">نوع نامه<select value={letterType} onChange={e=>setLetterType(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["درخواست","اعتراض","پیگیری","پاسخ به نامه","معرفی","گزارش","استعفا","تقدیر و تشکر"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">لحن<select value={letterTone} onChange={e=>setLetterTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>رسمی و محترمانه</option><option>بسیار رسمی و سازمانی</option><option>کوتاه و مستقیم</option></select></label><label className="block text-sm font-bold">گیرنده نامه<input value={letterRecipient} onChange={e=>setLetterRecipient(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">فرستنده نامه<input value={letterSender} onChange={e=>setLetterSender(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">موضوع نامه<input value={letterSubject} onChange={e=>setLetterSubject(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label></div>}
       {isThesis && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">رشته / حوزه پژوهش<input value={researchField} onChange={e=>setResearchField(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">مقطع<select value={researchLevel} onChange={e=>setResearchLevel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["کارشناسی","کارشناسی ارشد","دکتری","پژوهش مستقل"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">علاقه‌مندی‌ها<input value={researchInterests} onChange={e=>setResearchInterests(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">روش تحقیق<input value={researchMethod} onChange={e=>setResearchMethod(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">محدودیت‌ها<input value={researchConstraints} onChange={e=>setResearchConstraints(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3" placeholder="داده، زمان، دسترسی و..."/></label></div>}
       {isCorrection && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">دامنه اصلاح<select value={correctionScope} onChange={e=>setCorrectionScope(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>اصلاح کامل املا، دستور و نشانه‌گذاری</option><option>فقط غلط‌های املایی</option><option>بازنویسی و روان‌سازی</option><option>رسمی‌سازی متن</option></select></label><label className="block text-sm font-bold">لحن خروجی<select value={correctionTone} onChange={e=>setCorrectionTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>حفظ لحن فعلی</option><option>رسمی</option><option>ساده و روان</option><option>دانشگاهی</option></select></label></div>}
@@ -263,7 +277,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-muted)] p-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><Bot size={19}/></span><div><h2 className="text-sm font-black">پاسخ هوش مصنوعی</h2><p className="text-[10px] text-[var(--text-muted)]">{output.length.toLocaleString("fa-IR")} نویسه</p></div></div><span className="rounded-full bg-[var(--success)]/10 px-3 py-1 text-[10px] font-bold text-[var(--success)]">آماده</span></div>
         <div className="ai-output-content p-4"><p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-8">{output}</p></div>
         {audioUrl && <div className="space-y-3 border-t border-[var(--border)] p-4"><audio controls src={audioUrl} className="w-full"/><a href={audioUrl} download="tusan-speech.mp3" className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</a></div>}
-        <div className="flex justify-end border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button onClick={() => void navigator.clipboard.writeText(output)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
+        <div className="flex justify-end border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void copyOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
       </div>}
     </section>
     <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isAzureSpeechTool ? `پردازش گفتار از طریق ${speechProvider === "ditfa" ? "Ditfa" : "Azure Speech"} انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود.` : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>
