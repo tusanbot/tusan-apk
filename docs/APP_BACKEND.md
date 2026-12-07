@@ -38,3 +38,7 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 - Provider credentials are encrypted at rest with AES-GCM. Rotating `AI_KEY_ENCRYPTION_SECRET` requires a planned re-encryption migration; do not rotate it casually.
 - The function currently records token usage for BYOK requests; no shared-credit deduction or paid entitlement enforcement is enabled.
 - The current browser client persists its Supabase session in `sessionStorage`; this is not equivalent to encrypted native secure storage. Review Capacitor-native secure storage before treating the session as protected at rest.
+
+## Automated quality gates
+
+The `preview` branch is checked with Node.js 22, dependency installation, `npm run typecheck`, and a production static export build. The Cloudflare Preview deployment workflow runs separately after a successful push.
