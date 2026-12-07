@@ -59,6 +59,8 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     root.dataset.density = settings.density;
     root.dataset.motion = settings.reducedMotion ? "reduced" : "full";
     root.style.setProperty("--font-scale", String(Number(settings.textScale) / 100));
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute("content", resolvedMode === "dark" ? "#0b171d" : "#f3f6f7");
     if (ready) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch { /* Storage may be unavailable in private contexts. */ }
     }
