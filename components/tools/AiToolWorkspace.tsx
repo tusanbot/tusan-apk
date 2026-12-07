@@ -178,10 +178,12 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     try {
       return await new Promise<number|null>(resolve=>{
         const audio=new Audio();
-        const finish=(duration:number|null)=>{audio.onloadedmetadata=null;audio.onerror=null;audio.removeAttribute("src");audio.load();resolve(duration);};
+        let timer:number|undefined;
+        const finish=(duration:number|null)=>{if(timer!==undefined)window.clearTimeout(timer);audio.onloadedmetadata=null;audio.onerror=null;audio.removeAttribute("src");audio.load();resolve(duration);};
         audio.preload="metadata";
         audio.onloadedmetadata=()=>finish(Number.isFinite(audio.duration)?audio.duration:null);
         audio.onerror=()=>finish(null);
+        timer=window.setTimeout(()=>finish(null),10000);
         audio.src=url;
       });
     } finally { URL.revokeObjectURL(url); }
