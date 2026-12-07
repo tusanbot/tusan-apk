@@ -520,7 +520,7 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 .tool-card .tool-glyph { color:var(--tool-tint,var(--primary)); }
 .tool-card h3 { letter-spacing:-.15px; }
 .tool-card:not(.disabled):hover { transform:translateY(-3px); }
-.tool-card:focus-visible { outline:3px solid var(--focus-ring); outline-offset:3px; }
+.tool-card:focus-visible { outline:none; box-shadow:0 0 0 3px var(--focus-ring),var(--card-shadow); }
 .tool-card.disabled { opacity:.78; }
 .tool-card.disabled .tool-glyph { filter:saturate(.6); }
 .tool-card .disabled-label { display:inline-flex; align-items:center; gap:4px; top:auto; bottom:54px; left:15px; padding:4px 7px; border:1px solid color-mix(in srgb,#b7791f 25%,var(--border)); border-radius:999px; color:color-mix(in srgb,#9a6416 82%,var(--text)); background:color-mix(in srgb,#d99a32 12%,var(--surface)); }
