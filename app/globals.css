@@ -13,7 +13,7 @@
   --surface-muted: #edf3f3;
   --text: #132b36;
   --text-muted: #657983;
-  --primary: #079879;
+  --primary: #08785f;
   --border: #dce6e8;
   --navy: #071d2c;
 }
@@ -330,13 +330,13 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
  --primary-contrast:#052d25; --success:#52c995; --warning:#e7b65d; --danger:#ff858d; --info:#82b8f0;
  --overlay:rgba(0,0,0,.68); --shadow-sm:0 3px 12px rgba(0,0,0,.18); --shadow-md:0 12px 32px rgba(0,0,0,.3);
 }
-:root[data-accent="blue"] { --primary:#3478c8; }
+:root[data-accent="blue"] { --primary:#2864a8; }
 :root[data-theme="dark"][data-accent="blue"] { --primary:#75aef0; --primary-contrast:#102b48; }
-:root[data-accent="violet"] { --primary:#8061c8; }
+:root[data-accent="violet"] { --primary:#6846ad; }
 :root[data-theme="dark"][data-accent="violet"] { --primary:#b39af0; --primary-contrast:#2a1c4c; }
-:root[data-accent="amber"] { --primary:#bd801e; }
+:root[data-accent="amber"] { --primary:#8b5a08; }
 :root[data-theme="dark"][data-accent="amber"] { --primary:#e8b75d; --primary-contrast:#3b290d; }
-:root[data-accent="rose"] { --primary:#cf627b; }
+:root[data-accent="rose"] { --primary:#a83f5a; }
 :root[data-theme="dark"][data-accent="rose"] { --primary:#f09aae; --primary-contrast:#421c29; }
 :root[data-font="serif"] body { font-family:"Noto Naskh Arabic","Noto Serif Arabic","Times New Roman",serif; }
 :root[data-font="system"] body { font-family:Vazirmatn,IRANSansX,"Segoe UI",Tahoma,sans-serif; }
@@ -424,7 +424,7 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 :root[data-theme="dark"] .topbar-profile,
 :root[data-theme="dark"] .theme-toggle { color:var(--text); background:var(--surface); border-color:var(--border); }
 :root[data-theme="dark"] .bottom-nav { background:color-mix(in srgb,var(--surface) 94%,transparent); border-color:var(--border); }
-:root .bottom-nav-item.active { color:var(--primary); background:color-mix(in srgb,var(--primary) 12%,var(--surface)); }
+:root .bottom-nav-item.active,:root[data-theme="dark"] .bottom-nav-item.active { color:var(--primary); background:color-mix(in srgb,var(--primary) 12%,var(--surface)); }
 :root .section-kicker,:root .text-link,:root .tool-open { color:var(--link-color); }
 :root .category-chip.selected { color:var(--primary-contrast); background:var(--primary); border-color:var(--primary); }
 :root .tool-card,:root .featured-card,:root .category-card { color:var(--text); background:var(--surface); border-color:var(--border); box-shadow:var(--card-shadow); }
