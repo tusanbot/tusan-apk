@@ -237,3 +237,10 @@ button { touch-action:manipulation; }
  .scan-main-preview { max-height:72vh; }
  .scan-bottom-tools { bottom:16px; max-width:560px; margin-inline:auto; }
 }
+
+
+.scan-ocr-progress { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; padding:10px 12px; border-radius:12px; color:var(--text); background:var(--surface-muted); font-size:11px; }
+.scan-ocr-progress>span { line-height:1.8; }
+.scan-ocr-progress>b { color:var(--primary); }
+.scan-ocr-progress>div { grid-column:1/-1; height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
+.scan-ocr-progress>div>i { display:block; height:100%; border-radius:99px; background:var(--primary); transition:width .2s ease; }
