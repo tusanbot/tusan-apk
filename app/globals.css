@@ -244,3 +244,22 @@ button { touch-action:manipulation; }
 .scan-ocr-progress>b { color:var(--primary); }
 .scan-ocr-progress>div { grid-column:1/-1; height:7px; overflow:hidden; border-radius:99px; background:var(--border); }
 .scan-ocr-progress>div>i { display:block; height:100%; border-radius:99px; background:var(--primary); transition:width .2s ease; }
+
+/* Glass modal controls for the scan editor */
+.scan-modal-backdrop{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(82px + env(safe-area-inset-bottom));background:rgba(3,14,20,.48);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.scan-modal-panel{display:flex;width:min(100%,620px);max-height:min(78dvh,760px);flex-direction:column;overflow:hidden;border:1px solid color-mix(in srgb,var(--border) 65%,transparent);border-radius:24px;background:color-mix(in srgb,var(--surface) 84%,transparent);box-shadow:0 24px 80px #00131d55;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+.scan-modal-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 17px;border-bottom:1px solid var(--border)}
+.scan-modal-panel>header strong{font-size:14px;font-weight:950}
+.scan-modal-panel>header button{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--border);border-radius:11px;background:var(--surface-muted);color:var(--text)}
+.scan-modal-content{overflow:auto;overscroll-behavior:contain;padding:12px 15px}
+.scan-modal-content .scan-tab-panel{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.scan-modal-panel>footer{display:flex;gap:9px;padding:12px 15px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 90%,transparent)}
+.scan-modal-panel>footer button{flex:1;min-height:44px;border-radius:13px;font-size:12px;font-weight:900}
+.scan-modal-cancel{border:1px solid var(--border);background:var(--surface-muted);color:var(--text)}
+.scan-modal-confirm{border:1px solid var(--primary);background:var(--primary);color:white}
+.scan-filter-strip{direction:ltr;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;touch-action:pan-x;cursor:grab;-webkit-overflow-scrolling:touch}
+.scan-filter-strip:active{cursor:grabbing}
+.scan-filter-strip button{direction:rtl;scroll-snap-align:start}
+.scan-filter-strip::-webkit-scrollbar{height:5px}
+.scan-filter-strip::-webkit-scrollbar-thumb{border-radius:99px;background:var(--border)}
+@media(max-width:760px){.scan-modal-backdrop{align-items:flex-end;padding:8px 8px calc(76px + env(safe-area-inset-bottom))}.scan-modal-panel{max-height:82dvh;border-radius:22px}.scan-modal-content{padding:10px 12px}}
