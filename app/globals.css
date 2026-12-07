@@ -780,3 +780,102 @@ main:has(.video-timeline-panel) video { display:block; }
 @media(prefers-reduced-motion:reduce) {
  .tool-card .tool-glyph { transition:none; }
 }
+
+
+/* Distinct visual identities for each tool family. */
+.tool-card {
+ --family-accent:#0b9a7c;
+ --family-soft:#e8f7f1;
+ --family-glow:#b8ead8;
+ --family-ink:#126a59;
+ position:relative;isolation:isolate;overflow:hidden;
+ border-color:color-mix(in srgb,var(--family-accent) 18%,var(--border));
+ background:linear-gradient(145deg,color-mix(in srgb,var(--family-soft) 64%,var(--surface)) 0%,var(--surface) 62%);
+}
+.tool-card::before {
+ position:absolute;z-index:-1;content:"";inset:0 0 auto;height:4px;
+ background:linear-gradient(90deg,var(--family-accent),color-mix(in srgb,var(--family-accent) 20%,white));
+}
+.tool-card::after {
+ position:absolute;z-index:-1;content:"";width:145px;height:145px;right:-58px;top:-65px;
+ border:1px solid color-mix(in srgb,var(--family-accent) 16%,transparent);border-radius:38% 62% 55% 45%;
+ box-shadow:0 0 0 15px color-mix(in srgb,var(--family-accent) 4%,transparent),0 0 0 31px color-mix(in srgb,var(--family-accent) 3%,transparent);
+ transform:rotate(22deg);pointer-events:none;
+}
+.tool-family-calculation { --family-accent:#0b9a7c;--family-soft:#e7f7f0;--family-glow:#b8ead8;--family-ink:#08745f; }
+.tool-family-files { --family-accent:#3977d5;--family-soft:#edf4ff;--family-glow:#c8dcff;--family-ink:#285cae; }
+.tool-family-documents { --family-accent:#c17a22;--family-soft:#fff4e5;--family-glow:#f5d6a5;--family-ink:#98601a; }
+.tool-family-media { --family-accent:#a04fd0;--family-soft:#f6edff;--family-glow:#e3c5fa;--family-ink:#7b37a9; }
+.tool-family-ai { --family-accent:#6756d9;--family-soft:#f0efff;--family-glow:#d3ceff;--family-ink:#5140bb; }
+.tool-card-identity { display:flex;align-items:center;gap:9px;min-width:0; }
+.tool-card .tool-glyph {
+ position:relative;display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;
+ border:1px solid color-mix(in srgb,var(--family-accent) 20%,transparent);
+ border-radius:16px;color:var(--family-ink);
+ background:linear-gradient(145deg,#fff,color-mix(in srgb,var(--family-glow) 54%,white));
+ box-shadow:0 7px 17px color-mix(in srgb,var(--family-accent) 13%,transparent),inset 0 1px #ffffff;
+}
+.tool-family-label {
+ display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:5px 8px;
+ border:1px solid color-mix(in srgb,var(--family-accent) 17%,transparent);
+ border-radius:999px;color:var(--family-ink);
+ background:color-mix(in srgb,var(--family-soft) 78%,var(--surface));
+ font-size:9px;font-weight:950;white-space:nowrap;
+}
+.tool-card h3 { position:relative;margin-top:17px;font-size:14px;letter-spacing:-.25px; }
+.tool-card>p { position:relative;max-width:95%;font-size:10px;line-height:2; }
+.tool-card-bottom { position:relative;border-top-color:color-mix(in srgb,var(--family-accent) 13%,var(--border)); }
+.tool-card .tool-open { color:var(--family-ink);font-weight:950; }
+.tool-card .tool-mode { position:relative;z-index:1;border:1px solid transparent; }
+.tool-card .tool-mode.offline { color:#08745f;background:#e1f5ec;border-color:#c4ead8; }
+.tool-card .tool-mode.online { color:#285cae;background:#e8f1ff;border-color:#d5e4ff; }
+.tool-family-documents::after { border-radius:9px;transform:rotate(34deg); }
+.tool-family-files::after { border-radius:22px;transform:rotate(45deg); }
+.tool-family-media::after { width:128px;height:128px;border-radius:50%;border-style:dashed; }
+.tool-family-ai::after { width:158px;height:158px;border-radius:50%;border-style:dotted; }
+.tool-family-ai .tool-glyph { border-radius:18px 18px 18px 7px; }
+.tool-family-calculation .tool-glyph { border-radius:14px; }
+.tool-family-documents .tool-glyph { border-radius:9px 16px 9px 16px; }
+.tool-family-files .tool-glyph { border-radius:12px 12px 17px 17px; }
+.tool-family-media .tool-glyph { border-radius:50%; }
+.tool-card:not(.disabled):hover {
+ border-color:color-mix(in srgb,var(--family-accent) 48%,var(--border));
+ background:linear-gradient(145deg,color-mix(in srgb,var(--family-soft) 90%,var(--surface)),var(--surface) 75%);
+ box-shadow:0 15px 34px color-mix(in srgb,var(--family-accent) 14%,transparent);
+}
+.tool-card:not(.disabled):hover::after { transform:rotate(42deg) scale(1.1); }
+.tool-card.disabled { filter:saturate(.72); }
+:root[data-theme="dark"] .tool-card {
+ background:linear-gradient(145deg,color-mix(in srgb,var(--family-accent) 15%,var(--surface)),var(--surface) 72%);
+ border-color:color-mix(in srgb,var(--family-accent) 30%,var(--border));
+}
+:root[data-theme="dark"] .tool-card .tool-glyph {
+ color:color-mix(in srgb,var(--family-glow) 86%,white);
+ background:linear-gradient(145deg,color-mix(in srgb,var(--family-accent) 24%,var(--surface)),color-mix(in srgb,var(--family-accent) 9%,var(--surface)));
+ border-color:color-mix(in srgb,var(--family-accent) 38%,var(--border));
+ box-shadow:inset 0 1px #ffffff12,0 8px 18px #00000020;
+}
+:root[data-theme="dark"] .tool-family-label {
+ color:color-mix(in srgb,var(--family-glow) 90%,white);
+ background:color-mix(in srgb,var(--family-accent) 16%,var(--surface));
+ border-color:color-mix(in srgb,var(--family-accent) 28%,var(--border));
+}
+:root[data-theme="dark"] .tool-card .tool-open { color:color-mix(in srgb,var(--family-glow) 92%,white); }
+:root[data-theme="dark"] .tool-card .tool-mode.offline { color:#a8e8d0;background:#173d32;border-color:#285c4b; }
+:root[data-theme="dark"] .tool-card .tool-mode.online { color:#b9d8ff;background:#1d3454;border-color:#2d4d78; }
+@media(max-width:760px) {
+ .tool-card { min-height:204px;padding:13px 12px 12px; }
+ .tool-card-identity { gap:7px; }
+ .tool-card .tool-glyph { flex-basis:42px;width:42px;height:42px;border-radius:13px; }
+ .tool-family-label { gap:4px;padding:4px 6px;font-size:8px; }
+ .tool-card h3 { margin-top:15px;font-size:12px; }
+ .tool-card>p { font-size:9px; }
+ .tool-card::after { width:115px;height:115px;right:-52px;top:-52px; }
+}
+@media(max-width:380px) {
+ .tool-card .tool-family-label { max-width:105px;overflow:hidden;text-overflow:ellipsis; }
+ .tool-card .tool-mode { gap:3px;padding:4px 5px;font-size:7px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .tool-card::after { transition:none!important; }
+}
