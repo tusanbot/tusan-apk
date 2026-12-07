@@ -23,6 +23,7 @@ export default function ImageManagerWorkspace() {
   const [settingsSnapshot,setSettingsSnapshot]=useState<any>(null);
   function openSettings(){setSettingsSnapshot({width,height,keepRatio,format,quality,rotation,flipH,flipV,grayscale});setSettingsOpen(true)}
   function closeSettings(commit:boolean){if(!commit&&settingsSnapshot){setWidth(settingsSnapshot.width);setHeight(settingsSnapshot.height);setKeepRatio(settingsSnapshot.keepRatio);setFormat(settingsSnapshot.format);setQuality(settingsSnapshot.quality);setRotation(settingsSnapshot.rotation);setFlipH(settingsSnapshot.flipH);setFlipV(settingsSnapshot.flipV);setGrayscale(settingsSnapshot.grayscale)}setSettingsOpen(false);setSettingsSnapshot(null)}
+  useEffect(()=>{if(!settingsOpen)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")closeSettings(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[settingsOpen,settingsSnapshot]);
   const inputRef = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<ImageItem[]>(items);
   itemsRef.current = items;
