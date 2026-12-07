@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Search, ArrowUpLeft, Wifi, WifiOff, Sparkles, Calculator, Files, Image as ImageIcon, FileText, X, CheckCircle2, Clock3 } from "lucide-react";
+import { Search, ArrowUpLeft, Wifi, WifiOff, Sparkles, Calculator, Files, Image as ImageIcon, FileText, X, Clock3 } from "lucide-react";
 import { toolCatalog } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
 
@@ -17,7 +17,7 @@ const groupIcons: Record<string, typeof Calculator> = {
 export default function ToolsDirectoryClient() {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("همه");
-  const groups = ["همه", ...new Set(toolCatalog.map(tool => tool.group))];
+  const groups = useMemo(() => ["همه", ...new Set(toolCatalog.map(tool => tool.group))], []);
   const counts = useMemo(() => Object.fromEntries(groups.map(name => [
     name,
     name === "همه" ? toolCatalog.length : toolCatalog.filter(tool => tool.group === name).length
