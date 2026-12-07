@@ -297,9 +297,9 @@ export default function PdfToWordWorkspace() {
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [font, setFont] = useState("B Nazanin");
+  const [font, setFont] = useState("Tahoma");
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
-  const [preserveTables, setPreserveTables] = useState(true);
+  const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
   const [signedIn, setSignedIn] = useState(false);
   const [canUseFontControls, setCanUseFontControls] = useState(false);
@@ -328,8 +328,8 @@ export default function PdfToWordWorkspace() {
       if (!active) return;
       setCanUseFontControls(fontAccess.allowed);
       setCanReconstructTables(tableAccess.allowed);
-      if (!fontAccess.allowed) setFont("Tahoma");
-      if (!tableAccess.allowed) setPreserveTables(false);
+      setFont(fontAccess.allowed ? "B Nazanin" : "Tahoma");
+      setPreserveTables(tableAccess.allowed);
     };
     void refreshEntitlements();
     const { data: authListener } = supabase.auth.onAuthStateChange(() => { void refreshEntitlements(); });

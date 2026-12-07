@@ -94,12 +94,12 @@ begin
   end loop;
   insert into public.app_usage_events(user_id, feature_code, subscription_plan, allowed, usage_count)
   values (v_user, p_feature_code, v_plan, true,
-    (select coalesce(sum((x->>'units')::integer), 0) from jsonb_array_elements(p_metrics) x));
+    (select coalesce(sum((x->>'units')::integer), 0) from jsonb_array_elements(p_metrics) as e(value)));
   return jsonb_build_object('allowed', true, 'tracked', v_tracked, 'plan_code', v_plan);
 end;
 $$;
 
-create or replace function public.consume_tool_usage(p_feature_code text, p_metric_code text default 'operations', p_units integer default 1)
+create or replace function public.consume_tool_usage(p_feature_code text, p_metric_code text, p_units integer)
 returns jsonb language sql security definer set search_path = public as $$
   select public.consume_tool_usage_bundle(p_feature_code, jsonb_build_array(jsonb_build_object('metric_code', p_metric_code, 'units', p_units)));
 $$;
