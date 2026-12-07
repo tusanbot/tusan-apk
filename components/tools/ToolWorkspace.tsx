@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Download, Printer, RotateCcw, Wifi, WifiOff, FileText, Image as ImageIcon } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
+import { ToolIcon } from "@/components/ToolIcon";
 
 const fa = (n:number) => new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2}).format(n);
 const num = (s:string) => Number(s.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/٬/g,"").replace(/٫/g,"."));
@@ -42,7 +43,7 @@ export default function ToolWorkspace({tool}:{tool:ToolEntry}) {
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-      <div className="flex items-center justify-between gap-3"><span className="text-2xl">{tool.icon}</span><span className={tool.online?"rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-200":"rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200"}>{tool.online?<><Wifi size={13} className="ml-1 inline"/>نیازمند اینترنت</>:<><WifiOff size={13} className="ml-1 inline"/>آفلاین · بدون سرور</>}</span></div>
+      <div className="flex items-center justify-between gap-3"><ToolIcon toolId={tool.id} mode={tool.mode} size={25} className="workspace-hero-icon"/><span className={tool.online?"rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-200":"rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200"}>{tool.online?<><Wifi size={13} className="ml-1 inline"/>نیازمند اینترنت</>:<><WifiOff size={13} className="ml-1 inline"/>آفلاین · بدون سرور</>}</span></div>
       <h1 className="mt-4 text-2xl font-black">{tool.title}</h1><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
