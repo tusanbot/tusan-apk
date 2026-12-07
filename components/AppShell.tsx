@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings } from "lucide-react";
-import { AppearanceProvider, useAppearance } from "@/components/AppearanceProvider";
+import { useAppearance } from "@/components/AppearanceProvider";
 
 const items = [
   { href: "/", label: "خانه", icon: Home, exact: true },
@@ -41,5 +41,5 @@ function ShellContent({children}:{children:React.ReactNode}) {
   </div>;
 }
 export default function AppShell({ children }: { children: React.ReactNode }) {
-  return <AppearanceProvider><ShellContent>{children}</ShellContent></AppearanceProvider>;
+  return <ShellContent>{children}</ShellContent>;
 }
