@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createWorker } from "tesseract.js";
+import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
@@ -55,6 +56,8 @@ export default function OcrWorkspace() {
 
     setBusy(true);setProgress(0);setText("");setError("");
     setMessage("در حال آماده‌سازی موتور OCR و مدل زبان؛ دریافت اولیه ممکن است به اینترنت نیاز داشته باشد.");
+    let extractedText = "";
+    let processedPages = 1;
     let worker: Awaited<ReturnType<typeof createWorker>>|undefined;
     let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | undefined = undefined;
     try {
@@ -80,6 +83,7 @@ export default function OcrWorkspace() {
         pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs",import.meta.url).toString();
         pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
         if(pdf.numPages>MAX_PDF_PAGES)throw new Error("این نسخه حداکثر ۳۰ صفحه PDF را در هر نوبت پردازش می‌کند.");
+        processedPages = pdf.numPages;
         const pages:string[]=[];
         for(let i=1;i<=pdf.numPages;i++){
           setMessage("در حال استخراج متن صفحه "+fa(i)+" از "+fa(pdf.numPages));
@@ -104,12 +108,22 @@ export default function OcrWorkspace() {
           }
           setProgress(Math.round(i/pdf.numPages*100));
         }
-        setText(pages.join("\n\n"));
+        extractedText = pages.join("\n\n");
       }else{
         const result=await worker.recognize(file);
-        setText(result.data.text);
+        extractedText = result.data.text;
         setProgress(100);
       }
+      const quota = await consumeToolUsageBundle("image-pdf-to-text", [
+        { metricCode: "files", units: 1 },
+        { metricCode: "pages", units: processedPages },
+      ]);
+      if (!quota.allowed) {
+        setError(quotaErrorMessage(quota, "استخراج متن OCR"));
+        setMessage("");
+        return;
+      }
+      setText(extractedText);
       setMessage("استخراج متن انجام شد. موتور OCR همراه برنامه اجرا شد و مدل زبان در حافظه محلی مرورگر (IndexedDB) ذخیره می‌شود؛ در استفاده‌های بعدی معمولاً نیازی به اینترنت نیست.");
     }catch(cause){
       setError(cause instanceof Error?cause.message:"استخراج متن ناموفق بود. اتصال اینترنت، فضای ذخیره‌سازی و فرمت فایل را بررسی کنید.");
