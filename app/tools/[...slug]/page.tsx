@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import ToolWorkspace from "@/components/tools/ToolWorkspace";
 import AiProfileWorkspace from "@/components/tools/AiProfileWorkspace";
 import AiToolWorkspace from "@/components/tools/AiToolWorkspace";
 import PdfToolsWorkspace from "@/components/tools/PdfToolsWorkspace";
@@ -33,5 +32,5 @@ export default async function ToolPage({params}:Props){
   if (tool.href === "/tools/pdf-to-word") return <PdfToWordWorkspace/>;
   if (tool.href === "/tools/word-to-pdf") return <WordToPdfWorkspace/>;
   if (tool.href.startsWith("/tools/pdf-manager")) return <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><PdfToolsWorkspace path={tool.href}/></main>;
-  return <ToolWorkspace tool={tool}/>;
+  return notFound();
 }
