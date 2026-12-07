@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
+import { AppearanceProvider } from "@/components/AppearanceProvider";
 
 export const metadata: Metadata = {
   title: { default: "ابزارهای توسن", template: "%s | ابزارهای توسن" },
@@ -16,5 +17,5 @@ export const viewport: Viewport = {
 const appearanceInit = `(()=>{try{const s=JSON.parse(localStorage.getItem("tusan-appearance-v1")||"{}");const r=document.documentElement;const m=s.mode==="light"||s.mode==="dark"?s.mode:((window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light");r.dataset.theme=m;r.dataset.themeMode=["light","dark","system"].includes(s.mode)?s.mode:"system";r.dataset.accent=["emerald","blue","violet","amber","rose"].includes(s.accent)?s.accent:"emerald";r.dataset.font=s.font==="serif"?"serif":"system";r.dataset.density=s.density==="compact"?"compact":"comfortable";r.dataset.motion=s.reducedMotion===true?"reduced":"full";r.style.setProperty("--font-scale",String(s.textScale==="90" ? 0.9 : s.textScale==="110" ? 1.1 : 1));}catch(e){document.documentElement.dataset.theme="light";}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fa" dir="rtl"><head><script dangerouslySetInnerHTML={{__html:appearanceInit}} /></head><body className="safe-area antialiased"><AppShell>{children}</AppShell></body></html>;
+  return <html lang="fa" dir="rtl"><head><script dangerouslySetInnerHTML={{__html:appearanceInit}} /></head><body className="safe-area antialiased"><AppearanceProvider><AppShell>{children}</AppShell></AppearanceProvider></body></html>;
 }
