@@ -40,3 +40,31 @@ export async function checkToolFeatureAccess(featureCode: string): Promise<Quota
   if (error || !data || typeof data !== "object") return { allowed: false, reason: "feature_check_failed" };
   return data as QuotaResult;
 }
+
+
+export type UsageMetricRequest = { metricCode: string; units: number };
+
+export async function consumeToolUsageBundle(featureCode: string, metrics: UsageMetricRequest[]): Promise<QuotaResult> {
+  const supabase = getAppSupabase();
+  if (!supabase) return { allowed: false, reason: "service_unavailable" };
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) return { allowed: false, reason: "authentication_required" };
+  if (!Array.isArray(metrics) || metrics.length < 1 || metrics.length > 8 ||
+      metrics.some(item => !item.metricCode || !Number.isInteger(item.units) || item.units < 1)) {
+    return { allowed: false, reason: "invalid_usage_request" };
+  }
+  const { data, error } = await supabase.rpc("consume_tool_usage_bundle", {
+    p_feature_code: featureCode,
+    p_metrics: metrics.map(item => ({ metric_code: item.metricCode, units: item.units })),
+  });
+  if (error || !data || typeof data !== "object") return { allowed: false, reason: "quota_check_failed" };
+  return data as QuotaResult;
+}
+
+export function quotaErrorMessage(result: QuotaResult, toolTitle: string): string {
+  if (result.reason === "authentication_required") return "برای ثبت سهمیه استفاده، ابتدا وارد حساب کاربری شوید یا حساب رایگان بسازید.";
+  if (result.reason === "quota_exceeded") return "سهمیه رایگان " + toolTitle + " به پایان رسیده است. برای ادامه، توسن پلاس را فعال کنید یا پس از بازنشانی سهمیه دوباره تلاش کنید.";
+  if (result.reason === "plan_required") return "این قابلیت در حال حاضر فقط برای مشترکان توسن پلاس فعال است.";
+  if (result.reason === "service_unavailable" || result.reason === "quota_check_failed") return "بررسی سهمیه انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.";
+  return "امکان ثبت سهمیه این عملیات وجود ندارد. لطفاً دوباره تلاش کنید.";
+}

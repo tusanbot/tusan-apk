@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
+import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import { Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText } from "lucide-react";
 
 const fa = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(n);
@@ -32,6 +33,7 @@ type Lesson = Record<string, string>;
 export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [notice, setNotice] = useState("");
   const [draftSnapshot, setDraftSnapshot] = useState<Record<string, unknown> | null>(null);
+  const [canRemoveInvoiceWatermark, setCanRemoveInvoiceWatermark] = useState(false);
   const [seller, setSeller] = useState("کافی‌نت توسن");
   const [buyer, setBuyer] = useState("");
   const [sellerInfo, setSellerInfo] = useState("");
@@ -54,12 +56,16 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     setNotice("");
     return true;
   }
-  function printInvoice() {
+  async function printInvoice() {
     if (!validateInvoice()) return;
+    const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }]);
+    if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
     print();
   }
-  function exportInvoiceCsv() {
+  async function exportInvoiceCsv() {
     if (!validateInvoice()) return;
+    const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }]);
+    if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
     const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
     const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDate],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
     download("invoice.csv","\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"),"text/csv");
@@ -202,6 +208,14 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   const isInvoice = tool.id === "invoice-builder";
+  useEffect(() => {
+    if (!isInvoice) return;
+    let active = true;
+    checkToolFeatureAccess("invoice.remove_watermark")
+      .then(result => { if (active) setCanRemoveInvoiceWatermark(result.allowed); })
+      .catch(() => { if (active) setCanRemoveInvoiceWatermark(false); });
+    return () => { active = false; };
+  }, [isInvoice]);
   const isResume = tool.id === "resume-builder";
   const isPoster = tool.id === "student-council-poster";
   const isPlan = tool.id === "weekly-study-plan";
@@ -239,8 +253,8 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     {isInvoice && <><Section onOpen={captureDraft} onClose={closeDraft} title="مشخصات فاکتور"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام فروشنده" value={seller} onChange={setSeller}/><Field label="نام خریدار" value={buyer} onChange={setBuyer}/><Field label="شماره فاکتور" value={invoiceNo} onChange={setInvoiceNo}/><Field label="تاریخ" type="date" value={invoiceDate} onChange={setInvoiceDate}/><Area label="اطلاعات فروشنده (نشانی، تلفن، شناسه)" value={sellerInfo} onChange={setSellerInfo}/><Area label="اطلاعات خریدار" value={buyerInfo} onChange={setBuyerInfo}/></div></Section>
       <Section onOpen={captureDraft} onClose={closeDraft} title="اقلام فاکتور"><div className="space-y-3">{lines.map((x, i) => <div key={i} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_100px_140px_40px]"><Field label="شرح کالا یا خدمت" value={x.title} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,title:v}:z))}/><Field label="تعداد" value={x.qty} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,qty:v}:z))}/><Field label="قیمت واحد (تومان)" value={x.price} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,price:v}:z))}/><button aria-label="حذف ردیف" onClick={()=>setLines(old=>old.filter((_,j)=>i!==j))} className="self-end rounded-lg p-2 text-red-600"><Trash2 size={18}/></button><p className="text-xs text-[var(--text-muted)] sm:col-span-4">جمع ردیف: {fa((Math.max(0,parse(x.qty)||0))*(Math.max(0,parse(x.price)||0)))} تومان</p></div>)}</div><button onClick={()=>setLines(old=>[...old,{title:"",qty:"1",price:""}])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن قلم</button></Section>
       <Section onOpen={captureDraft} onClose={closeDraft} title="تخفیف، مالیات و پرداخت"><div className="grid gap-3 sm:grid-cols-3"><Field label="تخفیف (%)" value={discount} onChange={setDiscount}/><Field label="مالیات (%)" value={vat} onChange={setVat}/><Field label="روش پرداخت" value={payment} onChange={setPayment}/></div><div className="mt-4 space-y-2 text-sm"><p>جمع جزء: {fa(subtotal)} تومان</p><p>تخفیف: {fa(discountAmount)} تومان</p><p>مالیات: {fa(taxAmount)} تومان</p><strong className="block text-xl text-[var(--primary)]">مبلغ نهایی: {fa(total)} تومان</strong></div></Section>
-      <div className="flex gap-2 print:hidden"><button onClick={printInvoice} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={exportInvoiceCsv} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
-      <div className="hidden print:block"><h2>{seller}</h2><h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p></div></>}
+      <div className="flex gap-2 print:hidden"><button onClick={() => void printInvoice()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={() => void exportInvoiceCsv()} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
+      <div className="hidden print:block"><h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p></div></>}
 
     {isResume && <><Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تماس"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/><Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/><Field label="شماره تماس" value={phone} onChange={setPhone}/><Field label="ایمیل" value={email} onChange={setEmail}/><Field label="شهر محل سکونت" value={city} onChange={setCity}/><Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/></div></Section><Section onOpen={captureDraft} onClose={closeDraft} title="محتوای رزومه"><div className="space-y-3"><Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/><Area label="سوابق شغلی (سمت، سازمان، تاریخ و دستاوردها)" value={experience} onChange={setExperience}/><Area label="تحصیلات" value={education} onChange={setEducation}/><Area label="مهارت‌ها" value={skills} onChange={setSkills}/><Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/><Area label="زبان‌ها" value={languages} onChange={setLanguages}/></div></Section><button type="button" onClick={()=>{if(!fullName.trim()||(!phone.trim()&&!email.trim())||(phone.trim()&&phone.replace(/[^0-9۰-۹٠-٩]/g,"").length<7)||(email.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){setNotice("نام کامل و حداقل یک راه تماس معتبر وارد کنید.");return;}setNotice("");print();}} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>پیش‌نمایش و چاپ رزومه</button><article className="hidden print:block"><h1>{fullName}</h1><h2>{jobTitle}</h2><p>{phone} · {email} · {city} · {website}</p>{[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["مهارت‌ها",skills],["دوره‌ها",courses],["زبان‌ها",languages]].map(([h,v])=><section key={h}><h3>{h}</h3><p style={{whiteSpace:"pre-wrap"}}>{v}</p></section>)}</article></>}
 

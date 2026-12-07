@@ -1,6 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { getAppSupabase } from "@/lib/supabase/client";
+import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableRow, TextRun, WidthType
@@ -298,6 +301,40 @@ export default function PdfToWordWorkspace() {
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
   const [preserveTables, setPreserveTables] = useState(true);
   const [previewPage, setPreviewPage] = useState(0);
+  const [signedIn, setSignedIn] = useState(false);
+  const [canUseFontControls, setCanUseFontControls] = useState(false);
+  const [canReconstructTables, setCanReconstructTables] = useState(false);
+
+  useEffect(() => {
+    const supabase = getAppSupabase();
+    if (!supabase) return;
+    let active = true;
+    const refreshEntitlements = async () => {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (!active) return;
+      setSignedIn(Boolean(user));
+      if (!user) {
+        setCanUseFontControls(false);
+        setCanReconstructTables(false);
+        setFont("Tahoma");
+        setPreserveTables(false);
+        return;
+      }
+      const [fontAccess, tableAccess] = await Promise.all([
+        checkToolFeatureAccess("pdf-to-word.font_controls"),
+        checkToolFeatureAccess("pdf-to-word.table_reconstruction"),
+      ]);
+      if (!active) return;
+      setCanUseFontControls(fontAccess.allowed);
+      setCanReconstructTables(tableAccess.allowed);
+      if (!fontAccess.allowed) setFont("Tahoma");
+      if (!tableAccess.allowed) setPreserveTables(false);
+    };
+    void refreshEntitlements();
+    const { data: authListener } = supabase.auth.onAuthStateChange(() => { void refreshEntitlements(); });
+    return () => { active = false; authListener.subscription.unsubscribe(); };
+  }, []);
 
   const totalLines = useMemo(() => pages.reduce((sum, page) => sum + page.lines.length, 0), [pages]);
 
@@ -321,6 +358,15 @@ export default function PdfToWordWorkspace() {
     try {
       const doc = buildDocx(pages, font, includePageBreaks, preserveTables);
       const blob = await Packer.toBlob(doc);
+      const quota = await consumeToolUsageBundle("pdf-to-word", [
+        { metricCode: "files", units: 1 },
+        { metricCode: "pages", units: pages.length },
+      ]);
+      if (!quota.allowed) {
+        setError(quotaErrorMessage(quota, "تبدیل PDF به Word"));
+        setMessage("");
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -353,17 +399,20 @@ export default function PdfToWordWorkspace() {
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-bold">فونت سند Word
-            <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy}>
+            <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy || !canUseFontControls}>
               {FONT_CHOICES.map((choice) => <option key={choice.family} value={choice.family}>{choice.label}</option>)}
             </select>
           </label>
           <div className="flex flex-col justify-end gap-2 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={includePageBreaks} onChange={(event) => setIncludePageBreaks(event.target.checked)} disabled={busy} />شروع هر صفحه PDF در صفحه جدید</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy} />تشخیص و ساخت جدول در Word</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={canReconstructTables && preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy || !canReconstructTables} />تشخیص و ساخت جدول در Word <span className="text-xs text-amber-700">ویژه پلاس</span></label>
           </div>
         </div>
 
-        <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
+          {!signedIn ? <>برای ثبت سهمیه رایگان و فعال‌شدن امکانات حساب، <Link href="/tools/ai-profile" className="font-black text-[var(--primary)] underline">وارد حساب شوید یا حساب رایگان بسازید</Link>. پردازش فایل همچنان روی دستگاه انجام می‌شود.</> : <>فونت سفارشی و بازسازی جدول از امکانات توسن پلاس هستند. <Link href="/subscription" className="font-black text-[var(--primary)] underline">مشاهده توسن پلاس</Link>.</>}
+        </div>
+        <button type="button" disabled={!file || busy} onClick={() => void analyze() className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}تحلیل PDF و نمایش پیش‌نمایش
         </button>
         {busy && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }} /></div>}
