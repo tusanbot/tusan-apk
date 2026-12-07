@@ -188,6 +188,45 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [qrValue, setQrValue] = useState("");
   const [qrExtra, setQrExtra] = useState("");
   const [qrImage, setQrImage] = useState("");
+  const [qrForeground, setQrForeground] = useState("#082337");
+  const [qrBackground, setQrBackground] = useState("#ffffff");
+  const [qrBatchText, setQrBatchText] = useState("");
+  const [resumeTemplate, setResumeTemplate] = useState<"classic" | "modern" | "minimal">("classic");
+  const [formTemplateName, setFormTemplateName] = useState("");
+  const [savedFormTemplates, setSavedFormTemplates] = useState<{name:string;title:string;description:string;fields:FormField[]}[]>([]);
+  const [featureAccess, setFeatureAccess] = useState<Record<string, boolean>>({});
+  async function makeQrBatch() {
+    if (!featureAccess["qr.batch_generation"]) {
+      setNotice("تولید گروهی QR از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
+      return;
+    }
+    const values = qrBatchText.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    if (!values.length || values.length > 20) {
+      setNotice("بین ۱ تا ۲۰ متن یا نشانی، هرکدام در یک خط، وارد کنید.");
+      return;
+    }
+    try {
+      const QR = (await import("qrcode")).default;
+      const { jsPDF } = await import("jspdf");
+      const images = await Promise.all(values.map(value => QR.toDataURL(value, {
+        width: 420, margin: 2, errorCorrectionLevel: "H",
+        color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" }
+      })));
+      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: values.length }]);
+      if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "تولید گروهی QR")); return; }
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      for (let i = 0; i < images.length; i++) {
+        if (i) pdf.addPage();
+        pdf.setFontSize(14); pdf.text("QR Code " + (i + 1), 105, 18, { align: "center" });
+        pdf.addImage(images[i], "PNG", 45, 35, 120, 120);
+        const label = values[i].length > 90 ? values[i].slice(0, 87) + "..." : values[i];
+        pdf.setFontSize(9); pdf.text(pdf.splitTextToSize(label, 165), 105, 170, { align: "center" });
+      }
+      pdf.save("tusan-qr-batch.pdf");
+      setNotice("فایل PDF شامل " + fa(values.length) + " کد QR ساخته شد.");
+    } catch { setNotice("ساخت گروهی QR ناموفق بود؛ ورودی‌ها را بررسی کنید."); }
+  }
+
   async function makeQr() {
     setQrImage("");
     const value = qrType === "url" ? (qrValue.match(/^https?:\/\//i) ? qrValue : "https://" + qrValue)
@@ -203,8 +242,14 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     if (qrType === "sms" && qrExtra.length>500) { setNotice("متن پیامک نباید بیشتر از ۵۰۰ نویسه باشد."); return; }
     if (qrType === "text" && qrValue.length>2000) { setNotice("متن QR نباید بیشتر از ۲۰۰۰ نویسه باشد."); return; }
     if (qrType === "url") { try { const parsed = new URL(value); if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("protocol"); } catch { setNotice("نشانی وب معتبر وارد کنید."); return; } }
-    try { const QR = (await import("qrcode")).default; setQrImage(await QR.toDataURL(value, { width: 720, margin: 3, errorCorrectionLevel: "H" })); setNotice("QR Code با موفقیت ساخته شد."); }
-    catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
+    try {
+      const QR = (await import("qrcode")).default;
+      const image = await QR.toDataURL(value, { width: 720, margin: 3, errorCorrectionLevel: "H",
+        color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" } });
+      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: 1 }]);
+      if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "ساخت QR")); return; }
+      setQrImage(image); setNotice("QR Code با موفقیت ساخته شد.");
+    } catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
   }
 
   const isInvoice = tool.id === "invoice-builder";
@@ -225,6 +270,99 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   const isAverage = tool.id === "average-calculator";
   const isAge = tool.id === "age-calculator";
   const isQr = tool.id === "qr-code-generator";
+
+  const premiumFeatureCodes = isResume
+    ? ["resume.premium_templates", "resume.export_docx"]
+    : isForm
+      ? ["forms.saved_templates", "forms.advanced_export"]
+      : isQr
+        ? ["qr.branding", "qr.batch_generation"]
+        : [];
+  useEffect(() => {
+    let active = true;
+    if (!premiumFeatureCodes.length) return;
+    Promise.all(premiumFeatureCodes.map(async code => {
+      const result = await checkToolFeatureAccess(code).catch(() => ({ allowed: false }));
+      return [code, result.allowed] as const;
+    })).then(entries => {
+      if (active) setFeatureAccess(current => ({ ...current, ...Object.fromEntries(entries) }));
+    });
+    return () => { active = false; };
+  }, [tool.id]);
+  useEffect(() => {
+    if (!isForm || !featureAccess["forms.saved_templates"]) return;
+    try {
+      const raw = localStorage.getItem("tusan-form-templates-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSavedFormTemplates(parsed.filter(x => x && typeof x.name === "string" && Array.isArray(x.fields)));
+      }
+    } catch { setSavedFormTemplates([]); }
+  }, [isForm, featureAccess["forms.saved_templates"]]);
+
+  async function exportResumeDocx() {
+    if (!featureAccess["resume.export_docx"]) {
+      setNotice("خروجی Word رزومه از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
+      return;
+    }
+    if (!fullName.trim() || (!phone.trim() && !email.trim())) {
+      setNotice("برای ساخت رزومه، نام کامل و حداقل یک راه تماس معتبر وارد کنید.");
+      return;
+    }
+    try {
+      const { Document, Packer, Paragraph, HeadingLevel } = await import("docx");
+      const sectionRows: [string, string][] = [
+        ["خلاصه حرفه‌ای", summary], ["سوابق شغلی", experience], ["تحصیلات", education],
+        ["مهارت‌ها", skills], ["دوره‌ها و گواهی‌نامه‌ها", courses], ["زبان‌ها", languages]
+      ];
+      const children = [
+        new Paragraph({ text: fullName, heading: HeadingLevel.TITLE, bidirectional: true }),
+        new Paragraph({ text: jobTitle, heading: HeadingLevel.HEADING_1, bidirectional: true }),
+        new Paragraph({ text: [phone, email, city, website].filter(Boolean).join(" | "), bidirectional: true }),
+        ...sectionRows.flatMap(([heading, value]) => value.trim()
+          ? [new Paragraph({ text: heading, heading: HeadingLevel.HEADING_2, bidirectional: true }),
+             ...value.split(/\r?\n/).map(line => new Paragraph({ text: line, bidirectional: true }))]
+          : [])
+      ];
+      const blob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx";
+      anchor.click(); URL.revokeObjectURL(url);
+      setNotice("فایل Word رزومه ساخته شد.");
+    } catch {
+      setNotice("ساخت فایل Word ناموفق بود؛ دوباره تلاش کنید.");
+    }
+  }
+
+  function saveFormTemplate() {
+    if (!featureAccess["forms.saved_templates"]) {
+      setNotice("ذخیره الگوهای فرم از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
+      return;
+    }
+    const name = formTemplateName.trim();
+    if (!name || !formTitle.trim() || !formFields.length || formFields.some(field => !field.label.trim())) {
+      setNotice("نام الگو، عنوان فرم و عنوان تمام فیلدها را تکمیل کنید.");
+      return;
+    }
+    const next = [...savedFormTemplates.filter(item => item.name !== name), { name, title: formTitle, description: formDescription, fields: formFields }];
+    setSavedFormTemplates(next);
+    try { localStorage.setItem("tusan-form-templates-v1", JSON.stringify(next)); setNotice("الگوی فرم روی همین دستگاه ذخیره شد."); }
+    catch { setNotice("فضای ذخیره‌سازی دستگاه در دسترس نیست."); }
+  }
+
+  function exportFormCsv() {
+    if (!featureAccess["forms.advanced_export"]) {
+      setNotice("خروجی پیشرفته فرم از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
+      return;
+    }
+    const cell = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const rows = [["عنوان فیلد", "نوع", "اجباری", "پاسخ"], ...formFields.map(field => [
+      field.label, field.type, field.required ? "بله" : "خیر", formResponses[field.id] ?? ""
+    ])];
+    download("form-responses.csv", "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n"), "text/csv");
+    setNotice("خروجی CSV پاسخ‌های فرم آماده شد.");
+  }
 
   function captureDraft() {
     setDraftSnapshot({
@@ -256,13 +394,13 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       <div className="flex gap-2 print:hidden"><button onClick={() => void printInvoice()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={() => void exportInvoiceCsv()} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
       <div className="hidden print:block"><h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p></div></>}
 
-    {isResume && <><Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تماس"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/><Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/><Field label="شماره تماس" value={phone} onChange={setPhone}/><Field label="ایمیل" value={email} onChange={setEmail}/><Field label="شهر محل سکونت" value={city} onChange={setCity}/><Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/></div></Section><Section onOpen={captureDraft} onClose={closeDraft} title="محتوای رزومه"><div className="space-y-3"><Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/><Area label="سوابق شغلی (سمت، سازمان، تاریخ و دستاوردها)" value={experience} onChange={setExperience}/><Area label="تحصیلات" value={education} onChange={setEducation}/><Area label="مهارت‌ها" value={skills} onChange={setSkills}/><Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/><Area label="زبان‌ها" value={languages} onChange={setLanguages}/></div></Section><button type="button" onClick={()=>{if(!fullName.trim()||(!phone.trim()&&!email.trim())||(phone.trim()&&phone.replace(/[^0-9۰-۹٠-٩]/g,"").length<7)||(email.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){setNotice("نام کامل و حداقل یک راه تماس معتبر وارد کنید.");return;}setNotice("");print();}} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>پیش‌نمایش و چاپ رزومه</button><article className="hidden print:block"><h1>{fullName}</h1><h2>{jobTitle}</h2><p>{phone} · {email} · {city} · {website}</p>{[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["مهارت‌ها",skills],["دوره‌ها",courses],["زبان‌ها",languages]].map(([h,v])=><section key={h}><h3>{h}</h3><p style={{whiteSpace:"pre-wrap"}}>{v}</p></section>)}</article></>}
+    {isResume && <>{featureAccess["resume.premium_templates"] && <Section title="قالب‌های حرفه‌ای رزومه"><p className="mb-3 text-xs text-[var(--text-muted)]">قالب انتخابی در پیش‌نمایش چاپ اعمال می‌شود.</p><Select label="قالب رزومه" value={resumeTemplate} onChange={v=>setResumeTemplate(v as "classic"|"modern"|"minimal")} options={[["classic","کلاسیک"],["modern","مدرن"],["minimal","مینیمال"]]}/></Section>}<Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تماس"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/><Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/><Field label="شماره تماس" value={phone} onChange={setPhone}/><Field label="ایمیل" value={email} onChange={setEmail}/><Field label="شهر محل سکونت" value={city} onChange={setCity}/><Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/></div></Section><Section onOpen={captureDraft} onClose={closeDraft} title="محتوای رزومه"><div className="space-y-3"><Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/><Area label="سوابق شغلی (سمت، سازمان، تاریخ و دستاوردها)" value={experience} onChange={setExperience}/><Area label="تحصیلات" value={education} onChange={setEducation}/><Area label="مهارت‌ها" value={skills} onChange={setSkills}/><Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/><Area label="زبان‌ها" value={languages} onChange={setLanguages}/></div></Section><button type="button" onClick={()=>{if(!fullName.trim()||(!phone.trim()&&!email.trim())||(phone.trim()&&phone.replace(/[^0-9۰-۹٠-٩]/g,"").length<7)||(email.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){setNotice("نام کامل و حداقل یک راه تماس معتبر وارد کنید.");return;}setNotice("");print();}} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>پیش‌نمایش و چاپ رزومه</button><article className="hidden print:block"><h1>{fullName}</h1><h2>{jobTitle}</h2><p>{phone} · {email} · {city} · {website}</p>{[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["مهارت‌ها",skills],["دوره‌ها",courses],["زبان‌ها",languages]].map(([h,v])=><section key={h}><h3>{h}</h3><p style={{whiteSpace:"pre-wrap"}}>{v}</p></section>)}</article><div className="print:hidden mt-2 flex flex-wrap gap-2"><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-11 flex-1 rounded-xl border border-[var(--border)] px-4 text-sm font-bold">دریافت Word (ویژه پلاس)</button></div></>}
 
     {isPoster && <><Section onOpen={captureDraft} onClose={closeDraft} title="مشخصات نامزد انتخابات"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={candidate} onChange={setCandidate}/><Field label="مدرسه" value={school} onChange={setSchool}/><Field label="پایه و کلاس" value={grade} onChange={setGrade}/><Field label="راه ارتباطی (اختیاری)" value={campaignContact} onChange={setCampaignContact}/></div><div className="mt-3 space-y-3"><Field label="شعار انتخاباتی" value={slogan} onChange={setSlogan}/><Area label="برنامه‌ها و وعده‌های انتخاباتی (هر مورد در یک خط)" value={promises} onChange={setPromises}/></div></Section><button type="button" onClick={()=>{if(!candidate.trim()||!school.trim()||!grade.trim()||!slogan.trim()||!promises.trim()){setNotice("نام نامزد، مدرسه، پایه، شعار و حداقل یک برنامه را وارد کنید.");return;}setNotice("");print();}} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ پوستر</button><article className="hidden print:block border-4 border-black p-8 text-center"><h1 className="text-4xl font-black">انتخابات شورای دانش‌آموزی</h1><h2 className="mt-8 text-5xl font-black">{candidate}</h2><p className="mt-4 text-2xl">{school} · {grade}</p><h3 className="mt-8 text-3xl font-bold">{slogan}</h3><ul className="mt-8 list-disc text-right text-xl leading-10">{promises.split("\n").filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul><p className="mt-8">{campaignContact}</p></article></>}
 
     {isPlan && <><Section onOpen={captureDraft} onClose={closeDraft} title="تنظیم برنامه"><div className="grid gap-3 sm:grid-cols-3"><Field label="عنوان برنامه" value={planTitle} onChange={setPlanTitle}/><Field label="شروع روز" type="time" value={planStart} onChange={setPlanStart}/><Field label="پایان روز" type="time" value={planEnd} onChange={setPlanEnd}/></div><p className="mt-3 text-xs text-[var(--text-muted)]">برای هر روز، فعالیت‌ها را در خانه‌های جدول بنویسید. برنامه در همین دستگاه نگهداری موقت می‌شود.</p></Section><Section onOpen={captureDraft} onClose={closeDraft} title="برنامه هفتگی"><div className="space-y-3">{days.map((day,i)=><div key={day} className="rounded-xl bg-[var(--surface-muted)] p-3"><h3 className="mb-2 font-black">{day}</h3><textarea value={lessons[i].tasks??""} onChange={e=>setLessons(old=>old.map((x,j)=>j===i?{...x,tasks:e.target.value}:x))} rows={3} placeholder="مثلاً ۸ تا ۹ ریاضی؛ ۹ تا ۹:۳۰ استراحت..." className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 leading-7"/></div>)}</div></Section><div className="flex gap-2 print:hidden"><button onClick={printStudyPlan} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ برنامه</button><button onClick={()=>download("weekly-study-plan.txt",planTitle+"\n"+planStart+" تا "+planEnd+"\n"+days.map((d,i)=>d+"\n"+(lessons[i].tasks??"")).join("\n\n"))} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div></>}
 
-    {isForm && <><Section onOpen={captureDraft} onClose={closeDraft} title="مشخصات فرم"><div className="space-y-3"><Field label="عنوان فرم" value={formTitle} onChange={setFormTitle}/><Area label="توضیحات فرم" value={formDescription} onChange={setFormDescription}/></div></Section><Section onOpen={captureDraft} onClose={closeDraft} title="فیلدهای فرم"><div className="space-y-3">{formFields.map(f=><div key={f.id} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_150px_auto_auto]"><Field label="عنوان فیلد" value={f.label} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,label:v}:x))}/><Select label="نوع پاسخ" value={f.type} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,type:v}:x))} options={[["text","متن کوتاه"],["textarea","متن بلند"],["tel","شماره تماس"],["email","ایمیل"],["date","تاریخ"],["number","عدد"],["select","انتخابی"]]}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.required} onChange={e=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,required:e.target.checked}:x))}/>اجباری</label><button aria-label="حذف فیلد" onClick={()=>setFormFields(old=>old.filter(x=>x.id!==f.id))} className="self-end p-2 text-red-600"><Trash2 size={18}/></button>{f.type==="select"&&<div className="sm:col-span-4"><Field label="گزینه‌ها (با ویرگول جدا کنید)" value={f.options} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,options:v}:x))}/></div>}</div>)}</div><button onClick={()=>{setFormFields(old=>[...old,{id:nextField,label:"",type:"text",required:false,options:""}]);setNextField(x=>x+1);}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن فیلد</button></Section><Section onOpen={captureDraft} onClose={closeDraft} title="پیش‌نمایش فرم"><h3 className="font-black">{formTitle}</h3><p className="mb-4 mt-1 text-sm text-[var(--text-muted)]">{formDescription}</p><div className="space-y-3">{formFields.map(f=><label key={f.id} className="block text-sm font-bold">{f.label||"فیلد بدون عنوان"} {f.required&&<span className="text-red-600">*</span>}{f.type==="textarea"?<textarea value={formResponses[f.id]??""} onChange={e=>setFormResponses(old=>({...old,[f.id]:e.target.value}))} rows={2} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"/>:f.type==="select"?<select value={formResponses[f.id]??""} onChange={e=>setFormResponses(old=>({...old,[f.id]:e.target.value}))} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"><option value="">انتخاب کنید</option>{f.options.split(",").filter(Boolean).map(o=><option key={o}>{o.trim()}</option>)}</select>:<input type={f.type} value={formResponses[f.id]??""} onChange={e=>setFormResponses(old=>({...old,[f.id]:e.target.value}))} required={f.required} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"/>}</label>)}</div></Section><div className="flex flex-wrap gap-2 print:hidden"><button onClick={()=>download("form-schema.json",JSON.stringify({title:formTitle,description:formDescription,fields:formFields},null,2),"application/json")} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 text-sm font-bold text-white"><Download size={16}/>دریافت ساختار فرم</button><button onClick={()=>void copyFormResponses()} className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-sm font-bold">کپی پاسخ‌ها</button><button onClick={print} className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-sm font-bold">چاپ فرم و پاسخ‌ها</button></div><div className="hidden print:block"><h2>{formTitle}</h2><p>{formDescription}</p>{formFields.map(f=><p key={f.id}>{f.label}: {formResponses[f.id]??"—"}</p>)}</div><p className="text-xs leading-6 text-[var(--text-muted)]">فرم و پاسخ‌ها فقط در حافظه همین صفحه هستند؛ برای نگهداری، پاسخ‌ها را کپی یا چاپ کنید.</p><p className="text-xs leading-6 text-[var(--text-muted)]">این ابزار فرم قابل چاپ/تعریف فیلد می‌سازد؛ ذخیره پاسخ‌ها یا ارسال آنلاین در این نسخه فعال نیست.</p></>}
+    {isForm && <>{featureAccess["forms.saved_templates"] && <Section title="الگوهای ذخیره‌شده"><div className="space-y-3"><Field label="نام الگوی جدید" value={formTemplateName} onChange={setFormTemplateName} placeholder="مثلاً ثبت سفارش مشتری"/><button type="button" onClick={saveFormTemplate} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره الگوی فعلی</button>{savedFormTemplates.length>0&&<div className="space-y-2">{savedFormTemplates.map(item=><div key={item.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{item.name}</span><button type="button" onClick={()=>{setFormTitle(item.title);setFormDescription(item.description);setFormFields(item.fields);setFormResponses({});setNotice("الگو بارگذاری شد.");}} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div>}</div><p className="mt-2 text-xs text-[var(--text-muted)]">الگوها فقط در حافظه همین دستگاه و مرورگر ذخیره می‌شوند.</p></Section>}<Section onOpen={captureDraft} onClose={closeDraft} title="مشخصات فرم"><div className="space-y-3"><Field label="عنوان فرم" value={formTitle} onChange={setFormTitle}/><Area label="توضیحات فرم" value={formDescription} onChange={setFormDescription}/></div></Section><Section onOpen={captureDraft} onClose={closeDraft} title="فیلدهای فرم"><div className="space-y-3">{formFields.map(f=><div key={f.id} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_150px_auto_auto]"><Field label="عنوان فیلد" value={f.label} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,label:v}:x))}/><Select label="نوع پاسخ" value={f.type} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,type:v}:x))} options={[["text","متن کوتاه"],["textarea","متن بلند"],["tel","شماره تماس"],["email","ایمیل"],["date","تاریخ"],["number","عدد"],["select","انتخابی"]]}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.required} onChange={e=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,required:e.target.checked}:x))}/>اجباری</label><button aria-label="حذف فیلد" onClick={()=>setFormFields(old=>old.filter(x=>x.id!==f.id))} className="self-end p-2 text-red-600"><Trash2 size={18}/></button>{f.type==="select"&&<div className="sm:col-span-4"><Field label="گزینه‌ها (با ویرگول جدا کنید)" value={f.options} onChange={v=>setFormFields(old=>old.map(x=>x.id===f.id?{...x,options:v}:x))}/></div>}</div>)}</div><button onClick={()=>{setFormFields(old=>[...old,{id:nextField,label:"",type:"text",required:false,options:""}]);setNextField(x=>x+1);}} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن فیلد</button></Section><Section onOpen={captureDraft} onClose={closeDraft} title="پیش‌نمایش فرم"><h3 className="font-black">{formTitle}</h3><p className="mb-4 mt-1 text-sm text-[var(--text-muted)]">{formDescription}</p><div className="space-y-3">{formFields.map(f=><label key={f.id} className="block text-sm font-bold">{f.label||"فیلد بدون عنوان"} {f.required&&<span className="text-red-600">*</span>}{f.type==="textarea"?<textarea value={formResponses[f.id]??""} onChange={e=>setFormResponses(old=>({...old,[f.id]:e.target.value}))} rows={2} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"/>:f.type==="select"?<select value={formResponses[f.id]??""} onChange={e=>setFormResponses(old=>({...old,[f.id]:e.target.value}))} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"><option value="">انتخاب کنید</option>{f.options.split(",").filter(Boolean).map(o=><option key={o}>{o.trim()}</option>)}</select>:<input type={f.type} value={formResponses[f.id]??""} onChange={e=>setFormResponses(old=>({...old,[f.id]:e.target.value}))} required={f.required} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"/>}</label>)}</div></Section><div className="flex flex-wrap gap-2 print:hidden"><button onClick={()=>download("form-schema.json",JSON.stringify({title:formTitle,description:formDescription,fields:formFields},null,2),"application/json")} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-3 text-sm font-bold text-white"><Download size={16}/>دریافت ساختار فرم</button><button onClick={()=>void copyFormResponses()} className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-sm font-bold">کپی پاسخ‌ها</button><button onClick={print} className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-sm font-bold">چاپ فرم و پاسخ‌ها</button>{featureAccess["forms.advanced_export"]&&<button onClick={exportFormCsv} className="min-h-11 rounded-xl border border-[var(--border)] px-3 text-sm font-bold">خروجی CSV (پلاس)</button>}</div><div className="hidden print:block"><h2>{formTitle}</h2><p>{formDescription}</p>{formFields.map(f=><p key={f.id}>{f.label}: {formResponses[f.id]??"—"}</p>)}</div><p className="text-xs leading-6 text-[var(--text-muted)]">فرم و پاسخ‌ها فقط در حافظه همین صفحه هستند؛ برای نگهداری، پاسخ‌ها را کپی یا چاپ کنید.</p><p className="text-xs leading-6 text-[var(--text-muted)]">این ابزار فرم قابل چاپ/تعریف فیلد می‌سازد؛ ذخیره پاسخ‌ها یا ارسال آنلاین در این نسخه فعال نیست.</p></>}
 
     {isUnit && <Section onOpen={captureDraft} onClose={closeDraft} title="تبدیل واحد"><div className="grid gap-3 sm:grid-cols-2"><Select label="دسته‌بندی" value={category} onChange={v=>{setCategory(v);const list=units[v];setFromUnit(list[0].label);setToUnit(list[1].label);}} options={[[ "length","طول"],["mass","وزن و جرم"],["area","مساحت"],["volume","حجم"],["speed","سرعت"],["time","زمان"],["data","حجم داده"],["temperature","دما"]]}/><Field label="مقدار" value={amount} onChange={setAmount}/><Select label="از واحد" value={fromUnit} onChange={setFromUnit} options={units[category].map(u=>[u.label,u.label] as [string,string])}/><Select label="به واحد" value={toUnit} onChange={setToUnit} options={units[category].map(u=>[u.label,u.label])}/></div><div className="mt-5 rounded-xl bg-[var(--surface-muted)] p-5 text-center"><p className="text-sm text-[var(--text-muted)]">نتیجه تبدیل</p><strong className="mt-2 block text-3xl text-[var(--primary)]">{Number.isFinite(convertResult)?fa(convertResult):"مقدار معتبر وارد کنید"}</strong><p className="mt-2 text-xs text-[var(--text-muted)]">{fromUnit} → {toUnit}</p></div></Section>}
 
@@ -272,7 +410,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
 
     {isAge && <Section onOpen={captureDraft} onClose={closeDraft} title="محاسبه سن"><Field label="تاریخ تولد" type="date" value={birthDate} onChange={setBirthDate}/>{birthDate&&<div className="mt-4 rounded-xl bg-[var(--surface-muted)] p-5 text-center">{age?<><strong className="block text-3xl text-[var(--primary)]">{fa(age.y)} سال، {fa(age.m)} ماه و {fa(age.d)} روز</strong><p className="mt-3 text-sm">تاریخ تولد در تقویم شمسی: {age.jalali}</p></>:<p role="alert">تاریخ تولد نباید در آینده باشد.</p>}</div>}<p className="mt-3 text-xs text-[var(--text-muted)]">محاسبه دقیق فاصله تقویمی انجام می‌شود؛ تاریخ ورودی از انتخابگر تاریخ دستگاه گرفته می‌شود و معادل شمسی نیز نمایش داده می‌شود.</p></Section>}
 
-    {isQr && <><Section onOpen={captureDraft} onClose={closeDraft} title="نوع QR Code"><Select label="محتوا" value={qrType} onChange={setQrType} options={[["text","متن ساده"],["url","آدرس وب‌سایت"],["wifi","اتصال Wi-Fi"],["email","ایمیل"],["phone","شماره تلفن"],["sms","پیامک"]]}/><div className="mt-3 space-y-3">{qrType==="wifi"?<><Field label="نام شبکه (SSID)" value={qrValue} onChange={setQrValue}/><Field label="رمز شبکه" value={qrExtra} onChange={setQrExtra}/></>:qrType==="sms"?<><Field label="شماره مقصد" value={qrValue} onChange={setQrValue}/><Area label="متن پیامک" value={qrExtra} onChange={setQrExtra}/></>:<Field label={qrType==="url"?"نشانی وب":qrType==="email"?"آدرس ایمیل":qrType==="phone"?"شماره تلفن":"متن QR"} value={qrValue} onChange={setQrValue}/>}</div><button onClick={()=>void makeQr()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white">ساخت QR Code</button>{qrImage&&<div className="mt-4 flex flex-col items-center gap-3"><img src={qrImage} alt="QR تولیدشده" className="h-64 w-64 bg-white p-2"/><a href={qrImage} download="tusan-qr.png" className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold">ذخیره PNG</a></div>}</Section></>}
+    {isQr && <>{featureAccess["qr.branding"]&&<Section title="شخصی‌سازی QR (ویژه پلاس)"><div className="grid grid-cols-2 gap-3"><Field label="رنگ کد" value={qrForeground} onChange={setQrForeground} type="color"/><Field label="رنگ پس‌زمینه" value={qrBackground} onChange={setQrBackground} type="color"/></div><p className="mt-2 text-xs text-[var(--text-muted)]">برای اسکن‌پذیری، کنتراست کافی میان رنگ کد و پس‌زمینه حفظ شود.</p></Section>}<Section onOpen={captureDraft} onClose={closeDraft} title="نوع QR Code"><Select label="محتوا" value={qrType} onChange={setQrType} options={[["text","متن ساده"],["url","آدرس وب‌سایت"],["wifi","اتصال Wi-Fi"],["email","ایمیل"],["phone","شماره تلفن"],["sms","پیامک"]]}/><div className="mt-3 space-y-3">{qrType==="wifi"?<><Field label="نام شبکه (SSID)" value={qrValue} onChange={setQrValue}/><Field label="رمز شبکه" value={qrExtra} onChange={setQrExtra}/></>:qrType==="sms"?<><Field label="شماره مقصد" value={qrValue} onChange={setQrValue}/><Area label="متن پیامک" value={qrExtra} onChange={setQrExtra}/></>:<Field label={qrType==="url"?"نشانی وب":qrType==="email"?"آدرس ایمیل":qrType==="phone"?"شماره تلفن":"متن QR"} value={qrValue} onChange={setQrValue}/>}</div><button onClick={()=>void makeQr()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white">ساخت QR Code</button>{qrImage&&<div className="mt-4 flex flex-col items-center gap-3"><img src={qrImage} alt="QR تولیدشده" className="h-64 w-64 bg-white p-2"/><a href={qrImage} download="tusan-qr.png" className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold">ذخیره PNG</a></div>}</Section>{featureAccess["qr.batch_generation"]&&<Section title="تولید گروهی QR (ویژه پلاس)"><Area label="هر متن یا نشانی در یک خط (حداکثر ۲۰ مورد)" value={qrBatchText} onChange={setQrBatchText} rows={6}/><button type="button" onClick={()=>void makeQrBatch()} className="mt-3 min-h-11 w-full rounded-xl bg-[var(--primary)] px-4 font-bold text-white">ساخت PDF کدهای QR</button></Section>}</>}
 
     {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
     <div className="text-center text-xs text-[var(--text-muted)]">پردازش و محاسبات این ابزار روی دستگاه انجام می‌شود.</div>
