@@ -51,6 +51,7 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   }, []);
   const resolvedMode = settings.mode === "system" ? (systemDark ? "dark" : "light") : settings.mode;
   useEffect(() => {
+    if (!ready) return;
     const root = document.documentElement;
     root.dataset.theme = resolvedMode;
     root.dataset.themeMode = settings.mode;
