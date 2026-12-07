@@ -1108,3 +1108,14 @@ main:has(.video-timeline-panel) video { display:block; }
  .subscription-faq { padding:16px; }
 }
 @media(prefers-reduced-motion:reduce) { .subscription-page * { transition:none!important; } }
+
+.subscription-policy { margin-top:34px;padding:20px;border:1px solid var(--border);border-radius:20px;background:var(--surface); }
+.subscription-policy>p { max-width:900px; }
+.subscription-policy table { margin-top:12px; }
+.subscription-policy thead { color:var(--text-muted);background:var(--surface-muted); }
+.subscription-policy th { font-size:11px;font-weight:900; }
+.subscription-policy td { font-size:11px; }
+.subscription-policy h3 { font-size:14px; }
+:root[data-theme="dark"] .subscription-policy { background:var(--surface); }
+:root[data-theme="dark"] .subscription-policy .text-emerald-700 { color:#8dd9b9; }
+@media(max-width:760px) { .subscription-policy { padding:15px; } .subscription-policy td,.subscription-policy th { padding:10px; } }
