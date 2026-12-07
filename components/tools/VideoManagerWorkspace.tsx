@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Download, Film, Upload, Settings2, X } from "lucide-react";
 
@@ -38,7 +39,7 @@ export default function VideoManagerWorkspace(){
 
  function choose(f:File|null){
   if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);
-  setOutputUrl("");setOutputSize(0);setFile(f);setError("");setMessage("");
+  setOutputUrl("");setOutputSize(0);setFile(f);setError("");setMessage("");setDuration(0);setStart("0");setEnd("0");
   if(!f){setUrl("");return;}
   if(!f.type.startsWith("video/")){setError("فقط فایل ویدیویی انتخاب کنید.");setFile(null);setUrl("");return;}
   if(f.size>500*1024*1024){setError("حجم فایل نباید بیشتر از ۵۰۰ مگابایت باشد.");setFile(null);setUrl("");return;}
@@ -48,12 +49,15 @@ export default function VideoManagerWorkspace(){
  async function process(){
   const video=videoRef.current,canvas=canvasRef.current;
   if(!video||!canvas||!file||busy)return;
-  const from=Math.max(0,Number(start)||0),to=Math.min(duration,Number(end)||duration);
-  const targetWidth=Math.max(160,Math.min(3840,Number(width)||1280));
-  const targetHeight=Math.max(1,Math.round(video.videoHeight*targetWidth/video.videoWidth));
-  const rate=Math.max(.3,Math.min(20,Number(bitrate)||2.5));
-  if(!Number.isFinite(from)||!Number.isFinite(to)||to<=from||to>duration){setError("زمان شروع و پایان معتبر نیست؛ پایان باید بعد از شروع و در محدوده ویدیو باشد.");return;}
   if(!video.videoWidth||!video.videoHeight){setError("اطلاعات ابعاد ویدیو هنوز آماده نیست.");return;}
+  const from=Number(start),to=Number(end);
+  const requestedWidth=Math.max(160,Math.min(3840,Number(width)||1280));
+  const requestedHeight=Math.max(2,Math.round(video.videoHeight*requestedWidth/video.videoWidth));
+  const pixelScale=Math.min(1,Math.sqrt(16_000_000/(requestedWidth*requestedHeight)));
+  const targetWidth=Math.max(160,Math.floor(requestedWidth*pixelScale/2)*2);
+  const targetHeight=Math.max(2,Math.floor(requestedHeight*pixelScale/2)*2);
+  const rate=Math.max(.3,Math.min(20,Number(bitrate)||2.5));
+  if(!Number.isFinite(from)||!Number.isFinite(to)||from<0||to<=from||to>duration){setError("زمان شروع و پایان معتبر نیست؛ پایان باید بعد از شروع و در محدوده ویدیو باشد.");return;}
   const captureVideo=(video as HTMLVideoElement & {captureStream?:()=>MediaStream}).captureStream;
   if(typeof MediaRecorder==="undefined"||!canvas.captureStream||typeof captureVideo!=="function"){setError("مرورگر این دستگاه ضبط ویدیوی پردازش‌شده را پشتیبانی نمی‌کند. از Chrome یا WebView به‌روز استفاده کنید.");return;}
   const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(t=>MediaRecorder.isTypeSupported(t));
@@ -110,11 +114,11 @@ export default function VideoManagerWorkspace(){
  }
 
  return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
-  <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><button type="button" onClick={()=>window.history.back()} className="tool-back-link">← بازگشت</button><div className="flex items-center gap-3"><span className="rounded-2xl bg-white/10 p-3"><Film size={26}/></span><div><h1 className="text-2xl font-black">مدیریت ویدیو</h1><p className="mt-1 text-xs text-slate-300">پیش‌نمایش، برش زمانی و خروجی گرفتن</p></div></div><p className="mt-2 text-sm leading-7 text-slate-300">برش زمانی، تغییر وضوح و فشرده‌سازی ویدیو با پردازش محلی و خروجی WebM؛ فایل شما به سرور ارسال نمی‌شود.</p></header>
+  <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><div className="flex items-center gap-3"><span className="rounded-2xl bg-white/10 p-3"><Film size={26}/></span><div><h1 className="text-2xl font-black">مدیریت ویدیو</h1><p className="mt-1 text-xs text-slate-300">پیش‌نمایش، برش زمانی و خروجی گرفتن</p></div></div><p className="mt-2 text-sm leading-7 text-slate-300">برش زمانی، تغییر وضوح و فشرده‌سازی ویدیو با پردازش محلی و خروجی WebM؛ فایل شما به سرور ارسال نمی‌شود.</p></header>
   <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
    <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center"><Upload size={27}/><strong className="mt-2">{file?file.name:"انتخاب فایل ویدیویی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">حداکثر ۵۰۰ مگابایت · وابسته به پشتیبانی مرورگر</span><input type="file" accept="video/*" className="hidden" onChange={e=>choose(e.target.files?.[0]??null)}/></label>
    {url&&<div className="mt-4 space-y-3">
-    <div className="overflow-hidden rounded-2xl bg-black shadow-lg"><video ref={videoRef} src={url} controls playsInline onLoadedMetadata={e=>{const d=e.currentTarget.duration;setDuration(d);setEnd(String(Math.floor(d)));}} className="max-h-[55vh] w-full bg-black"/></div>
+    <div className="overflow-hidden rounded-2xl bg-black shadow-lg"><video ref={videoRef} src={url} controls playsInline onError={()=>setError("خواندن فایل ویدیویی ممکن نیست؛ فرمت یا کدک فایل را بررسی کنید.")} onLoadedMetadata={e=>{const d=e.currentTarget.duration;if(Number.isFinite(d)&&d>0){setDuration(d);setEnd(String(d));}else setError("مدت ویدیو قابل تشخیص نیست.");}} className="max-h-[55vh] w-full bg-black"/></div>
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-xs"><span className="font-bold">مدت کل: {formatTime(duration)}</span><span className="text-[var(--text-muted)]">وضوح: {videoRef.current?.videoWidth??"—"} × {videoRef.current?.videoHeight??"—"}</span><span className="font-bold text-[var(--primary)]">{file?fa(Math.round(file.size/1024/1024))+" مگابایت":""}</span></div>
     {duration>0&&<div className="video-timeline-panel rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
       <div className="mb-3 flex items-center justify-between gap-2"><strong className="text-sm font-black">محدوده برش</strong><span className="rounded-full bg-[var(--primary)]/10 px-3 py-1 text-xs font-black text-[var(--primary)]">{formatTime(Math.max(0,Number(end)-Number(start)))} انتخاب‌شده</span></div>

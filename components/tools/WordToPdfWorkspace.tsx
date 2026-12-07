@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { Download, FileText, Loader2, Upload } from "lucide-react";
 import { jsPDF } from "jspdf";
@@ -89,7 +90,7 @@ export default function WordToPdfWorkspace(){
  }
 
  return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl px-4 py-8">
-  <header className="mb-6 rounded-3xl bg-[#082337] p-6 text-white"><span className="text-2xl">📄</span><h1 className="mt-3 text-2xl font-black">تبدیل Word به PDF</h1><p className="mt-2 text-sm leading-7 text-slate-300">بازسازی صفحات DOCX و ساخت PDF در مرورگر؛ فایل شما به سرور ارسال نمی‌شود و ابزار پس از بارگذاری اولیه کتابخانه‌ها آفلاین کار می‌کند.</p></header>
+  <header className="mb-6 rounded-3xl bg-[#082337] p-6 text-white"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><span className="mt-3 block text-2xl">📄</span><h1 className="mt-3 text-2xl font-black">تبدیل Word به PDF</h1><p className="mt-2 text-sm leading-7 text-slate-300">بازسازی صفحات DOCX و ساخت PDF در مرورگر؛ فایل شما به سرور ارسال نمی‌شود و ابزار پس از بارگذاری اولیه کتابخانه‌ها آفلاین کار می‌کند.</p></header>
   <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
    <button type="button" disabled={busy} onClick={()=>inputRef.current?.click()} className="flex min-h-36 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center disabled:opacity-50"><Upload size={28}/><strong className="mt-2 break-all">{file?file.name:"انتخاب فایل Word"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">DOCX · حداکثر ۲۵ مگابایت</span></button>
    <input ref={inputRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" disabled={busy} onChange={e=>{const selected=e.target.files?.[0]??null;setFile(selected);setMessage("");setError("");e.target.value="";}}/>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
@@ -153,7 +154,7 @@ export default function OcrWorkspace() {
   }
 
   return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><button type="button" onClick={()=>window.history.back()} className="tool-back-link">← بازگشت</button>
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link>
       <div className="flex items-center justify-between gap-3"><span className="rounded-2xl bg-white/10 p-3"><FileText size={25}/></span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200">پردازش محلی · بدون ارسال فایل</span></div>
       <h1 className="mt-4 text-2xl font-black">تبدیل عکس و PDF به متن (OCR)</h1>
       <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن فارسی و انگلیسی از تصویر و صفحات PDF؛ پردازش فایل روی دستگاه انجام می‌شود.</p>
