@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cloudflare-preview-deploy
+  cancel-in-progress: true
+
 jobs:
   preview:
     runs-on: ubuntu-latest
