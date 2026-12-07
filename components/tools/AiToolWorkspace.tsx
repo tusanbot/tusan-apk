@@ -137,7 +137,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           const content = await page.getTextContent();
           pages.push(content.items.map(item => "str" in item ? item.str : "").join(" "));
         }
-        extracted = pages.join("\\n\\n");
+        extracted = pages.join("\n\n");
       } else {
         throw new Error("در حال حاضر فایل‌های PDF و TXT پشتیبانی می‌شوند. فایل Word را ابتدا به PDF یا TXT تبدیل کنید.");
       }
@@ -169,6 +169,18 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   async function transcribe() {
     if (!supabase || !file || !speechProvider) return;
+    if (file.size < 1 || file.size > (speechProvider === "ditfa" ? 25 : 24) * 1024 * 1024) {
+      setNotice(speechProvider === "ditfa" ? "حجم فایل باید حداکثر ۲۵ مگابایت باشد." : "حجم فایل باید کمتر از ۲۴ مگابایت باشد.");
+      return;
+    }
+    const ext = file.name.toLowerCase().split(".").pop() ?? "";
+    const allowed = speechProvider === "ditfa"
+      ? ["wav", "mp3", "m4a", "ogg", "webm", "flac"].includes(ext)
+      : ["wav", "ogg"].includes(ext);
+    if (!allowed) {
+      setNotice(speechProvider === "ditfa" ? "فرمت مجاز: WAV، MP3، M4A، OGG، WEBM یا FLAC." : "برای Azure فقط WAV یا OGG با کدک پشتیبانی‌شده انتخاب کنید.");
+      return;
+    }
     setBusy(true); setNotice(""); setOutput("");
     try {
       const form = new FormData();
@@ -223,13 +235,13 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
     <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
       <div className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">
-        {isStt ? (speechProvider === "ditfa" ? "فایل صوتی فارسی را انتخاب کنید. Ditfa فرمت‌های WAV، MP3، M4A، OGG، WEBM و FLAC را تا ۲۵ مگابایت و حداکثر ۲ دقیقه می‌پذیرد." : "فایل صوتی فارسی را انتخاب کنید. Azure Speech در این نسخه WAV با PCM مونو ۱۶ کیلوهرتز یا OGG با کدک Opus را می‌پذیرد.") : isTts ? (speechProvider === "ditfa" ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "متن فارسی با صداهای Dilara و Farid در Azure Speech خوانده می‌شود.") : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
+        {isStt ? (speechProvider === "ditfa" ? "فایل صوتی فارسی را انتخاب کنید. Ditfa فرمت‌های WAV، MP3، M4A، OGG، WEBM و FLAC را تا ۲۵ مگابایت می‌پذیرد." : "فایل صوتی فارسی را انتخاب کنید. Azure Speech در این نسخه WAV با PCM مونو ۱۶ کیلوهرتز یا OGG با کدک Opus را می‌پذیرد.") : isTts ? (speechProvider === "ditfa" ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "متن فارسی با صداهای Dilara و Farid در Azure Speech خوانده می‌شود.") : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
       </div>
       {!hasModels && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
         {isAzureSpeechTool ? "کلید Ditfa یا Azure Speech هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
       </div>}
       {!isAzureSpeechTool && hasModels && <label className="block text-sm font-bold">مدل فعال<select value={model} onChange={(e) => setModel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{options.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>}
-      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">{speechProvider === "ditfa" ? "WAV · MP3 · M4A · OGG · WEBM · FLAC (حداکثر ۲ دقیقه)" : "WAV · OGG"}</span><input type="file" accept={speechProvider === "ditfa" ? ".wav,.mp3,.m4a,.ogg,.webm,.flac,audio/*" : ".wav,.ogg,audio/wav,audio/ogg"} className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
+      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">{speechProvider === "ditfa" ? "WAV · MP3 · M4A · OGG · WEBM · FLAC (حداکثر ۲۵ مگابایت)" : "WAV · OGG"}</span><input type="file" accept={speechProvider === "ditfa" ? ".wav,.mp3,.m4a,.ogg,.webm,.flac,audio/*" : ".wav,.ogg,audio/wav,audio/ogg"} className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)}/></label> :
       <>{isLetter && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">نوع نامه<select value={letterType} onChange={e=>setLetterType(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["درخواست","اعتراض","پیگیری","پاسخ به نامه","معرفی","گزارش","استعفا","تقدیر و تشکر"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">لحن<select value={letterTone} onChange={e=>setLetterTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>رسمی و محترمانه</option><option>بسیار رسمی و سازمانی</option><option>کوتاه و مستقیم</option></select></label><label className="block text-sm font-bold">گیرنده نامه<input value={letterRecipient} onChange={e=>setLetterRecipient(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">فرستنده نامه<input value={letterSender} onChange={e=>setLetterSender(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">موضوع نامه<input value={letterSubject} onChange={e=>setLetterSubject(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label></div>}
       {isThesis && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">رشته / حوزه پژوهش<input value={researchField} onChange={e=>setResearchField(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">مقطع<select value={researchLevel} onChange={e=>setResearchLevel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["کارشناسی","کارشناسی ارشد","دکتری","پژوهش مستقل"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">علاقه‌مندی‌ها<input value={researchInterests} onChange={e=>setResearchInterests(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">روش تحقیق<input value={researchMethod} onChange={e=>setResearchMethod(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">محدودیت‌ها<input value={researchConstraints} onChange={e=>setResearchConstraints(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3" placeholder="داده، زمان، دسترسی و..."/></label></div>}
       {isCorrection && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">دامنه اصلاح<select value={correctionScope} onChange={e=>setCorrectionScope(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>اصلاح کامل املا، دستور و نشانه‌گذاری</option><option>فقط غلط‌های املایی</option><option>بازنویسی و روان‌سازی</option><option>رسمی‌سازی متن</option></select></label><label className="block text-sm font-bold">لحن خروجی<select value={correctionTone} onChange={e=>setCorrectionTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>حفظ لحن فعلی</option><option>رسمی</option><option>ساده و روان</option><option>دانشگاهی</option></select></label></div>}
