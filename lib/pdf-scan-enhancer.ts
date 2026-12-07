@@ -65,7 +65,7 @@ export function detectPaperQuad(canvas: HTMLCanvasElement): PaperQuad | null {
   }
   const point=(idx:number)=>({x:(idx%sw)/scale,y:Math.floor(idx/sw)/scale});
   const quad={tl:point(tl),tr:point(tr),br:point(br),bl:point(bl)};
-  const area=(quad.tr.x-quad.tl.x)*(quad.bl.y-quad.tl.y);
+  const area=Math.abs((quad.tl.x*quad.tr.y+quad.tr.x*quad.br.y+quad.br.x*quad.bl.y+quad.bl.x*quad.tl.y-quad.tl.y*quad.tr.x-quad.tr.y*quad.br.x-quad.br.y*quad.bl.x-quad.bl.y*quad.tl.x)/2);
   if(!Number.isFinite(area)||area<canvas.width*canvas.height*.08)return null;
   return quad;
 }
