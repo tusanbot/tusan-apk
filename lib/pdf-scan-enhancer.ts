@@ -137,5 +137,28 @@ export function enhanceScannedCanvas(canvas:HTMLCanvasElement,options:ScanEnhanc
     if(color){const ratio=lum>0?value/lum:1;p[i]=clamp(original[i]*ratio,0,255);p[i+1]=clamp(original[i+1]*ratio,0,255);p[i+2]=clamp(original[i+2]*ratio,0,255);}
     else p[i]=p[i+1]=p[i+2]=Math.round(value);
   }
+  // Remove isolated bright specks without applying a global blur.
+  // Require most neighbours to be darker so fine Persian dots and edges survive.
+  if(noise>0){
+    const toned=new Uint8ClampedArray(p);
+    const strength=noise*.88;
+    for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
+      const i=(y*width+x)*4;
+      const center=original[i]*.299+original[i+1]*.587+original[i+2]*.114;
+      if(center<178)continue;
+      let darker=0,sum=0,count=0;
+      for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+        if(ox===0&&oy===0)continue;
+        const ni=((y+oy)*width+x+ox)*4;
+        const neighbour=original[ni]*.299+original[ni+1]*.587+original[ni+2]*.114;
+        if(center-neighbour>24){darker++;sum+=neighbour;count++;}
+      }
+      if(darker>=6&&count){
+        const localMean=sum/count;
+        const corrected=toned[i]+(localMean-toned[i])*strength;
+        p[i]=p[i+1]=p[i+2]=clamp(Math.round(corrected),0,255);
+      }
+    }
+  }
   ctx.putImageData(image,0,0);
 }
