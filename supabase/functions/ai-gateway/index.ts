@@ -119,7 +119,7 @@ async function groqModels(apiKey: string): Promise<string[]> {
     : [];
 }
 
-async function saveCredential(userId: string, apiKey: string) {
+async function saveCredentialasync function saveDitfaCredential(userId: string, apiKey: string) {
   if (!apiKey.startsWith("gsk_") || apiKey.length < 20 || apiKey.length > 500) {
     return json({ error: "ساختار کلید Groq معتبر نیست." }, 400);
   }
@@ -187,7 +187,7 @@ async function loadDitfaCredential(userId: string): Promise<{ apiKey: string; fi
   return await loadCredential(userId, "ditfa");
 }
 
-(userId: string, model: string, usage: Json) {
+async function recordUsage(userId: string, model: string, usage: Json) {
   const input = Number(usage.prompt_tokens ?? 0);
   const output = Number(usage.completion_tokens ?? 0);
   await adminRequest("ai_usage_ledger", {
@@ -257,7 +257,7 @@ Deno.serve(async (req: Request) => {
 
 
     if (action === "ditfa_transcribe" || action === "ditfa_speech") {
-      const ditfa = await loadDitfaCredential(user.id);
+      const ditfa = await loadDitfaCredentialconst credential = await loadCredential(user.id);
       if (!ditfa) return json({ error: "ابتدا کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید." }, 409);
 
       if (action === "ditfa_transcribe") {
