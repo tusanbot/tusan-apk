@@ -2,11 +2,17 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi } from "lucide-react";
+import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { getAppSupabase } from "@/lib/supabase/client";
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; azureSpeech?: { configured?: boolean; fingerprint?: string }; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
+
+function ProfilePanel({title,children}:{title:string;children:React.ReactNode}) {
+ const [open,setOpen]=useState(false);
+ useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setOpen(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[open]);
+ return <><button type="button" onClick={()=>setOpen(true)} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md"><span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><Settings2 size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">مدیریت تنظیمات و اطلاعات</small></span></span><ChevronLeft size={18} className="text-[var(--text-muted)]"/></button>{open&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label={title}><header><strong>{title}</strong><button type="button" aria-label="بستن" onClick={()=>setOpen(false)}><X size={19}/></button></header><div className="workspace-modal-content">{children}</div><footer><button type="button" className="workspace-modal-confirm" onClick={()=>setOpen(false)}>بستن و بازگشت</button></footer></section></div>}</>;
+}
 
 async function gatewayErrorMessage(error: unknown, fallback: string): Promise<string> {
   if (error && typeof error === "object" && "context" in error) {
@@ -268,16 +274,16 @@ export default function AiProfileWorkspace() {
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
       <button disabled={busy||!email.trim()||password.length<6} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب مستقل":"ورود به حساب"}</button>
     </section> : <div className="space-y-4">
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <ProfilePanel title="پروفایل اپلیکیشن">
         <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-black"><UserRound size={19}/>پروفایل اپلیکیشن</h2><button onClick={signOut} className="flex items-center gap-1 text-xs font-bold text-[var(--text-muted)]"><LogOut size={15}/>خروج</button></div>
         <p dir="ltr" className="mt-2 break-all text-left text-xs text-[var(--text-muted)]">{user.email}</p>
         <label className="mt-4 block text-sm font-bold">نام نمایشی<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
-      </section>
+      </ProfilePanel>
 
 
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <ProfilePanel title="Ditfa · سرویس رایگان صوت فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · سرویس رایگان صوت فارسی</h2>
         <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید API درگاه Ditfa را وارد کنید. اتصال با API واقعی اعتبارسنجی و سپس با AES-GCM در سرور ذخیره می‌شود. کلید باید با sk-dp- شروع شود؛ نیازی به Region نیست.</p>
         {ditfaFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Ditfa متصل است · شناسه {ditfaFingerprint}</div>}
@@ -285,9 +291,9 @@ export default function AiProfileWorkspace() {
         <button disabled={busy||!ditfaApiKey.trim()} onClick={saveDitfaKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید Ditfa"}</button>
         {ditfaFingerprint && <button onClick={deleteDitfaKey} disabled={busy} className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600"><Trash2 size={15}/>حذف کلید Ditfa</button>}
         <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">مدل‌های گفتار فارسی Ditfa در سطح رایگان سهمیه روزانه دارند؛ سهمیه و محدودیت هر مدل تابع حساب Ditfa است.</p>
-      </section>
+      </ProfilePanel>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <ProfilePanel title="Azure AI Speech · سرویس صوت فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Azure AI Speech · سرویس صوت فارسی</h2>
         <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید منبع Speech و منطقه‌ای را که هنگام ساخت منبع در Azure انتخاب کرده‌اید وارد کنید. پیش از ذخیره، کلید با سرویس Microsoft اعتبارسنجی می‌شود و وجود دو صدای فارسی Dilara و Farid بررسی خواهد شد.</p>
         {azureSpeechFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Azure Speech متصل است · شناسه {azureSpeechFingerprint}</div>}
@@ -296,24 +302,24 @@ export default function AiProfileWorkspace() {
         <button disabled={busy||!azureSpeechKey.trim()||!azureRegion.trim()} onClick={saveAzureSpeechKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن Azure Speech"}</button>
         {azureSpeechFingerprint && <button onClick={deleteAzureSpeechKey} disabled={busy} className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600"><Trash2 size={15}/>حذف تنظیمات Azure Speech</button>}
         <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">کلید خام در دستگاه ذخیره نمی‌شود. سرویس فقط برای قابلیت‌های صوتی فارسی استفاده می‌شود.</p>
-      </section>
+      </ProfilePanel>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <ProfilePanel title="کلید شخصی Groq">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>کلید شخصی Groq</h2>
         <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید فقط برای اعتبارسنجی از دستگاه ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
         {fingerprint&&<div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>کلید ثبت‌شده · شناسه {fingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Groq API Key<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input dir="ltr" autoComplete="off" spellCheck={false} type={showKey?"text":"password"} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="gsk_..." className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowKey(!showKey)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش کلید">{showKey?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
         <button disabled={busy||!apiKey.trim()} onClick={saveKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید"}</button>
         {(fingerprint||models.length>0)&&<div className="mt-3 flex flex-wrap items-center justify-between gap-2"><button onClick={refreshModels} disabled={busy} className="flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-3 py-2 text-sm font-bold"><RefreshCw size={15}/>به‌روزرسانی مدل‌ها</button><button onClick={deleteKey} disabled={busy} className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600"><Trash2 size={15}/>حذف کلید</button></div>}
-      </section>
+      </ProfilePanel>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <ProfilePanel title="آزمایش اتصال Groq">
         <h2 className="flex items-center gap-2 font-black"><Bot size={19}/>آزمایش اتصال Groq</h2>
         <label className="mt-4 block text-sm font-bold">مدل<select value={selectedModel} onChange={e=>setSelectedModel(e.target.value)} disabled={!models.length} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option value="">ابتدا کلید را ثبت کنید</option>{models.map(model=><option key={model} value={model}>{model}</option>)}</select></label>
         <label className="mt-3 block text-sm font-bold">پیام آزمایشی<textarea value={prompt} onChange={e=>setPrompt(e.target.value)} rows={4} placeholder="یک درخواست کوتاه بنویسید..." className="mt-2 w-full rounded-xl border border-[var(--border)] bg-transparent p-3 leading-7"/></label>
         <button disabled={busy||!prompt.trim()||!selectedModel} onClick={runPrompt} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"ارسال درخواست آزمایشی"}</button>
         {answer&&<div className="mt-4 whitespace-pre-wrap rounded-xl bg-[var(--surface-muted)] p-4 text-sm leading-8">{answer}</div>}
-      </section>
+      </ProfilePanel>
       <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-950"><div className="flex items-center gap-2 font-black"><CheckCircle2 size={18}/>آماده‌سازی اشتراک مستقل</div><p className="mt-1">ساختار حساب، اشتراک و ثبت مصرف در پایگاه داده آماده شده است. اعتبار رایگان و خرید اشتراک تا زمان پیاده‌سازی کنترل سهمیه و پرداخت، فعال نیست.</p></section>
     </div>}
     {notice&&<p role="status" className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">{notice}</p>}
