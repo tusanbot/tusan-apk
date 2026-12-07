@@ -1,0 +1,130 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, CalendarDays, Check, Crown, ShieldCheck, Sparkles, X } from "lucide-react";
+import { getAppSupabase } from "@/lib/supabase/client";
+
+type Period = { duration_months: number; price_amount: number | null; currency: string; checkout_enabled: boolean };
+type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: string; ads_free?: boolean; subscription?: { current_period_end?: string | null; period_months?: number | null; cancel_at_period_end?: boolean } | null };
+
+const durationLabels: Record<number, string> = { 1: "یک‌ماهه", 3: "سه‌ماهه", 6: "شش‌ماهه", 12: "یک‌ساله" };
+const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "سه ماه دسترسی پیوسته", 6: "شش ماه استفاده از امکانات پلاس", 12: "یک سال همراهی با توسن پلاس" };
+
+function formatPrice(amount: number | null, currency: string) {
+  if (amount === null) return "قیمت به‌زودی اعلام می‌شود";
+  return new Intl.NumberFormat("fa-IR").format(amount) + (currency === "IRR" ? " ریال" : " " + currency);
+}
+
+export default function SubscriptionPage() {
+  const [periods, setPeriods] = useState<Period[]>([]);
+  const [entitlements, setEntitlements] = useState<Entitlements | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      const supabase = getAppSupabase();
+      if (!supabase) { if (alive) { setError("اتصال حساب کاربری در دسترس نیست."); setLoading(false); } return; }
+      const [periodResult, sessionResult] = await Promise.all([
+        supabase.from("subscription_periods").select("duration_months,price_amount,currency,checkout_enabled").eq("plan_code", "plus").order("display_order"),
+        supabase.auth.getSession()
+      ]);
+      if (!alive) return;
+      if (periodResult.error) setError("اطلاعات دوره‌های اشتراک دریافت نشد؛ لطفاً اتصال اینترنت را بررسی کنید.");
+      else setPeriods((periodResult.data ?? []) as Period[]);
+      if (sessionResult.data.session) {
+        const result = await supabase.rpc("get_my_entitlements");
+        if (alive && !result.error) setEntitlements(result.data as Entitlements);
+      } else setEntitlements({ authenticated: false, plan_code: "free", plan_title: "رایگان", ads_free: false });
+      if (alive) setLoading(false);
+    }
+    void load();
+    return () => { alive = false; };
+  }, []);
+
+  const activePlus = entitlements?.plan_code === "plus";
+  const endDate = entitlements?.subscription?.current_period_end
+    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "long" }).format(new Date(entitlements.subscription.current_period_end))
+    : null;
+
+  return <main className="subscription-page">
+    <Link href="/" className="subscription-back"><ArrowRight size={17}/> بازگشت به خانه</Link>
+    <section className="subscription-hero">
+      <div className="subscription-hero-glow"/>
+      <span className="subscription-eyebrow"><Sparkles size={15}/> اشتراک ویژه ابزارهای توسن</span>
+      <div className="subscription-hero-icon"><Crown size={34}/></div>
+      <h1>با <span>توسن پلاس</span>، فراتر برو</h1>
+      <p>ابزارهای بیشتر، امکانات ویژه و تجربه‌ای بدون تبلیغات؛ یک اشتراک برای ارتقای تجربه استفاده از توسن.</p>
+      <div className="subscription-current">
+        <span className="subscription-current-label">وضعیت حساب شما</span>
+        {loading ? <strong>در حال بررسی…</strong> : <strong>{activePlus ? "توسن پلاس فعال" : "پلن رایگان"}</strong>}
+        {activePlus && endDate && <small>اعتبار تا {endDate}</small>}
+      </div>
+    </section>
+
+    <section className="subscription-benefits">
+      <div><span><ShieldCheck size={19}/></span><strong>حذف تبلیغات</strong><small>در تمام بخش‌های اپلیکیشن</small></div>
+      <div><span><BadgeCheck size={19}/></span><strong>امکانات ویژه</strong><small>دسترسی به ابزارهای منتخب پلاس</small></div>
+      <div><span><CalendarDays size={19}/></span><strong>انتخاب دوره</strong><small>یک، سه، شش یا دوازده ماه</small></div>
+    </section>
+
+    <section className="subscription-plans">
+      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>قیمت‌ها و خرید آنلاین به‌زودی فعال می‌شوند</small></div>
+      <div className="subscription-plan-grid">
+        <article className="subscription-plan-card free-plan">
+          <div className="subscription-plan-top"><span className="subscription-plan-symbol"><ShieldCheck size={22}/></span><span className="subscription-plan-tag">شروع رایگان</span></div>
+          <h3>رایگان</h3><p>برای استفاده روزمره از ابزارهای پایه</p>
+          <div className="subscription-plan-price">۰ <small>همیشه رایگان</small></div>
+          <ul>
+            <li><Check size={16}/> ابزارهای پایه</li>
+            <li><Check size={16}/> دسترسی به امکانات عمومی</li>
+            <li className="muted"><X size={16}/> همراه با تبلیغات</li>
+            <li className="muted"><X size={16}/> برخی محدودیت‌های استفاده</li>
+          </ul>
+          <span className="subscription-plan-current">{!loading && !activePlus ? "پلن فعلی شما" : "بدون هزینه"}</span>
+        </article>
+        <article className="subscription-plan-card plus-plan">
+          <div className="subscription-plan-top"><span className="subscription-plan-symbol"><Crown size={22}/></span><span className="subscription-plan-tag">پیشنهاد ویژه</span></div>
+          <h3>توسن پلاس</h3><p>تجربه کامل‌تر با دسترسی ویژه</p>
+          <div className="subscription-plan-price">ویژه <small>چهار دوره قابل انتخاب</small></div>
+          <ul>
+            <li><Check size={16}/> حذف کامل تبلیغات درون‌برنامه‌ای</li>
+            <li><Check size={16}/> دسترسی به ابزارها و قابلیت‌های ویژه</li>
+            <li><Check size={16}/> محدودیت بیشتر یا حذف محدودیت ابزارهای منتخب</li>
+            <li><Check size={16}/> انتخاب دوره یک، سه، شش یا دوازده‌ماهه</li>
+          </ul>
+          {activePlus ? <span className="subscription-plan-current"><Check size={15}/> اشتراک فعال شما</span> : <span className="subscription-coming-soon">خرید آنلاین به‌زودی فعال می‌شود</span>}
+        </article>
+      </div>
+    </section>
+
+    <section className="subscription-periods">
+      <div className="subscription-section-heading"><div><span>دوره‌های توسن پلاس</span><h2>مدت اشتراک را انتخاب کن</h2></div></div>
+      <div className="subscription-period-grid">
+        {[1,3,6,12].map(months => {
+          const period = periods.find(item => item.duration_months === months);
+          return <article className={months === 12 ? "subscription-period-card highlighted" : "subscription-period-card"} key={months}>
+            {months === 12 && <span className="subscription-period-ribbon">دوره سالانه</span>}
+            <strong>{durationLabels[months]}</strong>
+            <small>{durationDescriptions[months]}</small>
+            <b>{formatPrice(period?.price_amount ?? null, period?.currency ?? "IRR")}</b>
+            <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus}>
+              {activePlus ? "اشتراک فعال است" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
+            </button>
+          </article>;
+        })}
+      </div>
+      {error && <p className="subscription-error" role="status">{error}</p>}
+      <p className="subscription-note">تا زمان اتصال و تأیید درگاه پرداخت، هیچ مبلغی دریافت نمی‌شود و اشتراک پولی از طریق این صفحه فعال نخواهد شد.</p>
+    </section>
+
+    <section className="subscription-faq">
+      <h2>چند نکته درباره اشتراک</h2>
+      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. تمدید یا لغو اشتراک پس از اتصال درگاه، از همین بخش مدیریت خواهد شد.</p>
+      {!entitlements?.authenticated && !loading && <Link href="/tools/ai-profile">برای مشاهده وضعیت حساب، وارد حساب کاربری اپ شوید <ArrowLeftFallback/></Link>}
+    </section>
+  </main>;
+}
+
+function ArrowLeftFallback() { return <span aria-hidden="true">←</span>; }
