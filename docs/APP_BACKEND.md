@@ -8,6 +8,7 @@ The app is a static Next.js export used by Cloudflare Pages and Capacitor. Dynam
 - `app_profiles` stores app-only display name and preferences.
 - `app_subscriptions` and `ai_usage_ledger` establish the app-owned entitlement and accounting model.
 - `ai_provider_credentials` stores only AES-GCM ciphertext and nonce. Client roles have no grants; the service role is used only inside the Edge Function.
+- The active provider constraint permits only `groq` and `ditfa`; the retired Azure Speech migration remains in history, followed by `20261207193518_remove_azure_speech_provider.sql`.
 - `ai-gateway` supports personal Groq keys, key validation, model discovery, chat completions, and usage recording.
 - Ditfa BYOK is the only active provider for Persian speech-to-text and text-to-speech. The user supplies an `sk-dp-` API key; the gateway validates it against `GET https://gateway.ditfa.com/v1/models` and stores it as AES-GCM ciphertext. STT uses `ditfa/fa-stt-v1` at `/audio/transcriptions` (WAV, MP3, M4A, OGG, WEBM or FLAC; maximum 25 MB and 2 minutes). TTS uses `ditfa/fa-tts-v1` at `/audio/speech`, with the `default` voice and MP3 output (maximum 4,096 characters per request). Actual account/model availability and quotas are controlled by Ditfa.
 - Image, video, audio generation providers remain separate integrations; Groq is used only for text/chat in this phase.
