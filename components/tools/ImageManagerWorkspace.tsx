@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Settings2, X } from "lucide-react";
 
 type ImageItem = { id: string; file: File; url: string };
 const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
@@ -19,6 +19,10 @@ export default function ImageManagerWorkspace() {
   const [grayscale, setGrayscale] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [settingsSnapshot,setSettingsSnapshot]=useState<any>(null);
+  function openSettings(){setSettingsSnapshot({width,height,keepRatio,format,quality,rotation,flipH,flipV,grayscale});setSettingsOpen(true)}
+  function closeSettings(commit:boolean){if(!commit&&settingsSnapshot){setWidth(settingsSnapshot.width);setHeight(settingsSnapshot.height);setKeepRatio(settingsSnapshot.keepRatio);setFormat(settingsSnapshot.format);setQuality(settingsSnapshot.quality);setRotation(settingsSnapshot.rotation);setFlipH(settingsSnapshot.flipH);setFlipV(settingsSnapshot.flipV);setGrayscale(settingsSnapshot.grayscale)}setSettingsOpen(false);setSettingsSnapshot(null)}
   const inputRef = useRef<HTMLInputElement>(null);
   const itemsRef = useRef<ImageItem[]>(items);
   itemsRef.current = items;
@@ -93,15 +97,17 @@ export default function ImageManagerWorkspace() {
       <button onClick={()=>inputRef.current?.click()} className="flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5"><Upload size={26}/><strong className="mt-2">انتخاب یک یا چند تصویر</strong><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WEBP · حداکثر ۳۰ مگابایت برای هر فایل</span></button>
       {items.length>0&&<div className="mt-4 space-y-2">{items.map(x=><div key={x.id} className="flex items-center gap-3 rounded-xl bg-[var(--surface-muted)] p-2"><img src={x.url} alt="" className="h-14 w-14 rounded-lg object-cover"/><div className="min-w-0 flex-1"><p className="truncate text-sm font-bold">{x.file.name}</p><p className="text-xs text-[var(--text-muted)]">{fa(Math.round(x.file.size/1024))} کیلوبایت</p></div><button onClick={()=>remove(x.id)} aria-label="حذف تصویر" className="p-2 text-red-600"><Trash2 size={17}/></button></div>)}</div>}
     </section>
-    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"><h2 className="mb-4 font-black">تنظیمات خروجی</h2>
+    <button type="button" onClick={openSettings} disabled={!items.length} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 font-bold shadow-sm disabled:opacity-50"><Settings2 size={18}/>تنظیمات خروجی و ویرایش</button>
+    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
+      <button disabled={!items.length||busy} onClick={()=>void processAll()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":<><Download size={17}/>پردازش و دریافت تصاویر</>}</button>
+      <button disabled={!items.length||busy} onClick={()=>{items.forEach(x=>URL.revokeObjectURL(x.url));setItems([]);setMessage("");}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-sm font-bold disabled:opacity-50"><RotateCcw size={15}/>پاک‌سازی</button>
+</section>
+    {settingsOpen&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeSettings(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label="تنظیمات خروجی"><header><strong>تنظیمات خروجی تصویر</strong><button type="button" aria-label="بستن" onClick={()=>closeSettings(false)}><X size={19}/></button></header><div className="workspace-modal-content">
       <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">عرض خروجی (پیکسل)<input type="number" min="1" max="12000" value={width} onChange={e=>setWidth(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">ارتفاع خروجی (پیکسل)<input type="number" min="1" max="12000" value={height} onChange={e=>setHeight(e.target.value)} disabled={keepRatio} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3 disabled:opacity-50"/></label>
       <label className="block text-sm font-bold">فرمت خروجی<select value={format} onChange={e=>setFormat(e.target.value as typeof format)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="image/webp">WebP · حجم کمتر</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG · بدون افت کیفیت</option></select></label>
       <label className="block text-sm font-bold">کیفیت: {fa(Number(quality)||85)}٪<input type="range" min="10" max="100" value={quality} onChange={e=>setQuality(e.target.value)} disabled={format==="image/png"} className="mt-3 w-full"/></label>
       <label className="block text-sm font-bold">چرخش<select value={rotation} onChange={e=>setRotation(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="0">بدون چرخش</option><option value="90">۹۰ درجه ساعت‌گرد</option><option value="180">۱۸۰ درجه</option><option value="270">۹۰ درجه پادساعت‌گرد</option></select></label>
       <div className="flex flex-wrap items-center gap-4 self-end text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={keepRatio} onChange={e=>setKeepRatio(e.target.checked)}/>حفظ نسبت ابعاد</label><label className="flex items-center gap-2"><input type="checkbox" checked={flipH} onChange={e=>setFlipH(e.target.checked)}/>آینه افقی</label><label className="flex items-center gap-2"><input type="checkbox" checked={flipV} onChange={e=>setFlipV(e.target.checked)}/>آینه عمودی</label><label className="flex items-center gap-2"><input type="checkbox" checked={grayscale} onChange={e=>setGrayscale(e.target.checked)}/>سیاه‌وسفید</label></div></div>
-      <button disabled={!items.length||busy} onClick={()=>void processAll()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":<><Download size={17}/>پردازش و دریافت تصاویر</>}</button>
-      <button disabled={!items.length||busy} onClick={()=>{items.forEach(x=>URL.revokeObjectURL(x.url));setItems([]);setMessage("");}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-sm font-bold disabled:opacity-50"><RotateCcw size={15}/>پاک‌سازی</button>
-      {message&&<p role="status" className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">{message}</p>}
-    </section>
+</div><footer><button type="button" className="workspace-modal-cancel" onClick={()=>closeSettings(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>closeSettings(true)}>تأیید تنظیمات</button></footer></section></div>}
   </main>;
 }
