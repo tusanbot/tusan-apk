@@ -23,7 +23,7 @@ const AppearanceContext = createContext<ContextValue | null>(null);
 function readSettings(): AppearanceSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaults;
+    if (!raw) { const legacy = localStorage.getItem("tusan-theme"); return { ...defaults, mode: legacy === "dark" || legacy === "light" ? legacy : "system" }; }
     const value = JSON.parse(raw) as Partial<AppearanceSettings>;
     return {
       mode: value.mode === "light" || value.mode === "dark" || value.mode === "system" ? value.mode : defaults.mode,
