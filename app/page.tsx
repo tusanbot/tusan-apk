@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpLeft, Calculator, Files, Image as ImageIcon, Sparkles, WifiOff, Zap, ShieldCheck, Search } from "lucide-react";
 import { toolCatalog } from "@/lib/tool-catalog";
+import { ToolIcon } from "@/components/ToolIcon";
 
 const categories = [
   { title:"محاسبات روزمره", description:"محاسبه‌های سریع، دقیق و بدون نیاز به اینترنت", icon:Calculator, href:"/tools", tone:"mint" },
@@ -27,7 +28,7 @@ export default function HomePage() {
       <div className="category-grid">{categories.map(({title,description,icon:Icon,href,tone})=><Link key={title} href={href} className={"category-card "+tone}><span className="category-icon"><Icon size={23}/></span><strong>{title}</strong><p>{description}</p><ArrowUpLeft className="category-arrow" size={18}/></Link>)}</div>
     </section>
     <section className="featured-section"><div className="section-heading"><div><span className="section-kicker">دسترسی سریع</span><h2>ابزارهای پرکاربرد</h2></div><Link href="/tools" className="text-link">مشاهده همه <ArrowLeft size={17}/></Link></div>
-      <div className="featured-grid">{featured.map(tool=>tool&&<Link key={tool.id} href={tool.href} className="featured-card"><span className="featured-icon">{tool.icon}</span><span className="featured-copy"><strong>{tool.title}</strong><small>{tool.description}</small></span><ArrowUpLeft size={18}/></Link>)}</div>
+      <div className="featured-grid">{featured.map(tool=>tool&&<Link key={tool.id} href={tool.href} className="featured-card"><ToolIcon toolId={tool.id} mode={tool.mode} size={20} className="featured-icon"/><span className="featured-copy"><strong>{tool.title}</strong><small>{tool.description}</small></span><ArrowUpLeft size={18}/></Link>)}</div>
     </section>
     <section className="privacy-banner"><span className="privacy-icon"><ShieldCheck size={24}/></span><div><strong>حریم خصوصی، از ابتدا در طراحی</strong><p>ابزارهای آفلاین فایل‌ها و اطلاعاتت را روی همان دستگاه پردازش می‌کنند. ابزارهای آنلاین نیز با برچسب مشخص نمایش داده می‌شوند.</p></div><Link href="/tools"><ArrowLeft size={20}/></Link></section>
   </main>;
