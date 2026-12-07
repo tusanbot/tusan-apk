@@ -44,3 +44,15 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 The `preview` branch is checked with Node.js 22, dependency installation, `npm run typecheck`, and a production static export build. The Cloudflare Preview deployment workflow runs separately after a successful push.
 
 - The current preview catalog exposes 33 active tools; image, video, and music generation studios remain hidden until suitable providers are configured.
+
+
+## Subscription foundation (Tosan Plus)
+
+- The app has two plan codes: `free` (رایگان) and `plus` (توسن پلاس). Tosan Plus is offered in 1, 3, 6, and 12 month periods.
+- `subscription_plans` stores plan names and entitlement JSON. `subscription_periods` stores the four duration options. Prices are intentionally unset and checkout is disabled until the payment provider and commercial prices are selected.
+- `app_subscriptions` tracks the active plan, period, cancellation-at-period-end flag, provider references, and validity window. Client roles can read only their own subscription; subscription mutations must be performed by trusted server-side code.
+- `tool_access_rules` is the central per-feature policy table. `consume_tool_usage(feature_code)` atomically checks access and increments the usage counter using server-owned limits; limits are never accepted from the client. No tool-specific quotas are enabled until the product limits are decided.
+- `get_my_entitlements()` resolves the current plan and the `ads_free` entitlement. The free plan has ads enabled; Tosan Plus has ads removed. Ad placements must consult this server-resolved entitlement rather than a client preference.
+- `app_usage_counters` and `app_usage_events` provide quota accounting and an audit trail.
+- `subscription_orders` and `subscription_payment_events` establish the payment ledger with per-user idempotency and unique provider event IDs. Payment events and order writes are service-role only. No gateway is configured and no client callback can activate a paid subscription.
+- Payment provider adapters must verify server-to-server payment status, handle duplicate webhook events idempotently, and activate or extend subscriptions only after verification. Never unlock Tosan Plus from a redirect URL or client-supplied success flag.
