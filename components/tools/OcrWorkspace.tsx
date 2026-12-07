@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
 
@@ -42,6 +42,7 @@ export default function OcrWorkspace() {
   const [savedLanguage,setSavedLanguage]=useState<"fas+eng"|"eng">("fas+eng");
   function openSettings(){setSavedLanguage(language);setSettingsOpen(true)}
   function closeSettings(commit:boolean){if(!commit)setLanguage(savedLanguage);setSettingsOpen(false)}
+  useEffect(()=>{if(!settingsOpen)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")closeSettings(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[settingsOpen,savedLanguage]);
 
   async function runOcr() {
     if(!file||busy)return;
