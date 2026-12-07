@@ -412,7 +412,7 @@ export default function PdfToWordWorkspace() {
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
           {!signedIn ? <>برای ثبت سهمیه رایگان و فعال‌شدن امکانات حساب، <Link href="/tools/ai-profile" className="font-black text-[var(--primary)] underline">وارد حساب شوید یا حساب رایگان بسازید</Link>. پردازش فایل همچنان روی دستگاه انجام می‌شود.</> : <>فونت سفارشی و بازسازی جدول از امکانات توسن پلاس هستند. <Link href="/subscription" className="font-black text-[var(--primary)] underline">مشاهده توسن پلاس</Link>.</>}
         </div>
-        <button type="button" disabled={!file || busy} onClick={() => void analyze() className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
+        <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}تحلیل PDF و نمایش پیش‌نمایش
         </button>
         {busy && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }} /></div>}
