@@ -34,6 +34,13 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [notice, setNotice] = useState("");
   const [draftSnapshot, setDraftSnapshot] = useState<Record<string, unknown> | null>(null);
   const [canRemoveInvoiceWatermark, setCanRemoveInvoiceWatermark] = useState(false);
+  const [canUseInvoiceBranding, setCanUseInvoiceBranding] = useState(false);
+  const [canUseInvoiceProfiles, setCanUseInvoiceProfiles] = useState(false);
+  const [invoiceLogo, setInvoiceLogo] = useState("");
+  const [invoiceSeal, setInvoiceSeal] = useState("");
+  const [invoiceSignature, setInvoiceSignature] = useState("");
+  const [sellerProfiles, setSellerProfiles] = useState<{name:string;info:string}[]>([]);
+  const [sellerProfileName, setSellerProfileName] = useState("");
   const [seller, setSeller] = useState("کافی‌نت توسن");
   const [buyer, setBuyer] = useState("");
   const [sellerInfo, setSellerInfo] = useState("");
@@ -256,11 +263,63 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   useEffect(() => {
     if (!isInvoice) return;
     let active = true;
-    checkToolFeatureAccess("invoice.remove_watermark")
-      .then(result => { if (active) setCanRemoveInvoiceWatermark(result.allowed); })
-      .catch(() => { if (active) setCanRemoveInvoiceWatermark(false); });
+    Promise.all([
+      checkToolFeatureAccess("invoice.remove_watermark"),
+      checkToolFeatureAccess("invoice.branding"),
+      checkToolFeatureAccess("invoice.saved_profiles")
+    ]).then(([watermark, branding, profiles]) => {
+      if (!active) return;
+      setCanRemoveInvoiceWatermark(watermark.allowed);
+      setCanUseInvoiceBranding(branding.allowed);
+      setCanUseInvoiceProfiles(profiles.allowed);
+    }).catch(() => {
+      if (!active) return;
+      setCanRemoveInvoiceWatermark(false);
+      setCanUseInvoiceBranding(false);
+      setCanUseInvoiceProfiles(false);
+    });
     return () => { active = false; };
   }, [isInvoice]);
+  useEffect(() => {
+    if (!isInvoice || !canUseInvoiceProfiles) return;
+    try {
+      const raw = localStorage.getItem("tusan-invoice-seller-profiles-v1");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setSellerProfiles(parsed.filter(x => x && typeof x.name === "string" && typeof x.info === "string"));
+      }
+    } catch { setSellerProfiles([]); }
+  }, [isInvoice, canUseInvoiceProfiles]);
+  function saveSellerProfile() {
+    if (!canUseInvoiceProfiles) {
+      setNotice("ذخیره پروفایل فروشنده از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
+      return;
+    }
+    const name = sellerProfileName.trim();
+    if (!name || !seller.trim()) {
+      setNotice("نام پروفایل و نام فروشنده را وارد کنید.");
+      return;
+    }
+    const next = [...sellerProfiles.filter(profile => profile.name !== name), { name, info: sellerInfo }];
+    setSellerProfiles(next);
+    try {
+      localStorage.setItem("tusan-invoice-seller-profiles-v1", JSON.stringify(next));
+      setNotice("پروفایل فروشنده روی همین دستگاه ذخیره شد.");
+    } catch { setNotice("ذخیره‌سازی دستگاه در دسترس نیست."); }
+  }
+  function selectInvoiceLogo(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
+      setNotice("لوگو باید تصویر و حداکثر ۲ مگابایت باشد.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setInvoiceLogo(reader.result);
+    };
+    reader.onerror = () => setNotice("خواندن فایل لوگو ناموفق بود.");
+    reader.readAsDataURL(file);
+  }
   const isResume = tool.id === "resume-builder";
   const isPoster = tool.id === "student-council-poster";
   const isPlan = tool.id === "weekly-study-plan";
@@ -366,7 +425,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   function captureDraft() {
     setDraftSnapshot({
-      seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,
+      seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceLogo,invoiceSeal,invoiceSignature,sellerProfileName,
       fullName,jobTitle,phone,email,city,summary,experience,education,skills,courses,languages,website,
       candidate,school,grade,slogan,promises,campaignContact,planTitle,planStart,planEnd,lessons,
       formTitle,formDescription,formFields,formResponses,nextField,category,fromUnit,toUnit,amount,
@@ -376,7 +435,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   function closeDraft(commit:boolean) {
     if(!commit&&draftSnapshot){
       const d=draftSnapshot;
-      setSeller(d.seller as string);setBuyer(d.buyer as string);setSellerInfo(d.sellerInfo as string);setBuyerInfo(d.buyerInfo as string);setInvoiceNo(d.invoiceNo as string);setInvoiceDate(d.invoiceDate as string);setLines(d.lines as Line[]);setVat(d.vat as string);setDiscount(d.discount as string);setPayment(d.payment as string);
+      setSeller(d.seller as string);setBuyer(d.buyer as string);setSellerInfo(d.sellerInfo as string);setBuyerInfo(d.buyerInfo as string);setInvoiceNo(d.invoiceNo as string);setInvoiceDate(d.invoiceDate as string);setLines(d.lines as Line[]);setVat(d.vat as string);setDiscount(d.discount as string);setPayment(d.payment as string);setInvoiceLogo(d.invoiceLogo as string);setInvoiceSeal(d.invoiceSeal as string);setInvoiceSignature(d.invoiceSignature as string);setSellerProfileName(d.sellerProfileName as string);
       setFullName(d.fullName as string);setJobTitle(d.jobTitle as string);setPhone(d.phone as string);setEmail(d.email as string);setCity(d.city as string);setSummary(d.summary as string);setExperience(d.experience as string);setEducation(d.education as string);setSkills(d.skills as string);setCourses(d.courses as string);setLanguages(d.languages as string);setWebsite(d.website as string);
       setCandidate(d.candidate as string);setSchool(d.school as string);setGrade(d.grade as string);setSlogan(d.slogan as string);setPromises(d.promises as string);setCampaignContact(d.campaignContact as string);setPlanTitle(d.planTitle as string);setPlanStart(d.planStart as string);setPlanEnd(d.planEnd as string);setLessons(d.lessons as Lesson[]);
       setFormTitle(d.formTitle as string);setFormDescription(d.formDescription as string);setFormFields(d.formFields as FormField[]);setFormResponses(d.formResponses as Record<number,string>);setNextField(d.nextField as number);setCategory(d.category as string);setFromUnit(d.fromUnit as string);setToUnit(d.toUnit as string);setAmount(d.amount as string);
@@ -389,10 +448,12 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><div className="flex items-center gap-3"><ToolIcon toolId={tool.id} mode={tool.mode} size={25} className="workspace-hero-icon"/><h1 className="text-2xl font-black">{tool.title}</h1></div><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p></header>
 
     {isInvoice && <><Section onOpen={captureDraft} onClose={closeDraft} title="مشخصات فاکتور"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام فروشنده" value={seller} onChange={setSeller}/><Field label="نام خریدار" value={buyer} onChange={setBuyer}/><Field label="شماره فاکتور" value={invoiceNo} onChange={setInvoiceNo}/><Field label="تاریخ" type="date" value={invoiceDate} onChange={setInvoiceDate}/><Area label="اطلاعات فروشنده (نشانی، تلفن، شناسه)" value={sellerInfo} onChange={setSellerInfo}/><Area label="اطلاعات خریدار" value={buyerInfo} onChange={setBuyerInfo}/></div></Section>
+      {canUseInvoiceProfiles&&<Section title="پروفایل‌های فروشنده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={sellerProfileName} onChange={setSellerProfileName} placeholder="مثلاً فروشگاه مرکزی"/><button type="button" onClick={saveSellerProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره مشخصات فعلی</button>{sellerProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>{setSeller(profile.name);setSellerInfo(profile.info);setNotice("پروفایل فروشنده بارگذاری شد.");}} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="mt-2 text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه ذخیره می‌شوند.</p></Section>}
       <Section onOpen={captureDraft} onClose={closeDraft} title="اقلام فاکتور"><div className="space-y-3">{lines.map((x, i) => <div key={i} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_100px_140px_40px]"><Field label="شرح کالا یا خدمت" value={x.title} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,title:v}:z))}/><Field label="تعداد" value={x.qty} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,qty:v}:z))}/><Field label="قیمت واحد (تومان)" value={x.price} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,price:v}:z))}/><button aria-label="حذف ردیف" onClick={()=>setLines(old=>old.filter((_,j)=>i!==j))} className="self-end rounded-lg p-2 text-red-600"><Trash2 size={18}/></button><p className="text-xs text-[var(--text-muted)] sm:col-span-4">جمع ردیف: {fa((Math.max(0,parse(x.qty)||0))*(Math.max(0,parse(x.price)||0)))} تومان</p></div>)}</div><button onClick={()=>setLines(old=>[...old,{title:"",qty:"1",price:""}])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن قلم</button></Section>
       <Section onOpen={captureDraft} onClose={closeDraft} title="تخفیف، مالیات و پرداخت"><div className="grid gap-3 sm:grid-cols-3"><Field label="تخفیف (%)" value={discount} onChange={setDiscount}/><Field label="مالیات (%)" value={vat} onChange={setVat}/><Field label="روش پرداخت" value={payment} onChange={setPayment}/></div><div className="mt-4 space-y-2 text-sm"><p>جمع جزء: {fa(subtotal)} تومان</p><p>تخفیف: {fa(discountAmount)} تومان</p><p>مالیات: {fa(taxAmount)} تومان</p><strong className="block text-xl text-[var(--primary)]">مبلغ نهایی: {fa(total)} تومان</strong></div></Section>
+      {canUseInvoiceBranding&&<Section onOpen={captureDraft} onClose={closeDraft} title="سربرگ و امضای اختصاصی (ویژه پلاس)"><div className="space-y-3"><label className="block text-sm font-bold">لوگوی فاکتور (حداکثر ۲ مگابایت)<input type="file" accept="image/*" onChange={e=>selectInvoiceLogo(e.target.files?.[0])} className="mt-2 block w-full text-sm"/></label>{invoiceLogo&&<div className="flex items-center gap-3"><img src={invoiceLogo} alt="لوگوی فاکتور" className="h-16 max-w-32 object-contain"/><button type="button" onClick={()=>setInvoiceLogo("")} className="text-xs font-bold text-red-600">حذف لوگو</button></div>}<Field label="متن مهر / عنوان برند" value={invoiceSeal} onChange={setInvoiceSeal} placeholder="مثلاً پرداخت شد"/><Field label="نام امضاکننده" value={invoiceSignature} onChange={setInvoiceSignature}/></div></Section>}
       <div className="flex gap-2 print:hidden"><button onClick={() => void printInvoice()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={() => void exportInvoiceCsv()} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
-      <div className="hidden print:block"><h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p></div></>}
+      <div className="hidden print:block">{canUseInvoiceBranding&&invoiceLogo&&<img src={invoiceLogo} alt="لوگو" style={{maxWidth:120,maxHeight:70,objectFit:"contain"}}/>}<h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p>{canUseInvoiceBranding&&<div className="mt-8 flex justify-between gap-6"><strong>{invoiceSeal&&<span className="block mb-3 rounded-full border-2 border-current px-4 py-2">{invoiceSeal}</span>}{invoiceSignature&&<span>امضا: {invoiceSignature}</span>}</strong><span>مهر و امضا</span></div>}</div></>}
 
     {isResume && <>{featureAccess["resume.premium_templates"] && <Section title="قالب‌های حرفه‌ای رزومه"><p className="mb-3 text-xs text-[var(--text-muted)]">قالب انتخابی در پیش‌نمایش چاپ اعمال می‌شود.</p><Select label="قالب رزومه" value={resumeTemplate} onChange={v=>setResumeTemplate(v as "classic"|"modern"|"minimal")} options={[["classic","کلاسیک"],["modern","مدرن"],["minimal","مینیمال"]]}/></Section>}<Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تماس"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/><Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/><Field label="شماره تماس" value={phone} onChange={setPhone}/><Field label="ایمیل" value={email} onChange={setEmail}/><Field label="شهر محل سکونت" value={city} onChange={setCity}/><Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/></div></Section><Section onOpen={captureDraft} onClose={closeDraft} title="محتوای رزومه"><div className="space-y-3"><Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/><Area label="سوابق شغلی (سمت، سازمان، تاریخ و دستاوردها)" value={experience} onChange={setExperience}/><Area label="تحصیلات" value={education} onChange={setEducation}/><Area label="مهارت‌ها" value={skills} onChange={setSkills}/><Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/><Area label="زبان‌ها" value={languages} onChange={setLanguages}/></div></Section><button type="button" onClick={()=>{if(!fullName.trim()||(!phone.trim()&&!email.trim())||(phone.trim()&&phone.replace(/[^0-9۰-۹٠-٩]/g,"").length<7)||(email.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))){setNotice("نام کامل و حداقل یک راه تماس معتبر وارد کنید.");return;}setNotice("");print();}} className="print:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>پیش‌نمایش و چاپ رزومه</button><article className="hidden print:block"><h1>{fullName}</h1><h2>{jobTitle}</h2><p>{phone} · {email} · {city} · {website}</p>{[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["مهارت‌ها",skills],["دوره‌ها",courses],["زبان‌ها",languages]].map(([h,v])=><section key={h}><h3>{h}</h3><p style={{whiteSpace:"pre-wrap"}}>{v}</p></section>)}</article><div className="print:hidden mt-2 flex flex-wrap gap-2"><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-11 flex-1 rounded-xl border border-[var(--border)] px-4 text-sm font-bold">دریافت Word (ویژه پلاس)</button></div></>}
 
