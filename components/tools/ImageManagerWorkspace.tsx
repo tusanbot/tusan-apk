@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Settings2, X } from "lucide-react";
+import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 type ImageItem = { id: string; file: File; url: string };
 const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
@@ -58,7 +59,7 @@ export default function ImageManagerWorkspace() {
     setMessage(accepted.length + " تصویر اضافه شد." + (rejected || supported.length > remaining ? " برخی فایل‌ها به‌دلیل فرمت، حجم یا محدودیت تعداد پذیرفته نشدند." : ""));
   }
 
-  async function processOne(item: ImageItem) {
+  async function processOne(item: ImageItem): Promise<{ size: number; name: string; blob: Blob }> {
     const image = new Image();
     image.src = item.url;
     await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("بارگذاری تصویر ناموفق بود.")); });
@@ -74,7 +75,7 @@ export default function ImageManagerWorkspace() {
     canvas.height = sideways ? targetW : targetH;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("امکان پردازش تصویر در این دستگاه وجود ندارد.");
-    if(format==="image/jpeg"){ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);}
+    if (format === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.rotate(angle * Math.PI / 180);
     ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
@@ -83,25 +84,34 @@ export default function ImageManagerWorkspace() {
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("ساخت فایل خروجی ناموفق بود.")), format, Math.max(.1, Math.min(1, Number(quality) / 100 || .85))));
     if (blob.type !== format) throw new Error("مرورگر این فرمت خروجی را پشتیبانی نمی‌کند؛ فرمت دیگری انتخاب کنید.");
     const ext = format === "image/jpeg" ? "jpg" : format === "image/png" ? "png" : "webp";
-    const name = item.file.name.replace(/\.[^.]+$/, "") + "-tusan." + ext;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return blob.size;
+    return { size: blob.size, name: item.file.name.replace(/\.[^.]+$/, "") + "-tusan." + ext, blob };
   }
 
   async function processAll() {
     if (!items.length || busy) return;
+    if (items.length > 1) {
+      const batchAccess = await checkToolFeatureAccess("image.batch_processing");
+      if (!batchAccess.allowed) { setMessage(quotaErrorMessage(batchAccess, "پردازش گروهی تصویر")); return; }
+    }
     setBusy(true); setMessage("");
     try {
-      let total = 0,completed=0;
-      const failures:string[]=[];
+      let total = 0;
+      const outputs: { size: number; name: string; blob: Blob }[] = [];
+      const failures: string[] = [];
       for (const item of items) {
-        try { total += await processOne(item); completed++; }
-        catch(error) { failures.push(item.file.name+": "+(error instanceof Error?error.message:"خطای ناشناخته")); }
+        try { const output = await processOne(item); outputs.push(output); total += output.size; }
+        catch (error) { failures.push(item.file.name + ": " + (error instanceof Error ? error.message : "خطای ناشناخته")); }
       }
-      setMessage("پردازش "+fa(completed)+" از "+fa(items.length)+" تصویر انجام شد. حجم خروجی موفق: "+fa(Math.round(total/1024))+" کیلوبایت."+ (failures.length?" موارد ناموفق: "+failures.join("؛ "):""));
-    } catch (e) { setMessage(e instanceof Error ? e.message : "پردازش تصویر ناموفق بود."); }
+      if (!outputs.length) { setMessage("هیچ تصویری با موفقیت پردازش نشد. " + failures.join("؛ ")); return; }
+      const quota = await consumeToolUsageBundle("image-manager", [{ metricCode: "images", units: outputs.length }]);
+      if (!quota.allowed) { setMessage(quotaErrorMessage(quota, "مدیریت عکس")); return; }
+      for (const output of outputs) {
+        const url = URL.createObjectURL(output.blob);
+        const a = document.createElement("a"); a.href = url; a.download = output.name; a.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1200);
+      }
+      setMessage("پردازش و دریافت " + fa(outputs.length) + " از " + fa(items.length) + " تصویر انجام شد. حجم خروجی: " + fa(Math.round(total / 1024)) + " کیلوبایت." + (failures.length ? " موارد ناموفق: " + failures.join("؛ ") : ""));
+    } catch (error) { setMessage(error instanceof Error ? error.message : "پردازش تصویر ناموفق بود."); }
     finally { setBusy(false); }
   }
 
