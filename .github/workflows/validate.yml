@@ -10,12 +10,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: preview-validation-${{ github.event.pull_request.number || github.ref }}
+  group: preview-validation-v2-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
