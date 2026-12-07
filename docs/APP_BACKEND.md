@@ -44,3 +44,5 @@ Do not put the service role key, encryption secret, or Groq provider keys in `NE
 The `preview` branch is checked with Node.js 22, dependency installation, `npm run typecheck`, and a production static export build. The Cloudflare Preview deployment workflow runs separately after a successful push.
 
 - The current preview catalog exposes 33 active tools; image, video, and music generation studios remain hidden until suitable providers are configured.
+
+- Pull requests targeting `preview` run the same typecheck and production build checks before merge.
