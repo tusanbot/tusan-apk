@@ -32,6 +32,8 @@ function downloadBlob(blob:Blob,name:string){
 
 export default function OcrWorkspace() {
   const [file,setFile]=useState<File|null>(null);
+  const [previewUrl,setPreviewUrl]=useState("");
+  useEffect(()=>{if(file&&isSupportedImage(file)){const url=URL.createObjectURL(file);setPreviewUrl(url);return()=>URL.revokeObjectURL(url);}setPreviewUrl("");},[file]);
   const [language,setLanguage]=useState<"fas+eng"|"eng">("fas+eng");
   const [text,setText]=useState("");
   const [progress,setProgress]=useState(0);
@@ -152,7 +154,7 @@ export default function OcrWorkspace() {
 
   return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><button type="button" onClick={()=>window.history.back()} className="tool-back-link">← بازگشت</button>
-      <div className="flex items-center justify-between gap-3"><span className="text-2xl">🔎</span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200">پردازش محلی · بدون ارسال فایل</span></div>
+      <div className="flex items-center justify-between gap-3"><span className="rounded-2xl bg-white/10 p-3"><FileText size={25}/></span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200">پردازش محلی · بدون ارسال فایل</span></div>
       <h1 className="mt-4 text-2xl font-black">تبدیل عکس و PDF به متن (OCR)</h1>
       <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن فارسی و انگلیسی از تصویر و صفحات PDF؛ پردازش فایل روی دستگاه انجام می‌شود.</p>
     </header>
@@ -164,6 +166,11 @@ export default function OcrWorkspace() {
         <span className="mt-1 text-xs text-[var(--text-muted)]">JPG، PNG، WEBP و PDF · حداکثر ۲۵ مگابایت · PDF تا ۳۰ صفحه</span>
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" className="hidden" disabled={busy} onChange={e=>{const selected=e.target.files?.[0]??null;setFile(selected);setText("");setError("");setMessage("");setProgress(0);e.currentTarget.value="";}}/>
       </label>
+      {file&&<div className="ocr-source-card mt-4 flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+        {previewUrl?<img src={previewUrl} alt="پیش‌نمایش فایل ورودی OCR" className="h-20 w-20 shrink-0 rounded-xl bg-white object-contain"/>:<div className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><FileText size={30}/><span className="text-[10px] font-black">PDF</span></div>}
+        <div className="min-w-0 flex-1"><strong className="block truncate text-sm">{file.name}</strong><p className="mt-1 text-xs text-[var(--text-muted)]">{isPdfFile(file)?"سند چندصفحه‌ای PDF":"تصویر ورودی"} · {fa(Math.max(1,Math.round(file.size/1024)))} کیلوبایت</p><p className="mt-1 text-[11px] font-bold text-[var(--success)]">فایل روی همین دستگاه پردازش می‌شود</p></div>
+        {!busy&&<button type="button" onClick={()=>{setFile(null);setText("");setError("");setMessage("");setProgress(0);}} aria-label="حذف فایل ورودی" className="rounded-xl p-2 text-[var(--danger)] hover:bg-[var(--danger)]/10"><Trash2 size={17}/></button>}
+      </div>}
       <div className="mt-4 flex gap-2">
         <button type="button" disabled={!file||busy} onClick={()=>void runOcr()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">{busy?<Loader2 size={18} className="animate-spin"/>:<FileText size={18}/>}استخراج متن</button>
         <button type="button" disabled={busy} onClick={()=>{setFile(null);setText("");setError("");setMessage("");setProgress(0);}} className="flex min-h-12 items-center gap-2 rounded-xl border border-[var(--border)] px-3 text-sm font-bold"><Trash2 size={16}/>پاک‌سازی</button>
@@ -171,7 +178,11 @@ export default function OcrWorkspace() {
       {busy&&<div className="mt-4"><div className="mb-2 flex justify-between text-xs"><span>پیشرفت پردازش</span><span>{fa(progress)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{width:progress+"%"}}/></div></div>}
       {message&&<p aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{message}</p>}
       {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-7 text-red-800">{error}</p>}
-      {text!==""&&<div className="mt-5"><label className="block text-sm font-bold">متن استخراج‌شده<textarea dir="auto" value={text} onChange={e=>setText(e.target.value)} rows={12} className="mt-2 w-full rounded-2xl border border-[var(--border)] bg-transparent p-4 leading-8 outline-none focus:border-[var(--primary)]"/></label><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={()=>void copyText()} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 text-sm font-bold"><Copy size={16}/>کپی متن</button><button type="button" onClick={downloadText} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white"><Download size={16}/>دریافت TXT</button><button type="button" onClick={()=>void downloadWord()} className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] px-4 text-sm font-bold"><FileType2 size={16}/>دریافت Word</button></div></div>}
+      {text!==""&&<div className="ocr-result-panel mt-6 overflow-hidden rounded-2xl border border-[var(--border)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-muted)] p-3"><div><strong className="text-sm font-black">متن استخراج‌شده</strong><p className="mt-1 text-[11px] text-[var(--text-muted)]">{fa(text.length)} نویسه · {fa(text.trim()?text.trim().split(/\\s+/).length:0)} واژه</p></div><span className="rounded-full bg-[var(--success)]/10 px-3 py-1 text-[11px] font-bold text-[var(--success)]">قابل ویرایش</span></div>
+        <div className="p-3 sm:p-4"><textarea dir="auto" value={text} onChange={e=>setText(e.target.value)} rows={14} className="ocr-result-text w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 leading-8 outline-none focus:border-[var(--primary)]"/></div>
+        <div className="flex flex-wrap gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void copyText()} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--surface)] px-4 text-sm font-bold"><Copy size={16}/>کپی متن</button><button type="button" onClick={downloadText} className="flex min-h-11 items-center gap-2 rounded-xl bg-[var(--primary)] px-4 text-sm font-bold text-white"><Download size={16}/>دریافت TXT</button><button type="button" onClick={()=>void downloadWord()} className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-bold"><FileType2 size={16}/>دریافت Word</button></div>
+      </div>}
       <p className="mt-5 text-xs leading-6 text-[var(--text-muted)]">موتور OCR و فایل‌های اجرایی آن همراه برنامه نصب می‌شوند. فقط مدل زبان در اولین استفاده دریافت و در حافظه محلی مرورگر (IndexedDB) ذخیره می‌شود؛ پس از دریافت موفق مدل، OCR بدون اینترنت و بدون ارسال فایل به سرور کار می‌کند. پاک‌کردن داده‌های سایت یا نصب مجدد برنامه ممکن است نیاز به دریافت دوباره داشته باشد.</p>
     </section>
   </main>;
