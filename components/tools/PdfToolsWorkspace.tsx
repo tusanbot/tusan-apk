@@ -74,10 +74,11 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
    const ctx=canvas.getContext("2d",{alpha:false,willReadFrequently:true});if(!ctx)throw new Error("ساخت پیش‌نمایش ممکن نیست.");
    ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);await page.render({canvasContext:ctx,viewport}).promise;
+   const renderCanvas=rotateCanvasFine(canvas,fineRotation);
    if(token!==previewToken.current){await pdf.destroy();return;}
-   const detected=autoCrop?detectPaperQuad(canvas):null;
-   const effective=manualQuad?scaledQuad(manualQuad,canvas.width,canvas.height):(detected??fullQuad(canvas.width,canvas.height));
-   let corrected=warpPaperToA4(canvas,effective,"preview");
+   const detected=autoCrop?detectPaperQuad(renderCanvas):null;
+   const effective=manualQuad?scaledQuad(manualQuad,renderCanvas.width,renderCanvas.height):(detected??fullQuad(renderCanvas.width,renderCanvas.height));
+   let corrected=warpPaperToA4(renderCanvas,effective,"preview");
    corrected=cropToA4(corrected,cropTop,cropRight,cropBottom,cropLeft);
    const before=corrected.toDataURL("image/jpeg",.84);
    const filterBase=document.createElement("canvas");filterBase.width=corrected.width;filterBase.height=corrected.height;
@@ -86,8 +87,8 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    const after=corrected.toDataURL("image/jpeg",.9);
    const filterOptions: {id:ScanPreset;label:string}[]=[{id:"original",label:"اصل"},{id:"auto",label:"خودکار"},{id:"light",label:"روشن"},{id:"bw",label:"سیاه‌وسفید"},{id:"text",label:"متن پررنگ"},{id:"color",label:"رنگی"}];
    const filterCards=filterOptions.map(option=>{const thumb=document.createElement("canvas");thumb.width=260;thumb.height=Math.round(260*corrected.height/corrected.width);const tctx=thumb.getContext("2d");if(tctx){tctx.drawImage(filterBase,0,0,thumb.width,thumb.height);enhanceScannedCanvas(thumb,{backgroundStrength:intensityEnabled?backgroundStrength:0,textStrength:intensityEnabled?textStrength:0,noiseReduction:intensityEnabled?noiseReduction:0,preset:option.id});}const url=thumb.toDataURL("image/jpeg",.72);thumb.width=1;thumb.height=1;return {...option,url};});filterBase.width=1;filterBase.height=1;
-   const source=canvas.toDataURL("image/jpeg",.84);
-   if(token===previewToken.current){setScanPreview({source,before,after,width:canvas.width,height:canvas.height,quad:normalizedQuad(effective,canvas.width,canvas.height)});setScanFilterPreviews(filterCards);setError("");setMessage(detected||manualQuad||!autoCrop?"گوشه‌های سند را می‌توانید روی تصویر جابه‌جا کنید؛ خروجی A4 به‌صورت زنده به‌روز می‌شود.":"لبه کاغذ به‌طور خودکار تشخیص داده نشد؛ گوشه‌های کادر را روی لبه‌های کاغذ قرار دهید.");}
+   const source=renderCanvas.toDataURL("image/jpeg",.84);
+   if(token===previewToken.current){setScanPreview({source,before,after,width:renderCanvas.width,height:renderCanvas.height,quad:normalizedQuad(effective,renderCanvas.width,renderCanvas.height)});setScanFilterPreviews(filterCards);setError("");setMessage(detected||manualQuad||!autoCrop?"گوشه‌های سند را می‌توانید روی تصویر جابه‌جا کنید؛ خروجی A4 به‌صورت زنده به‌روز می‌شود.":"لبه کاغذ به‌طور خودکار تشخیص داده نشد؛ گوشه‌های کادر را روی لبه‌های کاغذ قرار دهید.");}
    corrected.width=1;corrected.height=1;renderCanvas.width=1;renderCanvas.height=1;page.cleanup();await pdf.destroy();
   }catch(cause){if(token===previewToken.current){setError(cause instanceof Error?cause.message:"ساخت پیش‌نمایش ناموفق بود.");setMessage("");}}
  }
