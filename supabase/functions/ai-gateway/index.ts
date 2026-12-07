@@ -285,7 +285,7 @@ Deno.serve(async (req: Request) => {
           const message = upstream.status === 401 || upstream.status === 403
             ? "Ditfa کلید را نپذیرفت یا دسترسی مدل گفتار به متن برای این کلید فعال نیست."
             : upstream.status === 429 ? "سهمیه رایگان یا محدودیت درخواست Ditfa تمام شده است."
-            : upstream.status === 413 ? "حجم فایل از محدودیت Ditfa بیشتر است."
+            : upstream.status === 413 ? "حجم یا مدت فایل از محدودیت Ditfa بیشتر است."
             : "تبدیل گفتار توسط Ditfa انجام نشد؛ فرمت فایل یا وضعیت سرویس را بررسی کنید.";
           return json({ error: message }, upstream.status === 429 ? 429 : upstream.status >= 500 ? 502 : upstream.status);
         }

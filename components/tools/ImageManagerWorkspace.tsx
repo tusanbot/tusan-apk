@@ -37,7 +37,12 @@ export default function ImageManagerWorkspace() {
   function addFiles(files: FileList | null) {
     if (!files) return;
     const incoming = Array.from(files);
-    const supported = incoming.filter(f => ["image/jpeg", "image/png", "image/webp"].includes(f.type) && f.size > 0 && f.size <= 30 * 1024 * 1024);
+    const supported = incoming.filter(f => {
+      const ext=f.name.toLowerCase().split(".").pop()??"";
+      const mimeOk=["image/jpeg","image/png","image/webp"].includes(f.type);
+      const extensionOk=["jpg","jpeg","png","webp"].includes(ext);
+      return (mimeOk||(!f.type||f.type==="application/octet-stream")&&extensionOk)&&f.size>0&&f.size<=30*1024*1024;
+    });
     const rejected = incoming.length - supported.length;
     const remaining = Math.max(0, 20 - items.length);
     const accepted = supported.slice(0, remaining);

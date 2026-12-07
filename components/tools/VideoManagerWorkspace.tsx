@@ -41,7 +41,8 @@ export default function VideoManagerWorkspace(){
   if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);
   setOutputUrl("");setOutputSize(0);setFile(f);setError("");setMessage("");setDuration(0);setStart("0");setEnd("0");
   if(!f){setUrl("");return;}
-  if(!f.type.startsWith("video/")){setError("فقط فایل ویدیویی انتخاب کنید.");setFile(null);setUrl("");return;}
+  const ext=f.name.toLowerCase().split(".").pop()??"";
+  if(!f.type.startsWith("video/")&&!["mp4","mov","webm","mkv","avi","m4v"].includes(ext)){setError("فقط فایل ویدیویی پشتیبانی‌شده انتخاب کنید.");setFile(null);setUrl("");return;}
   if(f.size>500*1024*1024){setError("حجم فایل نباید بیشتر از ۵۰۰ مگابایت باشد.");setFile(null);setUrl("");return;}
   setUrl(URL.createObjectURL(f));
  }
