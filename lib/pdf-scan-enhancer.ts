@@ -1,6 +1,6 @@
 "use client";
 
-export type ScanPreset = "original" | "auto" | "light" | "bw" | "text" | "color";
+export type ScanPreset = "original" | "auto" | "light" | "bw" | "text" | "color" | "negative";
 export type ScanEnhanceOptions = {
   backgroundStrength: number;
   textStrength: number;
@@ -116,6 +116,7 @@ export function enhanceScannedCanvas(canvas:HTMLCanvasElement,options:ScanEnhanc
   const preset=options.preset??"auto";if(preset==="original")return;
   const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw new Error("خواندن پیکسل‌های صفحه ممکن نیست.");
   const {width,height}=canvas,image=ctx.getImageData(0,0,canvas.width,canvas.height),p=image.data;
+  if(preset==="negative"){for(let i=0;i<p.length;i+=4){p[i]=255-p[i];p[i+1]=255-p[i+1];p[i+2]=255-p[i+2];}ctx.putImageData(image,0,0);return;}
   const grid=32,cw=width/grid,ch=height/grid,hist=new Uint32Array(grid*grid*256),counts=new Uint32Array(grid*grid);
   for(let y=0;y<height;y++)for(let x=0;x<width;x++){const i=(y*width+x)*4,g=Math.round(p[i]*.299+p[i+1]*.587+p[i+2]*.114),cell=Math.min(grid-1,Math.floor(y/ch))*grid+Math.min(grid-1,Math.floor(x/cw));hist[cell*256+g]++;counts[cell]++;}
   const bg=new Float32Array(grid*grid);
