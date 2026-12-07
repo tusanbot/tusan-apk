@@ -43,6 +43,8 @@ export default function PercentageCalculator() {
 
   const selected = modes.find((item) => item.id === mode)!;
   const isPercent = mode === "what" || mode === "change";
+  const firstLabel = mode === "of" ? "درصد" : mode === "what" ? "مقدار موردنظر" : mode === "change" ? "مقدار جدید" : "عدد اول";
+  const secondLabel = mode === "of" ? "عدد پایه" : mode === "what" ? "کل مقدار" : mode === "change" ? "مقدار اولیه" : "عدد دوم";
 
   return (
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
@@ -65,7 +67,7 @@ export default function PercentageCalculator() {
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-bold">
-          عدد اول
+          {firstLabel}
           <input
             value={first}
             onChange={(event) => setFirst(event.target.value)}
@@ -76,7 +78,7 @@ export default function PercentageCalculator() {
           />
         </label>
         <label className="block text-sm font-bold">
-          عدد دوم
+          {secondLabel}
           <input
             value={second}
             onChange={(event) => setSecond(event.target.value)}
