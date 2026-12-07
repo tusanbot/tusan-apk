@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarDays, Check, Crown, ShieldCheck, Sparkles, X } from "lucide-react";
 import { getAppSupabase } from "@/lib/supabase/client";
+import { toolQuotaPolicies, toolFeaturePolicies } from "@/lib/subscription/tool-policies";
 
 type Period = { duration_months: number; price_amount: number | null; currency: string; checkout_enabled: boolean };
 type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: string; ads_free?: boolean; subscription?: { current_period_end?: string | null; period_months?: number | null; cancel_at_period_end?: boolean } | null };
@@ -119,9 +120,30 @@ export default function SubscriptionPage() {
       <p className="subscription-note">تا زمان اتصال و تأیید درگاه پرداخت، هیچ مبلغی دریافت نمی‌شود و اشتراک پولی از طریق این صفحه فعال نخواهد شد.</p>
     </section>
 
+    <section className="subscription-policy">
+      <div className="subscription-section-heading"><div><span>جزئیات دسترسی</span><h2>سهمیه ابزارها و امکانات پلاس</h2></div></div>
+      <p className="subscription-note">این مقادیر، سیاست پایه فعلی و قابل تنظیم هستند. اتصال نهایی کنترل سهمیه به تمام عملیات ابزارها در مرحله بعد تکمیل می‌شود.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse text-right text-sm">
+          <thead><tr><th className="p-3">ابزار و معیار</th><th className="p-3">رایگان روزانه</th><th className="p-3">رایگان ماهانه</th><th className="p-3">توسن پلاس</th></tr></thead>
+          <tbody>{Object.entries(toolQuotaPolicies).flatMap(([code, policy]) => Object.entries(policy.metrics).map(([metric, limits]) =>
+            <tr key={code + metric} className="border-t border-[var(--border)]">
+              <td className="p-3 font-bold">{policy.title} · {metric === "files" ? "فایل" : metric === "pages" ? "صفحه" : metric === "images" ? "تصویر" : metric === "minutes" ? "دقیقه" : metric === "invoices" ? "فاکتور" : metric === "codes" ? "کد" : "عملیات"}</td>
+              <td className="p-3">{limits.daily === null ? "بدون سقف" : new Intl.NumberFormat("fa-IR").format(limits.daily)}</td>
+              <td className="p-3">{limits.monthly === null ? "بدون سقف" : new Intl.NumberFormat("fa-IR").format(limits.monthly)}</td>
+              <td className="p-3 font-bold text-emerald-700">بدون سهمیه محصولی</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <h3 className="mt-6 font-black">قابلیت‌های اختصاصی توسن پلاس</h3>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-2">{toolFeaturePolicies.map(feature => <li key={feature.code} className="rounded-xl border border-[var(--border)] p-3 text-sm"><Check size={15} className="ml-2 inline text-emerald-600"/>{feature.title}</li>)}</ul>
+      <p className="mt-4 text-xs leading-6 text-[var(--text-muted)]">ابزارهای هوش مصنوعی با کلید شخصی Groq و Ditfa از این سهمیه‌ها و اشتراک توسن پلاس مستقل و رایگان هستند. محدودیت‌های فنی دستگاه و حجم فایل همچنان برقرار می‌مانند.</p>
+    </section>
+
     <section className="subscription-faq">
       <h2>چند نکته درباره اشتراک</h2>
-      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. تمدید یا لغو اشتراک پس از اتصال درگاه، از همین بخش مدیریت خواهد شد.</p>
+      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. تمدید یا لغو اشتراک پس از اتصال درگاه، از همین بخش مدیریت خواهد شد. ابزارهای هوش مصنوعی با کلید شخصی کاربر مستقل از اشتراک باقی می‌مانند.</p>
       {!entitlements?.authenticated && !loading && <Link href="/tools/ai-profile">برای مشاهده وضعیت حساب، وارد حساب کاربری اپ شوید <ArrowLeftFallback/></Link>}
     </section>
   </main>;
