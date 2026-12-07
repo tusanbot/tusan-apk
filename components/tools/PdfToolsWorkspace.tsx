@@ -4,6 +4,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { jsPDF } from "jspdf";
+import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import { detectPaperQuad, enhanceScannedCanvas, warpPaperToA4, type ScanPreset, type PaperQuad } from "@/lib/pdf-scan-enhancer";
 import { Download, FileText, Image as ImageIcon, Loader2, RotateCcw, ShieldCheck, Trash2, Upload, ChevronRight, ChevronLeft, Crop, SlidersHorizontal, ScanText, Check, X, WandSparkles, Sun, Contrast, Type, Palette, Moon } from "lucide-react";
 import { createWorker } from "tesseract.js";
@@ -126,14 +127,14 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    if(mode==="merge"){
     if(files.length<2)throw new Error("برای ادغام حداقل دو فایل PDF لازم است.");
     const output=await PDFDocument.create();for(const entry of files){const source=await PDFDocument.load(await entry.file.arrayBuffer());const pages=await output.copyPages(source,source.getPageIndices());pages.forEach(page=>output.addPage(page));}
-    const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-merged.pdf");setMessage("فایل‌های PDF با حفظ ترتیب انتخاب‌شده ادغام شدند.");
+    const bytes=await output.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("pdf-merge",[{metricCode:"operations",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"ادغام PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-merged.pdf");setMessage("فایل‌های PDF با حفظ ترتیب انتخاب‌شده ادغام شدند.");
    }else if(mode==="split"){
     const source=await PDFDocument.load(await files[0].file.arrayBuffer());const total=source.getPageCount();
     const from=Number(start),to=Number(end);
     if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to>total)throw new Error("بازه صفحات معتبر نیست؛ شماره شروع و پایان باید عدد صحیح و در محدوده تعداد صفحات فایل باشند.");
 
     const output=await PDFDocument.create();const pages=await output.copyPages(source,Array.from({length:to-from+1},(_,i)=>from-1+i));pages.forEach(page=>output.addPage(page));
-    const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-pages-"+from+"-"+to+".pdf");setMessage(fa(to-from+1)+" صفحه استخراج شد.");
+    const bytes=await output.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-pages-"+from+"-"+to+".pdf");setMessage(fa(to-from+1)+" صفحه استخراج شد.");
    }else if(mode==="image-to-pdf"){
     const output=await PDFDocument.create();
     for(const entry of files){
@@ -146,7 +147,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
      const w=embedded.width*scale,h=embedded.height*scale;
      page.drawImage(embedded,{x:(pageWidth-w)/2,y:(pageHeight-h)/2,width:w,height:h});
     }
-    const bytes=await output.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-images.pdf");setMessage(fa(files.length)+" تصویر با حفظ جهت افقی یا عمودی در یک PDF قرار گرفت.");
+    const bytes=await output.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("image-to-pdf",[{metricCode:"operations",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل تصویر به PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-images.pdf");setMessage(fa(files.length)+" تصویر با حفظ جهت افقی یا عمودی در یک PDF قرار گرفت.");
    }else if(mode==="pdf-to-image"){
     const pdfjs=await loadPdfJs();const pdf=await pdfjs.getDocument({data:await files[0].file.arrayBuffer()}).promise;const urls:string[]=[];
     try{
@@ -169,18 +170,18 @@ export default function PdfToolsWorkspace({path}:{path:string}){
        }finally{canvas.width=1;canvas.height=1;}
       }finally{page.cleanup();}
      }
-     setPreview(urls);setPreviewPageNumbers(Array.from({length:urls.length},(_,i)=>from+i));setMessage(fa(urls.length)+" صفحه به تصویر PNG تبدیل شد. هر صفحه را جداگانه ذخیره کنید.");
+     const quota=await consumeToolUsageBundle("pdf-to-image",[{metricCode:"files",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل PDF به تصویر"));setPreview(urls);setPreviewPageNumbers(Array.from({length:urls.length},(_,i)=>from+i));setMessage(fa(urls.length)+" صفحه به تصویر PNG تبدیل شد. هر صفحه را جداگانه ذخیره کنید.");
     }catch(error){urls.forEach(url=>URL.revokeObjectURL(url));throw error;}
     finally{await pdf.destroy();}
    }else if(mode==="compress"||mode==="highlight"){
     const pdfjs=await loadPdfJs();const pdf=await pdfjs.getDocument({data:await files[0].file.arrayBuffer()}).promise;if(pdf.numPages>100){await pdf.destroy();throw new Error("برای جلوگیری از مصرف بیش از حد حافظه، در هر نوبت حداکثر ۱۰۰ صفحه پردازش می‌شود.");}if(mode==="highlight"&&(cropTop+cropBottom>=90||cropLeft+cropRight>=90))throw new Error("مجموع برش از هر سمت باید کمتر از ۹۰ درصد باشد.");const quality=mode==="highlight"?0.9:preset==="strong"?0.48:preset==="light"?0.84:0.68;const scale=mode==="highlight"?1.8:preset==="strong"?1:preset==="light"?1.6:1.3;let output:jsPDF|null=null;
     for(let n=1;n<=pdf.numPages;n++){setMessage("پردازش صفحه "+fa(n)+" از "+fa(pdf.numPages)+"...");const page=await pdf.getPage(n);const pageRotation=mode==="highlight"?normalizePdfRotation(normalizePdfRotation(page.rotate)+normalizePdfRotation(rotation)):normalizePdfRotation(page.rotate);const base=page.getViewport({scale:1,rotation:pageRotation});const estimatedPixels=base.width*base.height*scale*scale;const renderScale=estimatedPixels>16_000_000?scale*Math.sqrt(16_000_000/estimatedPixels):scale;const viewport=page.getViewport({scale:renderScale,rotation:pageRotation});const canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw new Error("امکان پردازش صفحه وجود ندارد.");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);await page.render({canvasContext:ctx,viewport}).promise;let imageCanvas=mode==="highlight"?rotateCanvasFine(canvas,fineRotation):canvas;let outputWidth=base.width;let outputHeight=base.height;if(mode==="highlight"){const detected=autoCrop?detectPaperQuad(imageCanvas):null;const effective=manualQuad?scaledQuad(manualQuad,imageCanvas.width,imageCanvas.height):(detected??fullQuad(imageCanvas.width,imageCanvas.height));const corrected=warpPaperToA4(imageCanvas,effective,"export");imageCanvas=cropToA4(corrected,cropTop,cropRight,cropBottom,cropLeft);enhanceScannedCanvas(imageCanvas,{backgroundStrength:intensityEnabled?backgroundStrength:0,textStrength:intensityEnabled?textStrength:0,noiseReduction:intensityEnabled?noiseReduction:0,preset:scanPreset});const landscape=imageCanvas.width>imageCanvas.height;outputWidth=landscape?841.89:595.28;outputHeight=landscape?595.28:841.89;}const data=imageCanvas.toDataURL("image/jpeg",quality);if(!output)output=new jsPDF({unit:"pt",format:[outputWidth,outputHeight],compress:true});else output.addPage([outputWidth,outputHeight]);output.addImage(data,"JPEG",0,0,outputWidth,outputHeight,undefined,"FAST");page.cleanup();canvas.width=1;canvas.height=1;}
-    if(!output)throw new Error("صفحه‌ای برای پردازش وجود ندارد.");const blob=output.output("blob");download(blob,mode==="highlight"?(fileName.trim()||"document")+"-enhanced.pdf":"tusan-compressed.pdf");const original=files[0].file.size;setMessage(mode==="highlight"?"بهبود اسکن انجام شد؛ اصلاح پرسپکتیو، برش و فیلتر انتخابی روی همه صفحات اعمال شد. خروجی تصویری است و متن آن مانند PDF اصلی قابل انتخاب نیست.":"پردازش انجام شد؛ حجم ورودی "+size(original)+" و حجم خروجی "+size(blob.size)+" است. متن قابل جست‌وجو ممکن است از بین برود.");await pdf.destroy();
+    if(!output)throw new Error("صفحه‌ای برای پردازش وجود ندارد.");const blob=output.output("blob");const quota=mode==="highlight"?await consumeToolUsageBundle("pdf-scan-enhancer",[{metricCode:"files",units:1},{metricCode:"pages",units:pdf.numPages}]):await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,mode==="highlight"?"بهبود اسکن PDF":"فشرده‌سازی PDF"));download(blob,mode==="highlight"?(fileName.trim()||"document")+"-enhanced.pdf":"tusan-compressed.pdf");const original=files[0].file.size;setMessage(mode==="highlight"?"بهبود اسکن انجام شد؛ اصلاح پرسپکتیو، برش و فیلتر انتخابی روی همه صفحات اعمال شد. خروجی تصویری است و متن آن مانند PDF اصلی قابل انتخاب نیست.":"پردازش انجام شد؛ حجم ورودی "+size(original)+" و حجم خروجی "+size(blob.size)+" است. متن قابل جست‌وجو ممکن است از بین برود.");await pdf.destroy();
    }else if(mode==="remove-watermark"){
     const source=await PDFDocument.load(await files[0].file.arrayBuffer());let removed=0;
     for(const page of source.getPages()){const annots=page.node.Annots();if(!annots)continue;const indices:number[]=[];for(let i=0;i<annots.size();i++){const annotation=source.context.lookup(annots.get(i)) as any;const subtype=annotation?.get?.(PDFName.of("Subtype"))?.toString?.().toLowerCase()??"";if(subtype.includes("watermark"))indices.push(i);}indices.sort((a,b)=>b-a).forEach(i=>{annots.remove(i);removed++});}
     if(!removed)throw new Error("واترمارک استاندارد قابل حذف پیدا نشد. واترمارک‌های ادغام‌شده با تصویر یا محتوای صفحه در این روش قابل حذف نیستند.");
-    const bytes=await source.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-watermark-removed.pdf");setMessage(fa(removed)+" واترمارک ساختاری حذف شد.");
+    const bytes=await source.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"حذف واترمارک PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-watermark-removed.pdf");setMessage(fa(removed)+" واترمارک ساختاری حذف شد.");
    }else{throw new Error("برای استفاده از ابزار، یکی از زیرابزارهای PDF را انتخاب کنید.")}
   }catch(cause){setError(cause instanceof Error?cause.message:"پردازش فایل ناموفق بود.");setMessage("");}finally{setBusy(false)}
  }
