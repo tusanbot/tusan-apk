@@ -173,6 +173,20 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     finally { setBusy(false); }
   }
 
+  async function getAudioDuration(file:File):Promise<number|null> {
+    const url=URL.createObjectURL(file);
+    try {
+      return await new Promise<number|null>(resolve=>{
+        const audio=new Audio();
+        const finish=(duration:number|null)=>{audio.onloadedmetadata=null;audio.onerror=null;audio.removeAttribute("src");audio.load();resolve(duration);};
+        audio.preload="metadata";
+        audio.onloadedmetadata=()=>finish(Number.isFinite(audio.duration)?audio.duration:null);
+        audio.onerror=()=>finish(null);
+        audio.src=url;
+      });
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   async function transcribe() {
     if (!supabase || !file || !speechProvider) return;
     if (file.size < 1 || file.size > 25 * 1024 * 1024) {
@@ -185,6 +199,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       setNotice("فرمت مجاز: WAV، MP3، M4A، OGG، WEBM یا FLAC.");
       return;
     }
+    const duration=await getAudioDuration(file);
+    if(duration!==null&&duration>120){setNotice("مدت فایل صوتی نباید بیشتر از ۲ دقیقه باشد.");return;}
     setBusy(true); setNotice(""); setOutput("");
     try {
       const form = new FormData();
@@ -246,7 +262,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
     <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
       <div className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">
-        {isStt ? "فایل صوتی فارسی را انتخاب کنید. Ditfa فرمت‌های WAV، MP3، M4A، OGG، WEBM و FLAC را تا ۲۵ مگابایت می‌پذیرد." : isTts ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
+        {isStt ? "فایل صوتی فارسی را انتخاب کنید. Ditfa فرمت‌های WAV، MP3، M4A، OGG، WEBM و FLAC را تا ۲۵ مگابایت و ۲ دقیقه می‌پذیرد." : isTts ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
       </div>
       {!hasModels && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
         {isSpeechTool ? "کلید Ditfa هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
