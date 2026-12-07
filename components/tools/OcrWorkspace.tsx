@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createWorker } from "tesseract.js";
-import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2 } from "lucide-react";
+import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const MAX_FILE_SIZE=25*1024*1024;
@@ -38,6 +38,10 @@ export default function OcrWorkspace() {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [savedLanguage,setSavedLanguage]=useState<"fas+eng"|"eng">("fas+eng");
+  function openSettings(){setSavedLanguage(language);setSettingsOpen(true)}
+  function closeSettings(commit:boolean){if(!commit)setLanguage(savedLanguage);setSettingsOpen(false)}
 
   async function runOcr() {
     if(!file||busy)return;
@@ -152,11 +156,8 @@ export default function OcrWorkspace() {
       <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن فارسی و انگلیسی از تصویر و صفحات PDF؛ پردازش فایل روی دستگاه انجام می‌شود.</p>
     </header>
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
-      <label className="mb-4 block text-sm font-bold">زبان تشخیص متن
-        <select value={language} onChange={e=>setLanguage(e.target.value as "fas+eng"|"eng")} disabled={busy} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">
-          <option value="fas+eng">فارسی و انگلیسی</option><option value="eng">فقط انگلیسی</option>
-        </select>
-      </label>
+      <button type="button" onClick={openSettings} disabled={busy} className="mb-4 flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold"><Settings2 size={16}/>زبان تشخیص: {language==="fas+eng"?"فارسی و انگلیسی":"فقط انگلیسی"}</button>
+      {settingsOpen&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeSettings(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label="تنظیمات OCR"><header><strong>تنظیمات تشخیص متن</strong><button type="button" aria-label="بستن" onClick={()=>closeSettings(false)}><X size={19}/></button></header><div className="workspace-modal-content"><label className="block text-sm font-bold">زبان تشخیص متن<select value={language} onChange={e=>setLanguage(e.target.value as "fas+eng"|"eng")} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option value="fas+eng">فارسی و انگلیسی</option><option value="eng">فقط انگلیسی</option></select></label><p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">مدل زبان انتخابی در اولین استفاده دریافت و در حافظه محلی ذخیره می‌شود.</p></div><footer><button type="button" className="workspace-modal-cancel" onClick={()=>closeSettings(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>closeSettings(true)}>تأیید</button></footer></section></div>}
       <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center">
         <Upload size={28} className="text-[var(--primary)]"/><strong className="mt-2 max-w-full break-all">{file?file.name:"انتخاب تصویر یا فایل PDF"}</strong>
         <span className="mt-1 text-xs text-[var(--text-muted)]">JPG، PNG، WEBP و PDF · حداکثر ۲۵ مگابایت · PDF تا ۳۰ صفحه</span>
