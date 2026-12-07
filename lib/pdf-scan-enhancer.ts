@@ -84,6 +84,12 @@ function solveLinear(a:number[][],b:number[]):number[]|null{
 
 /** Perspective-corrects the detected quadrilateral and fits it to an A4 canvas. */
 export function warpPaperToA4(source:HTMLCanvasElement,quad:PaperQuad,quality:"preview"|"export"="preview"):HTMLCanvasElement{
+  const points=[quad.tl,quad.tr,quad.br,quad.bl];
+  if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>source.width||p.y>source.height))throw new Error("گوشه‌های برش خارج از محدوده صفحه هستند.");
+  const crosses=points.map((p,i)=>{const a=points[(i+1)%4],b=points[(i+2)%4];return (a.x-p.x)*(b.y-a.y)-(a.y-p.y)*(b.x-a.x);});
+  const convex=crosses.every(v=>v>0)||crosses.every(v=>v<0);
+  const area=Math.abs(points.reduce((sum,p,i)=>{const n=points[(i+1)%4];return sum+p.x*n.y-p.y*n.x;},0)/2);
+  if(!convex||!Number.isFinite(area)||area<source.width*source.height*.01)throw new Error("چهار گوشه برش باید یک چهارضلعی معتبر و بدون تقاطع بسازند.");
   const distance=(a:{x:number;y:number},b:{x:number;y:number})=>Math.hypot(a.x-b.x,a.y-b.y);
   const w=(distance(quad.tl,quad.tr)+distance(quad.bl,quad.br))/2;
   const h=(distance(quad.tl,quad.bl)+distance(quad.tr,quad.br))/2;
@@ -103,7 +109,7 @@ export function warpPaperToA4(source:HTMLCanvasElement,quad:PaperQuad,quality:"p
   for(let y=0;y<dh;y++)for(let x=0;x<dw;x++){
     const den=H[6]*x+H[7]*y+1,sx=(H[0]*x+H[1]*y+H[2])/den,sy=(H[3]*x+H[4]*y+H[5])/den;
     const tx=(y*dw+x)*4;
-    if(sx<0||sy<0||sx>=source.width-1||sy>=source.height-1){target[tx]=target[tx+1]=target[tx+2]=255;target[tx+3]=255;continue;}
+    if(!Number.isFinite(den)||Math.abs(den)<1e-8||!Number.isFinite(sx)||!Number.isFinite(sy)||sx<0||sy<0||sx>=source.width-1||sy>=source.height-1){target[tx]=target[tx+1]=target[tx+2]=255;target[tx+3]=255;continue;}
     const x0=Math.floor(sx),y0=Math.floor(sy),fx=sx-x0,fy=sy-y0;
     for(let ch=0;ch<3;ch++){const a=srcData[(y0*source.width+x0)*4+ch],b=srcData[(y0*source.width+x0+1)*4+ch],c=srcData[((y0+1)*source.width+x0)*4+ch],d=srcData[((y0+1)*source.width+x0+1)*4+ch];target[tx+ch]=Math.round((a*(1-fx)+b*fx)*(1-fy)+(c*(1-fx)+d*fx)*fy);}
     target[tx+3]=255;
