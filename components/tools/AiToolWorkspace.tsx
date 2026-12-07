@@ -57,6 +57,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [savedModel,setSavedModel]=useState("");
   function openModelSettings(){setSavedModel(model);setModelSettingsOpen(true)}
   function closeModelSettings(commit:boolean){if(!commit)setModel(savedModel);setModelSettingsOpen(false)}
+  useEffect(()=>{if(!modelSettingsOpen)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")closeModelSettings(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[modelSettingsOpen,savedModel]);
 
   const supabase = getAppSupabase();
   const chatModels = useMemo(() => models.filter((id) => !/(whisper|tts|orpheus|prompt-guard)/i.test(id)), [models]);
