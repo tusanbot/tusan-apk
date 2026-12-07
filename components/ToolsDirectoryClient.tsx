@@ -80,13 +80,15 @@ export default function ToolsDirectoryClient() {
     <div className="directory-heading"><div><span className="section-kicker">کتابخانه ابزارها</span><h2>{group==="همه"?"همه ابزارها":group}</h2></div><span className="result-count">{filtered.length} از {toolCatalog.length} ابزار</span></div>
     {filtered.length ? <div className="tool-grid">{filtered.map(tool=>{
       const Icon=groupIcons[tool.group] || Sparkles;
-      return <Link key={tool.id} href={tool.href} className={`tool-card tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
+      const family=tool.group==="محاسبات"?"calculation":tool.group==="اسناد و فرم‌ها"?"documents":tool.group==="هوش مصنوعی"?"ai":(tool.mode==="image"||tool.id==="video-manager")?"media":"files";
+      const familyLabel=family==="calculation"?"محاسبات":family==="documents"?"اسناد و فرم‌ها":family==="ai"?"هوش مصنوعی":family==="media"?"تصویر و رسانه":"فایل و محتوا";
+      return <Link key={tool.id} href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
         <div className="tool-card-top">
-          <ToolIcon toolId={tool.id} mode={tool.mode}/>
+          <div className="tool-card-identity"><ToolIcon toolId={tool.id} mode={tool.mode}/><span className="tool-family-label"><Icon size={12}/>{familyLabel}</span></div>
           <span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span>
         </div>
         <h3>{tool.title}</h3><p>{tool.description}</p>
-        <div className="tool-card-bottom"><span className="tool-group-label"><Icon size={13}/>{tool.group}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
+        <div className="tool-card-bottom"><span className="tool-group-label">{family==="media"?"پردازش رسانه":tool.group}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
         {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
         {tool.status==="ready" && <span className="tool-ready-mark" aria-hidden="true"><CheckCircle2 size={13}/></span>}
       </Link>;
