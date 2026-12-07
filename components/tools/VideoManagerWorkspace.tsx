@@ -30,6 +30,7 @@ export default function VideoManagerWorkspace(){
  const [settingsSnapshot,setSettingsSnapshot]=useState<any>(null);
  function openSettings(){setSettingsSnapshot({start,end,width,bitrate,mute});setSettingsOpen(true)}
  function closeSettings(commit:boolean){if(!commit&&settingsSnapshot){setStart(settingsSnapshot.start);setEnd(settingsSnapshot.end);setWidth(settingsSnapshot.width);setBitrate(settingsSnapshot.bitrate);setMute(settingsSnapshot.mute)}setSettingsOpen(false);setSettingsSnapshot(null)}
+ useEffect(()=>{if(!settingsOpen)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")closeSettings(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[settingsOpen,settingsSnapshot]);
 
  useEffect(()=>{urlRef.current=url;},[url]);
  useEffect(()=>{outputUrlRef.current=outputUrl;},[outputUrl]);
