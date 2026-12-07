@@ -80,7 +80,7 @@ export default function VideoManagerWorkspace(){
    videoStream=captureVideo.call(video);canvasStream=canvas.captureStream(30);
    recordingStream=new MediaStream([...canvasStream.getVideoTracks(),...(mute?[]:videoStream.getAudioTracks())]);
    const chunks:BlobPart[]=[];
-   recorder=new MediaRecorder(recordingStream,{mimeType,videoBitsPerSecond:Math.round(rate*1000000)});
+   recorder=new MediaRecorder(recordingStream,{mimeType:mime,videoBitsPerSecond:Math.round(rate*1000000)});
    const activeRecorder=recorder;
    const stopped=new Promise<Blob>((resolve,reject)=>{
     activeRecorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
