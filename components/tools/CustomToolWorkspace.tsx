@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ToolEntry } from "@/lib/tool-catalog";
-import { Download, Plus, Printer, Trash2 } from "lucide-react";
+import { Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText } from "lucide-react";
 
 const fa = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(n);
 const parse = (s: string) => {
@@ -13,7 +13,12 @@ const days = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چ
 const Field = ({ label, value, onChange, type = "text", placeholder = "" }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) => <label className="block text-sm font-bold">{label}<input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 outline-none focus:border-[var(--primary)]" /></label>;
 const Area = ({ label, value, onChange, rows = 4 }: { label: string; value: string; onChange: (v: string) => void; rows?: number }) => <label className="block text-sm font-bold">{label}<textarea value={value} onChange={e => onChange(e.target.value)} rows={rows} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 leading-7 outline-none focus:border-[var(--primary)]" /></label>;
 const Select = ({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) => <label className="block text-sm font-bold">{label}<select value={value} onChange={e => onChange(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
-const Section = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="rounded-2xl border border-[var(--border)] p-4"><h2 className="mb-4 font-black">{title}</h2>{children}</section>;
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+ const [open,setOpen]=useState(false);
+ useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")setOpen(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[open]);
+ return <><button type="button" onClick={()=>setOpen(true)} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md"><span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><SlidersHorizontal size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">برای ویرایش و مشاهده، باز کنید</small></span></span><span className="text-xl text-[var(--text-muted)]">‹</span></button>
+ {open&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setOpen(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label={title}><header><strong className="flex items-center gap-2"><FileText size={18}/>{title}</strong><button type="button" aria-label="بستن" onClick={()=>setOpen(false)}><X size={19}/></button></header><div className="workspace-modal-content">{children}</div><footer><button type="button" className="workspace-modal-confirm" onClick={()=>setOpen(false)}>بستن و بازگشت</button></footer></section></div>}</>;
+}
 const download = (name: string, value: string, type = "text/plain") => { const url = URL.createObjectURL(new Blob([value], { type: type + ";charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 const print = () => window.print();
 
