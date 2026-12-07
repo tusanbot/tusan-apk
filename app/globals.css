@@ -302,3 +302,12 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
  .tool-workspace-hero p{margin-top:5px!important;font-size:12px!important;line-height:1.8!important}
  main:has(.tool-workspace-hero){padding-top:10px!important;padding-left:12px!important;padding-right:12px!important}
 }
+
+/* Consistent compact utility and profile launchers */
+.workspace-launch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.workspace-launch-grid>button{min-width:0}
+.workspace-modal-content>section{border:1px solid var(--border);border-radius:16px;padding:13px;background:color-mix(in srgb,var(--surface) 92%,transparent)}
+.workspace-modal-content label{line-height:1.9}
+.workspace-modal-content input,.workspace-modal-content textarea,.workspace-modal-content select{font:inherit}
+.workspace-modal-content input:focus,.workspace-modal-content textarea:focus,.workspace-modal-content select:focus{outline:2px solid color-mix(in srgb,var(--primary) 24%,transparent);outline-offset:1px}
+@media(max-width:520px){.workspace-launch-grid{grid-template-columns:1fr}.workspace-modal-panel>header{padding:13px 14px}.workspace-modal-panel>footer{padding:10px 13px calc(10px + env(safe-area-inset-bottom))}}
