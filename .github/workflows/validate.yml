@@ -3,11 +3,6 @@ name: Validate app
 on:
   workflow_dispatch:
   push:
-    branches:
-      - preview
-  pull_request:
-    branches:
-      - preview
     branches: [preview]
   pull_request:
     branches: [preview]
