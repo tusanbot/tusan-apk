@@ -147,44 +147,7 @@ async function saveCredential(userId: string, apiKey: string) {
 }
 
 
-async function saveAzureSpeechCredential(userId: string, apiKey: string, region: string) {
-  const normalizedRegion = region.trim().toLowerCase();
-  if (apiKey.length < 16 || apiKey.length > 300 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalizedRegion)) {
-    return json({ error: "کلید یا منطقه Azure Speech معتبر نیست." }, 400);
-  }
-  const voicesResponse = await fetch("https://" + normalizedRegion + ".tts.speech.microsoft.com/cognitiveservices/voices/list", {
-    headers: { "Ocp-Apim-Subscription-Key": apiKey },
-  });
-  if (!voicesResponse.ok) {
-    if (voicesResponse.status === 401 || voicesResponse.status === 403) {
-      throw new PublicApiError("کلید یا منطقه Azure Speech صحیح نیست؛ مقادیر بخش Keys and Endpoint را بررسی کنید.", 401);
-    }
-    throw new PublicApiError("Azure Speech در این منطقه پاسخ معتبر نداد. منطقه و وضعیت منبع را بررسی کنید.", 502);
-  }
-  const voices = await voicesResponse.json();
-  const persianVoices = Array.isArray(voices)
-    ? voices.filter((voice: { Locale?: string }) => voice.Locale === "fa-IR").map((voice: { ShortName?: string }) => voice.ShortName).filter((name: unknown): name is string => typeof name === "string")
-    : [];
-  if (!persianVoices.includes("fa-IR-DilaraNeural") || !persianVoices.includes("fa-IR-FaridNeural")) {
-    throw new PublicApiError("اتصال برقرار شد، اما صداهای فارسی موردنیاز در منطقه انتخابی در دسترس نیستند.", 422);
-  }
-  const encrypted = await encryptSecret(JSON.stringify({ apiKey, region: normalizedRegion }));
-  const response = await adminRequest("ai_provider_credentials?on_conflict=user_id,provider", {
-    method: "POST",
-    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
-    body: JSON.stringify({
-      user_id: userId, provider: "azure_speech",
-      ciphertext: encrypted.ciphertext, nonce: encrypted.nonce,
-      key_fingerprint: encrypted.fingerprint, key_version: 1,
-      validated_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-    }),
-  });
-  if (!response.ok) throw new PublicApiError("اتصال Azure معتبر است، اما ذخیره امن تنظیمات انجام نشد.", 500);
-  return json({ saved: true, fingerprint: encrypted.fingerprint, voices: persianVoices });
-}
-
-
-async function saveDitfaCredential(userId: string, apiKey: string) {
+(userId: string, apiKey: string) {
   if (!/^sk-dp-[A-Za-z0-9_-]{16,480}$/.test(apiKey)) {
     return json({ error: "ساختار کلید Ditfa معتبر نیست؛ کلید باید با sk-dp- شروع شود." }, 400);
   }
@@ -224,23 +187,7 @@ async function loadDitfaCredential(userId: string): Promise<{ apiKey: string; fi
   return await loadCredential(userId, "ditfa");
 }
 
-async function loadAzureSpeech(userId: string): Promise<{ apiKey: string; region: string; fingerprint: string } | null> {
-  const credential = await loadCredential(userId, "azure_speech");
-  if (!credential) return null;
-  try {
-    const config = JSON.parse(credential.apiKey) as { apiKey?: unknown; region?: unknown };
-    if (typeof config.apiKey !== "string" || typeof config.region !== "string") return null;
-    return { apiKey: config.apiKey, region: config.region, fingerprint: credential.fingerprint };
-  } catch {
-    return null;
-  }
-}
-
-function xmlEscape(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[char] ?? char);
-}
-
-async function recordUsage(userId: string, model: string, usage: Json) {
+(userId: string, model: string, usage: Json) {
   const input = Number(usage.prompt_tokens ?? 0);
   const output = Number(usage.completion_tokens ?? 0);
   await adminRequest("ai_usage_ledger", {
@@ -284,8 +231,8 @@ Deno.serve(async (req: Request) => {
       return await saveCredential(user.id, body.apiKey.trim());
     }
 
-    if (action === "delete_key" || action === "delete_azure_speech_key" || action === "delete_ditfa_key") {
-      const provider = action === "delete_key" ? "groq" : action === "delete_azure_speech_key" ? "azure_speech" : "ditfa";
+    if (action === "delete_key" || action === "delete_ditfa_key") {
+      const provider = action === "delete_key" ? "groq" : "ditfa";
       const query = new URLSearchParams({ user_id: "eq." + user.id, provider: "eq." + provider });
       const response = await adminRequest("ai_provider_credentials?" + query, { method: "DELETE" });
       if (!response.ok) throw new Error("حذف کلید انجام نشد.");
@@ -293,14 +240,12 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "provider_status") {
-      const [groq, azureSpeech, ditfaSpeech] = await Promise.all([
+      const [groq, ditfaSpeech] = await Promise.all([
         loadCredential(user.id, "groq"),
-        loadCredential(user.id, "azure_speech"),
         loadCredential(user.id, "ditfa"),
       ]);
       return json({
         groq: { configured: !!groq, fingerprint: groq?.fingerprint ?? "" },
-        azureSpeech: { configured: !!azureSpeech, fingerprint: azureSpeech?.fingerprint ?? "" },
         ditfaSpeech: { configured: !!ditfaSpeech, fingerprint: ditfaSpeech?.fingerprint ?? "" },
       });
     }
@@ -308,13 +253,6 @@ Deno.serve(async (req: Request) => {
     if (action === "save_ditfa_key") {
       if (typeof body.apiKey !== "string") return json({ error: "کلید Ditfa را وارد کنید." }, 400);
       return await saveDitfaCredential(user.id, body.apiKey.trim());
-    }
-
-    if (action === "save_azure_speech_key") {
-      if (typeof body.apiKey !== "string" || typeof body.region !== "string") {
-        return json({ error: "کلید و منطقه Azure Speech را وارد کنید." }, 400);
-      }
-      return await saveAzureSpeechCredential(user.id, body.apiKey.trim(), body.region.trim());
     }
 
 
@@ -386,73 +324,7 @@ Deno.serve(async (req: Request) => {
       return json({ audioBase64: btoa(binary), contentType: upstream.headers.get("content-type") ?? "audio/mpeg", provider: "ditfa", model: "ditfa/fa-tts-v1" });
     }
 
-    if (action === "azure_transcribe" || action === "azure_speech") {
-      const azure = await loadAzureSpeech(user.id);
-      if (!azure) return json({ error: "ابتدا کلید Azure Speech را در پروفایل هوش مصنوعی ثبت کنید." }, 409);
-
-      if (action === "azure_transcribe") {
-        const file = formData?.get("file");
-        if (!(file instanceof File) || file.size < 1 || file.size > 24 * 1024 * 1024) {
-          return json({ error: "فایل صوتی معتبر با حجم کمتر از ۲۴ مگابایت انتخاب کنید." }, 413);
-        }
-        const isWav = file.type === "audio/wav" || file.name.toLowerCase().endsWith(".wav");
-        const isOgg = file.type === "audio/ogg" || file.name.toLowerCase().endsWith(".ogg");
-        if (!isWav && !isOgg) return json({ error: "برای این نسخه فایل WAV با PCM مونو ۱۶ کیلوهرتز یا OGG با کدک Opus انتخاب کنید." }, 415);
-        const url = new URL("https://" + azure.region + ".stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1");
-        url.searchParams.set("language", "fa-IR");
-        url.searchParams.set("format", "simple");
-        const upstream = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Ocp-Apim-Subscription-Key": azure.apiKey,
-            "Content-Type": isWav ? "audio/wav; codecs=audio/pcm; samplerate=16000" : "audio/ogg; codecs=opus",
-            "Accept": "application/json",
-          },
-          body: await file.arrayBuffer(),
-        });
-        const result = await upstream.json().catch(() => ({}));
-        if (!upstream.ok) {
-          const message = upstream.status === 401 || upstream.status === 403
-            ? "Azure Speech کلید یا منطقه را نپذیرفت."
-            : upstream.status === 429 ? "سهمیه یا محدودیت درخواست Azure Speech فعال شده است."
-            : "تبدیل گفتار توسط Azure Speech انجام نشد؛ فرمت فایل و منطقه را بررسی کنید.";
-          return json({ error: message }, upstream.status === 429 ? 429 : upstream.status >= 500 ? 502 : 400);
-        }
-        if (result.RecognitionStatus !== "Success") {
-          return json({ error: "گفتار فارسی قابل تشخیص نبود یا فایل فقط شامل سکوت/صدای نامعتبر است." }, 422);
-        }
-        return json({ text: typeof result.DisplayText === "string" ? result.DisplayText : "", provider: "azure_speech" });
-      }
-
-      const input = typeof body.input === "string" ? body.input.trim() : "";
-      const voice = typeof body.voice === "string" ? body.voice.trim() : "";
-      if (!input || input.length > 5000 || !["fa-IR-DilaraNeural", "fa-IR-FaridNeural"].includes(voice)) {
-        return json({ error: "متن یا صدای فارسی انتخاب‌شده معتبر نیست." }, 400);
-      }
-      const ssml = '<speak version="1.0" xml:lang="fa-IR"><voice xml:lang="fa-IR" name="' + voice + '">' + xmlEscape(input) + '</voice></speak>';
-      const upstream = await fetch("https://" + azure.region + ".tts.speech.microsoft.com/cognitiveservices/v1", {
-        method: "POST",
-        headers: {
-          "Ocp-Apim-Subscription-Key": azure.apiKey,
-          "Content-Type": "application/ssml+xml",
-          "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
-        },
-        body: ssml,
-      });
-      if (!upstream.ok) {
-        const message = upstream.status === 401 || upstream.status === 403
-          ? "Azure Speech کلید یا منطقه را نپذیرفت."
-          : upstream.status === 429 ? "محدودیت درخواست Azure Speech فعال شده است."
-          : "تبدیل متن به گفتار توسط Azure Speech ناموفق بود.";
-        return json({ error: message }, upstream.status === 429 ? 429 : upstream.status >= 500 ? 502 : 400);
-      }
-      const bytes = new Uint8Array(await upstream.arrayBuffer());
-      let binary = "";
-      for (const byte of bytes) binary += String.fromCharCode(byte);
-      return json({ audioBase64: btoa(binary), contentType: "audio/mpeg", provider: "azure_speech", voice });
-    }
-
-    const credential = await loadCredential(user.id);
+(user.id);
     if (!credential) return json({ error: "ابتدا کلید شخصی Groq را در پروفایل ثبت کنید." }, 409);
 
     if (action === "models") {
