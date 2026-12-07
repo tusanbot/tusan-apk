@@ -99,6 +99,8 @@ begin
 end;
 $$;
 
+drop function if exists public.consume_tool_usage(text, text, integer);
+
 create or replace function public.consume_tool_usage(p_feature_code text, p_metric_code text, p_units integer)
 returns jsonb language sql security definer set search_path = public as $$
   select public.consume_tool_usage_bundle(p_feature_code, jsonb_build_array(jsonb_build_object('metric_code', p_metric_code, 'units', p_units)));
