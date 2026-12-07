@@ -38,8 +38,9 @@ export default function AppearanceSettings() {
   </section>
   <section className="appearance-section">
    <div className="appearance-section-title"><span><Type size={19}/></span><div><h2>فونت و اندازه نوشته</h2><p>فونت وزیرمتن به‌صورت داخلی همراه اپ نصب شده و بدون اینترنت در دسترس است.</p></div></div>
-   <div className="appearance-options two">
-    <Choice active={settings.font==="system"} onClick={()=>update("font","system")}>فونت پیش‌فرض دستگاه</Choice>
+   <div className="appearance-options three">
+    <Choice active={settings.font==="vazirmatn"} onClick={()=>update("font","vazirmatn")}>وزیرمتن</Choice>
+    <Choice active={settings.font==="system"} onClick={()=>update("font","system")}>فونت دستگاه</Choice>
     <Choice active={settings.font==="serif"} onClick={()=>update("font","serif")}>سریف سیستم</Choice>
    </div>
    <label className="appearance-label" htmlFor="text-scale">اندازه نوشته <strong>{settings.textScale==="90"?"کوچک":settings.textScale==="110"?"بزرگ":"معمولی"}</strong></label>
