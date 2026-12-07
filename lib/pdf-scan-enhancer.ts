@@ -109,3 +109,54 @@ export function enhanceScannedCanvas(
   }
   ctx.putImageData(image, 0, 0);
 }
+
+
+// Finds the largest connected bright region, which is usually the paper sheet
+// against a darker scanner bed or desk. Coordinates are returned in source pixels.
+export function detectPaperBounds(canvas: HTMLCanvasElement): { x: number; y: number; width: number; height: number } {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("تشخیص محدوده کاغذ ممکن نیست.");
+  const scale = Math.min(1, 420 / Math.max(canvas.width, canvas.height));
+  const sw = Math.max(1, Math.round(canvas.width * scale));
+  const sh = Math.max(1, Math.round(canvas.height * scale));
+  const sample = document.createElement("canvas");
+  sample.width = sw; sample.height = sh;
+  const sctx = sample.getContext("2d", { willReadFrequently: true });
+  if (!sctx) throw new Error("نمونه‌برداری صفحه ممکن نیست.");
+  sctx.drawImage(canvas, 0, 0, sw, sh);
+  const data = sctx.getImageData(0, 0, sw, sh).data;
+  const corners = [
+    0, (sw - 1) * 4, ((sh - 1) * sw) * 4, (sh * sw - 1) * 4,
+  ].map(i => data[i] * .299 + data[i + 1] * .587 + data[i + 2] * .114).sort((a,b)=>a-b);
+  const cornerMedian = (corners[1] + corners[2]) / 2;
+  const threshold = Math.max(135, Math.min(225, cornerMedian + 18));
+  const total = sw * sh;
+  const seen = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let best: { minX:number; minY:number; maxX:number; maxY:number; count:number } | null = null;
+  const isPaper = (i:number) => {
+    const p=i*4, lum=data[p]*.299+data[p+1]*.587+data[p+2]*.114;
+    return lum >= threshold;
+  };
+  for (let start=0; start<total; start++) {
+    if (seen[start] || !isPaper(start)) continue;
+    let head=0, tail=0, minX=sw, minY=sh, maxX=0, maxY=0;
+    queue[tail++]=start; seen[start]=1;
+    while(head<tail) {
+      const index=queue[head++], x=index%sw, y=Math.floor(index/sw);
+      minX=Math.min(minX,x); maxX=Math.max(maxX,x); minY=Math.min(minY,y); maxY=Math.max(maxY,y);
+      const neighbors=[x>0?index-1:-1,x+1<sw?index+1:-1,y>0?index-sw:-1,y+1<sh?index+sw:-1];
+      for(const next of neighbors) if(next>=0&&!seen[next]&&isPaper(next)){seen[next]=1;queue[tail++]=next;}
+    }
+    if(!best||tail>best.count) best={minX,minY,maxX,maxY,count:tail};
+  }
+  sample.width=1; sample.height=1;
+  if(!best || best.count < total*.08) return {x:0,y:0,width:canvas.width,height:canvas.height};
+  const padX=Math.round((best.maxX-best.minX+1)*.008), padY=Math.round((best.maxY-best.minY+1)*.008);
+  const x=Math.max(0,Math.floor((best.minX-padX)/scale)), y=Math.max(0,Math.floor((best.minY-padY)/scale));
+  const right=Math.min(canvas.width,Math.ceil((best.maxX+1+padX)/scale));
+  const bottom=Math.min(canvas.height,Math.ceil((best.maxY+1+padY)/scale));
+  const area=(right-x)*(bottom-y);
+  if(area<canvas.width*canvas.height*.08 || right-x<100 || bottom-y<100) return {x:0,y:0,width:canvas.width,height:canvas.height};
+  return {x,y,width:right-x,height:bottom-y};
+}
