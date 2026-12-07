@@ -45,4 +45,4 @@ export const toolFeaturePolicies = [
 ] as const;
 
 export const isPersonalKeyAiTool = (toolId: string) =>
-  toolId.startsWith("ai-") || ["speech-to-text", "text-to-speech-ai"].includes(toolId);
+  toolId.startsWith("ai-") || toolId.endsWith("-ai") || toolId === "speech-to-text";
