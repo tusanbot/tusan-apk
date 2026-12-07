@@ -181,7 +181,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
     const source=await PDFDocument.load(await files[0].file.arrayBuffer());let removed=0;
     for(const page of source.getPages()){const annots=page.node.Annots();if(!annots)continue;const indices:number[]=[];for(let i=0;i<annots.size();i++){const annotation=source.context.lookup(annots.get(i)) as any;const subtype=annotation?.get?.(PDFName.of("Subtype"))?.toString?.().toLowerCase()??"";if(subtype.includes("watermark"))indices.push(i);}indices.sort((a,b)=>b-a).forEach(i=>{annots.remove(i);removed++});}
     if(!removed)throw new Error("واترمارک استاندارد قابل حذف پیدا نشد. واترمارک‌های ادغام‌شده با تصویر یا محتوای صفحه در این روش قابل حذف نیستند.");
-    const bytes=await source.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"حذف واترمارک PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-watermark-removed.pdf");setMessage(fa(removed)+" واترمارک ساختاری حذف شد.");
+    const bytes=await source.save({useObjectStreams:true});download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-watermark-removed.pdf");setMessage(fa(removed)+" واترمارک ساختاری حذف شد.");
    }else{throw new Error("برای استفاده از ابزار، یکی از زیرابزارهای PDF را انتخاب کنید.")}
   }catch(cause){setError(cause instanceof Error?cause.message:"پردازش فایل ناموفق بود.");setMessage("");}finally{setBusy(false)}
  }
