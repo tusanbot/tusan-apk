@@ -35,6 +35,7 @@ export default function AiProfileWorkspace() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [pendingConfirmation, setPendingConfirmation] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -59,6 +60,9 @@ export default function AiProfileWorkspace() {
     }
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
+      setLoading(false);
+    }).catch(() => {
+      setNotice("بررسی نشست کاربری انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
       setLoading(false);
     });
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -96,21 +100,28 @@ export default function AiProfileWorkspace() {
   async function submitAuth() {
     const supabase = getAppSupabase();
     if (!supabase) return;
+    const normalizedEmail=email.trim();
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
+    if(mode==="signup"&&password.length<8){setNotice("رمز عبور برای حساب جدید باید حداقل ۸ نویسه باشد.");return;}
+    if(mode==="signin"&&password.length<6){setNotice("رمز عبور را کامل وارد کنید.");return;}
     setBusy(true); setNotice("");
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: displayName.trim() } } });
+        const { data, error } = await supabase.auth.signUp({ email: normalizedEmail, password, options: { data: { display_name: displayName.trim() } } });
         if (error) throw error;
         if (data.user && data.session) {
           await supabase.from("app_profiles").upsert({ user_id: data.user.id, display_name: displayName.trim() || null });
           setUser(data.user);
+          setPendingConfirmation(false);
         } else {
-          setNotice("حساب ایجاد شد. اگر تأیید ایمیل فعال باشد، لینک ورود را از ایمیل خود باز کنید.");
+          setPendingConfirmation(true);
+          setNotice("حساب ایجاد شد. لینک تأیید را از ایمیل خود باز کنید؛ در صورت نیاز می‌توانید آن را دوباره ارسال کنید.");
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (error) throw error;
         setUser(data.user);
+        setPendingConfirmation(false);
       }
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "ورود یا ثبت‌نام انجام نشد.");
@@ -121,9 +132,12 @@ export default function AiProfileWorkspace() {
     const supabase = getAppSupabase();
     if (!supabase || !user) return;
     setBusy(true); setNotice("");
-    const { error } = await supabase.from("app_profiles").upsert({ user_id: user.id, display_name: displayName.trim() || null, updated_at: new Date().toISOString() });
-    setNotice(error ? error.message : "پروفایل ذخیره شد.");
-    setBusy(false);
+    try {
+      const { error } = await supabase.from("app_profiles").upsert({ user_id: user.id, display_name: displayName.trim() || null, updated_at: new Date().toISOString() });
+      if(error)throw error;
+      setNotice("پروفایل ذخیره شد.");
+    } catch(error) { setNotice(error instanceof Error?error.message:"ذخیره پروفایل انجام نشد."); }
+    finally { setBusy(false); }
   }
 
   async function saveKey() {
@@ -168,22 +182,37 @@ export default function AiProfileWorkspace() {
     const supabase = getAppSupabase();
     if (!supabase || !window.confirm("کلید Ditfa ذخیره‌شده حذف شود؟")) return;
     setBusy(true); setNotice("");
-    const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_ditfa_key" } });
-    const result = (data ?? {}) as GatewayResult;
-    if (!error && !result.error) setDitfaFingerprint("");
-    setNotice(error ? (result.error || await gatewayErrorMessage(error, "حذف کلید Ditfa انجام نشد.")) : "کلید Ditfa حذف شد.");
-    setBusy(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_ditfa_key" } });
+      const result = (data ?? {}) as GatewayResult;
+      if(error||result.error)throw new Error(result.error||await gatewayErrorMessage(error,"حذف کلید Ditfa انجام نشد."));
+      setDitfaFingerprint("");
+      setNotice("کلید Ditfa حذف شد.");
+    } catch(error) { setNotice(error instanceof Error?error.message:"حذف کلید Ditfa انجام نشد."); }
+    finally { setBusy(false); }
   }
 
   async function deleteKey() {
     const supabase = getAppSupabase();
     if (!supabase || !window.confirm("کلید Groq ذخیره‌شده حذف شود؟")) return;
     setBusy(true); setNotice("");
-    const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_key" } });
-    const result = (data ?? {}) as GatewayResult;
-    setModels([]); setSelectedModel(""); setFingerprint("");
-    setNotice(error ? (result.error || await gatewayErrorMessage(error, "حذف کلید انجام نشد.")) : "کلید ذخیره‌شده حذف شد.");
-    setBusy(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-gateway", { body: { action: "delete_key" } });
+      const result = (data ?? {}) as GatewayResult;
+      if(error||result.error)throw new Error(result.error||await gatewayErrorMessage(error,"حذف کلید انجام نشد."));
+      setModels([]);setSelectedModel("");setFingerprint("");
+      setNotice("کلید ذخیره‌شده حذف شد.");
+    } catch(error) { setNotice(error instanceof Error?error.message:"حذف کلید انجام نشد."); }
+    finally { setBusy(false); }
+  }
+
+  async function resendConfirmation() {
+    const supabase=getAppSupabase();
+    if(!supabase||!email.trim())return;
+    setBusy(true);setNotice("");
+    try { const {error}=await supabase.auth.resend({type:"signup",email:email.trim()});if(error)throw error;setNotice("لینک تأیید دوباره ارسال شد؛ صندوق ورودی و پوشه هرزنامه را بررسی کنید."); }
+    catch(error){setNotice(error instanceof Error?error.message:"ارسال مجدد لینک تأیید انجام نشد.");}
+    finally{setBusy(false);}
   }
 
   async function refreshModels() {
@@ -204,21 +233,26 @@ export default function AiProfileWorkspace() {
   async function runPrompt() {
     const supabase = getAppSupabase();
     if (!supabase || !prompt.trim() || !selectedModel) return;
+    if(prompt.length>30000){setNotice("پیام آزمایشی نباید بیشتر از ۳۰ هزار نویسه باشد.");return;}
     setBusy(true); setNotice(""); setAnswer("");
-    const { data, error } = await supabase.functions.invoke("ai-gateway", {
-      body: { action: "chat", model: selectedModel, messages: [{ role: "user", content: prompt.trim() }], maxTokens: 1200 },
-    });
-    const result = (data ?? {}) as GatewayResult;
-    if (error || result.error) setNotice(result.error || await gatewayErrorMessage(error, "پاسخی دریافت نشد."));
-    else setAnswer(result.content ?? "");
-    setBusy(false);
+    try {
+      const { data, error } = await supabase.functions.invoke("ai-gateway", {
+        body: { action: "chat", model: selectedModel, messages: [{ role: "user", content: prompt.trim() }], maxTokens: 1200 },
+      });
+      const result = (data ?? {}) as GatewayResult;
+      if (error || result.error) setNotice(result.error || await gatewayErrorMessage(error, "پاسخی دریافت نشد."));
+      else setAnswer(result.content ?? "");
+    } catch(error) { setNotice(error instanceof Error?error.message:"دریافت پاسخ ناموفق بود."); }
+    finally { setBusy(false); }
   }
 
   async function signOut() {
     const supabase = getAppSupabase();
     if (!supabase) return;
-    await supabase.auth.signOut();
-    setUser(null); setModels([]); setFingerprint(""); setAnswer(""); setNotice("از حساب خارج شدید.");
+    setBusy(true);
+    try { const {error}=await supabase.auth.signOut();if(error)throw error;setUser(null);setModels([]);setFingerprint("");setDitfaFingerprint("");setAnswer("");setNotice("از حساب خارج شدید."); }
+    catch(error){setNotice(error instanceof Error?error.message:"خروج از حساب انجام نشد.");}
+    finally{setBusy(false);}
   }
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
@@ -239,7 +273,8 @@ export default function AiProfileWorkspace() {
       {mode==="signup"&&<label className="mb-3 block text-sm font-bold">نام نمایشی<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>}
       <label className="mb-3 block text-sm font-bold">ایمیل<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
-      <button disabled={busy||!email.trim()||password.length<6} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب مستقل":"ورود به حساب"}</button>
+      <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب مستقل":"ورود به حساب"}</button>
+      {pendingConfirmation&&<button type="button" disabled={busy||!email.trim()} onClick={resendConfirmation} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold">ارسال مجدد لینک تأیید ایمیل</button>}
     </section> : <div className="space-y-4">
       <ProfilePanel title="پروفایل اپلیکیشن">
         <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-black"><UserRound size={19}/>پروفایل اپلیکیشن</h2><button onClick={signOut} className="flex items-center gap-1 text-xs font-bold text-[var(--text-muted)]"><LogOut size={15}/>خروج</button></div>
@@ -250,14 +285,14 @@ export default function AiProfileWorkspace() {
 
 
 
-      <ProfilePanel title="Ditfa · سرویس رایگان صوت فارسی">
+      <ProfilePanel title="Ditfa · سرویس گفتار فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · سرویس رایگان صوت فارسی</h2>
         <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید API درگاه Ditfa را وارد کنید. اتصال با API واقعی اعتبارسنجی و سپس با AES-GCM در سرور ذخیره می‌شود. کلید باید با sk-dp- شروع شود؛ نیازی به Region نیست.</p>
         {ditfaFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Ditfa متصل است · شناسه {ditfaFingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Ditfa API Key<input dir="ltr" autoComplete="off" spellCheck={false} type="password" value={ditfaApiKey} onChange={e=>setDitfaApiKey(e.target.value)} placeholder="sk-dp-..." className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
         <button disabled={busy||!ditfaApiKey.trim()} onClick={saveDitfaKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید Ditfa"}</button>
         {ditfaFingerprint && <button onClick={deleteDitfaKey} disabled={busy} className="mt-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600"><Trash2 size={15}/>حذف کلید Ditfa</button>}
-        <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">مدل‌های گفتار فارسی Ditfa در سطح رایگان سهمیه روزانه دارند؛ سهمیه و محدودیت هر مدل تابع حساب Ditfa است.</p>
+        <p className="mt-3 text-xs leading-6 text-[var(--text-muted)]">سهمیه رایگان و محدودیت هر مدل تابع طرح و حساب Ditfa است.</p>
       </ProfilePanel>
 
       <ProfilePanel title="کلید شخصی Groq">
