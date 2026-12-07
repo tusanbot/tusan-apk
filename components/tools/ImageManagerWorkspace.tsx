@@ -93,7 +93,9 @@ export default function ImageManagerWorkspace() {
   }
 
   function remove(id: string) {
-    setItems(old => { const found = old.find(x => x.id === id); if (found) URL.revokeObjectURL(found.url); const next = old.filter(x => x.id !== id); if (selectedId === id) { setSelectedId(next[0]?.id ?? ""); setSourceSize(""); } return next; });
+    const found = items.find(x => x.id === id); if (found) URL.revokeObjectURL(found.url);
+    const next = items.filter(x => x.id !== id); setItems(next);
+    if (selectedId === id) { setSelectedId(next[0]?.id ?? ""); setSourceSize(""); }
   }
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
