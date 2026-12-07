@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 export type ThemeMode = "system" | "light" | "dark";
 export type AccentColor = "emerald" | "blue" | "violet" | "amber" | "rose";
-export type FontChoice = "system" | "serif";
+export type FontChoice = "vazirmatn" | "system" | "serif";
 export type Density = "comfortable" | "compact";
 export type TextScale = "90" | "100" | "110";
 export type AppearanceSettings = {
@@ -16,7 +16,7 @@ export type AppearanceSettings = {
   reducedMotion: boolean;
 };
 const STORAGE_KEY = "tusan-appearance-v1";
-const defaults: AppearanceSettings = { mode: "system", accent: "emerald", font: "system", density: "comfortable", textScale: "100", reducedMotion: false };
+const defaults: AppearanceSettings = { mode: "system", accent: "emerald", font: "vazirmatn", density: "comfortable", textScale: "100", reducedMotion: false };
 type ContextValue = { settings: AppearanceSettings; update: <K extends keyof AppearanceSettings>(key: K, value: AppearanceSettings[K]) => void; reset: () => void; resolvedMode: "light" | "dark" };
 const AppearanceContext = createContext<ContextValue | null>(null);
 
@@ -28,7 +28,7 @@ function readSettings(): AppearanceSettings {
     return {
       mode: value.mode === "light" || value.mode === "dark" || value.mode === "system" ? value.mode : defaults.mode,
       accent: ["emerald","blue","violet","amber","rose"].includes(value.accent ?? "") ? value.accent as AccentColor : defaults.accent,
-      font: value.font === "serif" || value.font === "system" ? value.font : defaults.font,
+      font: value.font === "vazirmatn" || value.font === "serif" || value.font === "system" ? value.font : defaults.font,
       density: value.density === "compact" || value.density === "comfortable" ? value.density : defaults.density,
       textScale: value.textScale === "90" || value.textScale === "110" || value.textScale === "100" ? value.textScale : defaults.textScale,
       reducedMotion: typeof value.reducedMotion === "boolean" ? value.reducedMotion : defaults.reducedMotion
