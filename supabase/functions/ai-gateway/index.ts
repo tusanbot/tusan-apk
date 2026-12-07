@@ -119,7 +119,7 @@ async function groqModels(apiKey: string): Promise<string[]> {
     : [];
 }
 
-async function saveCredentialasync function saveDitfaCredential(userId: string, apiKey: string) {
+async function saveCredential(userId: string, apiKey: string) {
   if (!apiKey.startsWith("gsk_") || apiKey.length < 20 || apiKey.length > 500) {
     return json({ error: "ساختار کلید Groq معتبر نیست." }, 400);
   }
@@ -147,7 +147,7 @@ async function saveCredentialasync function saveDitfaCredential(userId: string, 
 }
 
 
-(userId: string, apiKey: string) {
+async function saveDitfaCredential(userId: string, apiKey: string) {
   if (!/^sk-dp-[A-Za-z0-9_-]{16,480}$/.test(apiKey)) {
     return json({ error: "ساختار کلید Ditfa معتبر نیست؛ کلید باید با sk-dp- شروع شود." }, 400);
   }
@@ -257,7 +257,7 @@ Deno.serve(async (req: Request) => {
 
 
     if (action === "ditfa_transcribe" || action === "ditfa_speech") {
-      const ditfa = await loadDitfaCredentialconst credential = await loadCredential(user.id);
+      const ditfa = await loadDitfaCredential(user.id);
       if (!ditfa) return json({ error: "ابتدا کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید." }, 409);
 
       if (action === "ditfa_transcribe") {
@@ -324,7 +324,7 @@ Deno.serve(async (req: Request) => {
       return json({ audioBase64: btoa(binary), contentType: upstream.headers.get("content-type") ?? "audio/mpeg", provider: "ditfa", model: "ditfa/fa-tts-v1" });
     }
 
-(user.id);
+    const credential = await loadCredential(user.id);
     if (!credential) return json({ error: "ابتدا کلید شخصی Groq را در پروفایل ثبت کنید." }, 409);
 
     if (action === "models") {
