@@ -220,6 +220,7 @@ Deno.serve(async (req: Request) => {
         action: formData.get("action"),
         model: formData.get("model"),
         language: formData.get("language"),
+        prompt: formData.get("prompt"),
       };
     } else {
       body = await req.json() as Json;
@@ -343,10 +344,14 @@ Deno.serve(async (req: Request) => {
       }
       const available = await groqModels(apiKey);
       if (!available.includes(model)) return json({ error: "مدل انتخاب‌شده در کلید Groq شما فعال نیست." }, 400);
+      const allowedAudio = /\\.(wav|mp3|m4a|ogg|webm|flac|mp4|mpeg|mpga)$/i.test(file.name);
+      if (!allowedAudio) return json({ error: "فرمت فایل صوتی پشتیبانی نمی‌شود." }, 415);
       const upstreamForm = new FormData();
       upstreamForm.append("file", file, file.name);
       upstreamForm.append("model", model);
       upstreamForm.append("response_format", "json");
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 1000) : "";
+      if (prompt) upstreamForm.append("prompt", prompt);
       const language = typeof body.language === "string" ? body.language.trim() : "";
       if (language) upstreamForm.append("language", language);
       const upstream = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
