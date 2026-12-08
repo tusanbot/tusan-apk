@@ -102,7 +102,6 @@ export default function ToolsDirectoryClient() {
                 <h3>{tool.title}</h3><p>{tool.description}</p>
                 <div className="tool-card-bottom"><span className="tool-group-label">{family==="media"?"پردازش رسانه":tool.group}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
                 {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
-                {tool.status==="ready" && <span className="tool-ready-mark" aria-hidden="true"><CheckCircle2 size={13}/></span>}
               </Link>;
             })}</div>
           </section>;
@@ -117,7 +116,6 @@ export default function ToolsDirectoryClient() {
         <h3>{tool.title}</h3><p>{tool.description}</p>
         <div className="tool-card-bottom"><span className="tool-group-label">{family==="media"?"پردازش رسانه":tool.group}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
         {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
-        {tool.status==="ready" && <span className="tool-ready-mark" aria-hidden="true"><CheckCircle2 size={13}/></span>}
       </Link>;
     })}</div>) : <div className="empty-search"><Search size={28}/><strong>ابزاری با این فیلترها پیدا نشد</strong><span>عبارت جست‌وجو یا وضعیت انتخاب‌شده را تغییر بده.</span><button onClick={resetFilters}>نمایش همه ابزارها</button></div>}
   </main>;
