@@ -186,7 +186,7 @@ function timestampedName(name: string, title: string) {
     + "_" + [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, "0")).join("-");
   const safe = safeFileName(name);
   const dot = safe.lastIndexOf(".");
-  const prefix = safeFileName(title).replace(/\\s+/g, "-").slice(0, 40);
+  const prefix = safeFileName(title).replace(/\s+/g, "-").slice(0, 40);
   return dot > 0 ? prefix + "_" + stamp + "_" + safe.slice(0, dot) + safe.slice(dot) : prefix + "_" + stamp + "_" + safe;
 }
 
