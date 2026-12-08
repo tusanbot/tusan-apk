@@ -126,7 +126,8 @@ async function syncHistoryToCloud(item: ToolHistoryItem, blob: Blob) {
     await supabase.from("tool_operation_history").delete().eq("id", item.id);
     return false;
   }
-  await localRequest("readwrite", store => store.put({ ...item, storagePath, remote: true }));
+  const latest = await localRequest<ToolHistoryItem | undefined>("readonly", store => store.get(item.id)).catch(() => undefined);
+  await localRequest("readwrite", store => store.put({ ...item, ...latest, storagePath, remote: true }));
   return true;
 }
 
