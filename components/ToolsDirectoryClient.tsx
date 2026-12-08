@@ -112,7 +112,7 @@ export default function ToolsDirectoryClient() {
       const family=tool.group==="محاسبات"?"calculation":tool.group==="اسناد و فرم‌ها"?"documents":tool.group==="هوش مصنوعی"?"ai":(tool.mode==="image"||tool.id==="video-manager")?"media":"files";
       const familyLabel=family==="calculation"?"محاسبات":family==="documents"?"اسناد و فرم‌ها":family==="ai"?"هوش مصنوعی":family==="media"?"تصویر و رسانه":"فایل و محتوا";
       return <Link key={tool.id} href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
-        <div className="tool-card-top"><div className="tool-card-identity"><ToolIcon toolId={tool.id} mode={tool.mode}/><span className="tool-family-label"><Icon size={12}/>{familyLabel}</span></div><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span></div>
+        <div className="tool-card-top"><div className="tool-card-identity"><ToolIcon toolId={tool.id} mode={tool.mode}/><span className="tool-family-label"><Icon size={12}/>{familyLabel}</span></div></div>
         <h3>{tool.title}</h3><p>{tool.description}</p>
         <div className="tool-card-bottom"><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
         {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
