@@ -55,6 +55,13 @@ async function localRequest<T>(mode: IDBTransactionMode, action: (store: IDBObje
   });
 }
 
+function withTimeout<T>(promise: Promise<T>, milliseconds: number): Promise<T | null> {
+  return new Promise(resolve => {
+    const timer = window.setTimeout(() => resolve(null), milliseconds);
+    promise.then(value => { window.clearTimeout(timer); resolve(value); }, () => { window.clearTimeout(timer); resolve(null); });
+  });
+}
+
 function isPlus(entitlements: unknown) {
   return !!entitlements && typeof entitlements === "object" && (entitlements as { plan_code?: string }).plan_code === "plus";
 }
@@ -105,28 +112,34 @@ export async function saveToolHistory(input: SaveHistoryInput) {
     blob: input.blob,
   };
   await localRequest("readwrite", store => store.put(item));
-  const cloud = await syncHistoryToCloud(item, input.blob).catch(() => false);
-  return { id, cloud };
+  void syncHistoryToCloud(item, input.blob).catch(() => false);
+  return { id, cloud: false };
 }
 
 export async function listToolHistory(): Promise<ToolHistoryItem[]> {
   const local = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => []);
+  const localSorted = () => local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (typeof navigator !== "undefined" && !navigator.onLine) return localSorted();
+
   const supabase = getAppSupabase();
-  if (!supabase) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const { data: entitlements } = await supabase.rpc("get_my_entitlements");
-  if (!isPlus(entitlements)) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  for (const item of local) {
-    if (!item.remote && item.blob) await syncHistoryToCloud(item, item.blob).catch(() => false);
+  if (!supabase) return localSorted();
+  const sessionResult = await withTimeout(supabase.auth.getSession(), 1800);
+  if (!sessionResult?.data.session) return localSorted();
+  const entitlementResult = await withTimeout(supabase.rpc("get_my_entitlements"), 2200);
+  if (!entitlementResult || entitlementResult.error || !isPlus(entitlementResult.data)) return localSorted();
+
+  for (const item of local.slice(0, 200)) {
+    if (!item.remote && item.blob) void syncHistoryToCloud(item, item.blob).catch(() => false);
   }
-  const refreshedLocal = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => local);
-  const { data: remote, error } = await supabase.from("tool_operation_history")
-    .select("id,tool_id,tool_title,file_name,mime_type,size_bytes,storage_path,created_at")
-    .order("created_at", { ascending: false }).limit(200);
-  if (error || !remote) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const localById = new Map(refreshedLocal.map(item => [item.id, item]));
-  for (const row of remote) {
+  const remoteResult = await withTimeout(
+    Promise.resolve(supabase.from("tool_operation_history")
+      .select("id,tool_id,tool_title,file_name,mime_type,size_bytes,storage_path,created_at")
+      .order("created_at", { ascending: false }).limit(200)),
+    2500
+  );
+  if (!remoteResult || remoteResult.error || !remoteResult.data) return localSorted();
+  const localById = new Map(local.map(item => [item.id, item]));
+  for (const row of remoteResult.data) {
     const existing = localById.get(row.id);
     localById.set(row.id, {
       id: row.id,
