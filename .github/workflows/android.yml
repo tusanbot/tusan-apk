@@ -1,6 +1,11 @@
 name: Build Android
 
 on:
+  push:
+    branches:
+      - preview
+    paths:
+      - .github/workflows/android.yml
   workflow_dispatch:
     inputs:
       build_type:
