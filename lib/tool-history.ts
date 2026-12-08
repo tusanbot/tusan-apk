@@ -161,22 +161,24 @@ export async function renameToolHistory(id: string, title: string) {
   const items = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => []);
   const current = items.find(item => item.id === id);
   if (current) await localRequest("readwrite", store => store.put({ ...current, toolTitle: title }));
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
   const supabase = getAppSupabase();
-  if (supabase) {
-    const { data: sessionData } = await supabase.auth.getSession();
-    if (sessionData.session) await supabase.from("tool_operation_history").update({ tool_title: title }).eq("id", id);
-  }
+  if (!supabase) return;
+  const sessionResult = await withTimeout(supabase.auth.getSession(), 1200);
+  if (!sessionResult?.data.session) return;
+  await withTimeout(supabase.from("tool_operation_history").update({ tool_title: title, updated_at: new Date().toISOString() }).eq("id", id), 1800);
 }
 
 export async function deleteToolHistory(id: string) {
   await localRequest("readwrite", store => store.delete(id)).catch(() => undefined);
+  if (typeof navigator !== "undefined" && !navigator.onLine) return;
   const supabase = getAppSupabase();
   if (!supabase) return;
-  const { data: sessionData } = await supabase.auth.getSession();
-  if (!sessionData.session) return;
-  const { data } = await supabase.from("tool_operation_history").select("storage_path").eq("id", id).maybeSingle();
-  if (data?.storage_path) await supabase.storage.from(BUCKET).remove([data.storage_path]);
-  await supabase.from("tool_operation_history").delete().eq("id", id);
+  const sessionResult = await withTimeout(supabase.auth.getSession(), 1200);
+  if (!sessionResult?.data.session) return;
+  const rowResult = await withTimeout(supabase.from("tool_operation_history").select("storage_path").eq("id", id).maybeSingle(), 1800);
+  if (rowResult?.data?.storage_path) await withTimeout(supabase.storage.from(BUCKET).remove([rowResult.data.storage_path]), 1800);
+  await withTimeout(supabase.from("tool_operation_history").delete().eq("id", id), 1800);
 }
 
 export async function getToolHistoryBlob(item: ToolHistoryItem): Promise<Blob | null> {
