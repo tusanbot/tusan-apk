@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDownToLine, ArrowRight, Cloud, HardDrive, Pencil, RefreshCw, Trash2, X, Check } from "lucide-react";
-import { deleteToolHistory, getToolHistoryBlob, listToolHistory, renameToolHistory, type ToolHistoryItem } from "@/lib/tool-history";
+import { cacheToolHistoryItem, deleteToolHistory, getToolHistoryBlob, listToolHistory, renameToolHistory, type ToolHistoryItem } from "@/lib/tool-history";
 
 const formatDate = (value: string) => new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 const formatSize = (value: number) => value < 1024 ? value + " B" : value < 1024 * 1024 ? (value / 1024).toFixed(1) + " KB" : (value / 1024 / 1024).toFixed(1) + " MB";
@@ -46,6 +46,7 @@ export default function ToolHistoryClient() {
     try {
       const blob = await getToolHistoryBlob(item);
       if (!blob) throw new Error("file_missing");
+      await cacheToolHistoryItem(item, blob);
       const { Capacitor } = await import("@capacitor/core");
       if (Capacitor.isNativePlatform()) {
         const { Filesystem, Directory } = await import("@capacitor/filesystem");
