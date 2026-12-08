@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { saveOutputFile } from "@/lib/tool-history";
 import { Download, FileText, Loader2, Upload } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
@@ -82,15 +83,8 @@ export default function WordToPdfWorkspace(){
    const blob=output.output("blob");
    const quota=await consumeToolUsageBundle("word-to-pdf",[{metricCode:"files",units:1}]);
    if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل Word به PDF"));
-   const url=URL.createObjectURL(blob);
-   const anchor=document.createElement("a");
-   anchor.href=url;
-   anchor.download=base+".pdf";
-   document.body.appendChild(anchor);
-   anchor.click();
-   anchor.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(url),1500);
-   setMessage("تبدیل "+fa(pages.length)+" صفحه انجام شد. چیدمان و تصاویر تا حد پشتیبانی مرورگر بازسازی شده‌اند؛ خروجی تصویری است و متن PDF قابل انتخاب یا جست‌وجو نیست.");
+   const saved=await saveOutputFile({toolId:"word-to-pdf",toolTitle:"تبدیل Word به PDF",fileName:base+".pdf",blob});
+   setMessage(saved.message+" مسیر ذخیره‌سازی: "+saved.location+" تبدیل "+fa(pages.length)+" صفحه انجام شد. چیدمان و تصاویر تا حد پشتیبانی مرورگر بازسازی شده‌اند؛ خروجی تصویری است و متن PDF قابل انتخاب یا جست‌وجو نیست.");
   }catch(cause){
    setError(cause instanceof Error?cause.message:"تبدیل فایل Word ناموفق بود.");
    setMessage("");
