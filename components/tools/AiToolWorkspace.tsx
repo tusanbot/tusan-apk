@@ -414,7 +414,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     if (!audioUrl) return;
     try {
       const blob = await (await fetch(audioUrl)).blob();
-      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech.mp3", blob });
+      const ext = blob.type.includes("wav") ? "wav" : blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "mp3";
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech." + ext, blob });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
     } catch { setNotice("ذخیره فایل صوتی ناموفق بود."); }
   }
@@ -455,10 +456,12 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       if (error || result.error || !result.audioBase64) throw new Error(result.error || error?.message || "تولید صوت انجام نشد.");
       const binary = atob(result.audioBase64);
       const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: result.contentType || "audio/mpeg" });
+      const contentType = result.contentType || "audio/mpeg";
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: contentType });
+      const ext = contentType.includes("wav") ? "wav" : contentType.includes("ogg") ? "ogg" : contentType.includes("mp4") ? "m4a" : "mp3";
       setAudioUrl(URL.createObjectURL(blob));
       setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
-      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech.mp3", blob });
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech." + ext, blob });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (spokenText !== normalizePersianSpeechText(input) ? " متن نیز از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد." : !groqSpeechConfigured ? " اصلاح واژگانی خودکار فعال نیست؛ برای اصلاح هوشمند، کلید Groq را در پروفایل ثبت کنید." : ""));
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
     finally { setBusy(false); }
