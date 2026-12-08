@@ -90,10 +90,15 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         const configured = tool.id === "speech-to-text" ? groqConfigured : ditfaConfigured;
         setSpeechProvider(tool.id === "speech-to-text" && groqConfigured ? "groq" : tool.id === "text-to-speech-ai" && ditfaConfigured ? "ditfa" : "");
         if (tool.id === "text-to-speech-ai" && groqConfigured) {
-          const modelResult = await supabase.functions.invoke("ai-gateway", { body: { action: "models" } });
-          const available = Array.isArray((modelResult.data as Result | null)?.models) ? (modelResult.data as Result).models ?? [] : [];
-          const firstChat = available.find(id => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
-          if (active && firstChat) { setModels(available); setModel(firstChat); }
+          try {
+            const modelResult = await supabase.functions.invoke("ai-gateway", { body: { action: "models" } });
+            const available = Array.isArray((modelResult.data as Result | null)?.models) ? (modelResult.data as Result).models ?? [] : [];
+            const firstChat = available.find(id => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
+            if (active && firstChat) { setModels(available); setModel(firstChat); }
+            else if (active) setNotice("اصلاح هوشمند متن به مدل Groq دسترسی پیدا نکرد؛ تبدیل صوت همچنان با متن یکدست‌شده ادامه می‌یابد.");
+          } catch {
+            if (active) setNotice("مدل اصلاح املایی Groq در دسترس نیست؛ تبدیل صوت با اصلاح فاصله‌گذاری پایه انجام می‌شود.");
+          }
         }
         if (!configured) setNotice(tool.id === "speech-to-text" ? "برای استفاده از تبدیل گفتار، ابتدا کلید Groq را در پروفایل هوش مصنوعی ثبت کنید." : "برای استفاده از تبدیل متن به صوت فارسی، کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید.");
       });
