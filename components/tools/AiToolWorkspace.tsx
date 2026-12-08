@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Bot, Copy, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi, Settings2, X } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
@@ -50,7 +50,15 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [notice, setNotice] = useState("");
   const [audioUrl, setAudioUrl] = useState("");
   const [ditfaSpeechConfigured, setDitfaSpeechConfigured] = useState(false);
-  const [speechProvider, setSpeechProvider] = useState<"ditfa" | "">("");
+  const [speechProvider, setSpeechProvider] = useState<"ditfa" | "groq" | "">("");
+  const [groqSpeechConfigured, setGroqSpeechConfigured] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [liveMode, setLiveMode] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recorderStreamRef = useRef<MediaStream | null>(null);
+  const recorderChunksRef = useRef<Blob[]>([]);
+  const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const liveTranscriptRef = useRef("");
   const [modelSettingsOpen,setModelSettingsOpen]=useState(false);
   const [savedModel,setSavedModel]=useState("");
   function openModelSettings(){setSavedModel(model);setModelSettingsOpen(true)}
@@ -67,10 +75,13 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(({ data, error }) => {
         if (!active) return;
         const result = (data ?? {}) as Result;
+        const groqConfigured = !error && (result as Result & { groq?: { configured?: boolean } }).groq?.configured === true;
         const ditfaConfigured = !error && result.ditfaSpeech?.configured === true;
+        setGroqSpeechConfigured(groqConfigured);
         setDitfaSpeechConfigured(ditfaConfigured);
-        setSpeechProvider(ditfaConfigured ? "ditfa" : "");
-        if (!ditfaConfigured) setNotice("برای استفاده از ابزار صوت فارسی، کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید.");
+        const configured = tool.id === "speech-to-text" ? groqConfigured : ditfaConfigured;
+        setSpeechProvider(tool.id === "speech-to-text" && groqConfigured ? "groq" : tool.id === "text-to-speech-ai" && ditfaConfigured ? "ditfa" : "");
+        if (!configured) setNotice(tool.id === "speech-to-text" ? "برای استفاده از تبدیل گفتار، ابتدا کلید Groq را در پروفایل هوش مصنوعی ثبت کنید." : "برای استفاده از تبدیل متن به صوت فارسی، کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید.");
       });
       return () => { active = false; };
     }
@@ -89,6 +100,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }, [supabase, tool.id]);
 
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl); }, [audioUrl]);
+  useEffect(() => () => { if (liveTimerRef.current) clearTimeout(liveTimerRef.current); if (recorderRef.current && recorderRef.current.state !== "inactive") recorderRef.current.stop(); recorderStreamRef.current?.getTracks().forEach(track => track.stop()); }, []);
 
   function buildPrompt() {
     const source = input.trim();
@@ -189,31 +201,110 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     } finally { URL.revokeObjectURL(url); }
   }
 
+  async function transcribeAudioBlob(blob: Blob, filename: string, append = false) {
+    if (!supabase || speechProvider !== "groq") throw new Error("اتصال Groq آماده نیست.");
+    if (blob.size < 1 || blob.size > 24 * 1024 * 1024) throw new Error("حجم فایل صوتی باید کمتر از ۲۴ مگابایت باشد.");
+    const form = new FormData();
+    form.append("action", "transcribe");
+    form.append("model", "whisper-large-v3-turbo");
+    form.append("language", "fa");
+    if (append && liveTranscriptRef.current) form.append("prompt", liveTranscriptRef.current.slice(-700));
+    form.append("file", new File([blob], filename, { type: blob.type || "audio/webm" }), filename);
+    const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
+    const result = (data ?? {}) as Result;
+    if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
+    const text = (result.text ?? "").trim();
+    if (text) {
+      if (append) {
+        liveTranscriptRef.current = [liveTranscriptRef.current, text].filter(Boolean).join(" ").trim();
+        setOutput(liveTranscriptRef.current);
+      } else setOutput(text);
+    }
+    return text;
+  }
+
   async function transcribe() {
     if (!supabase || !file || !speechProvider) return;
-    if (file.size < 1 || file.size > 25 * 1024 * 1024) {
-      setNotice("حجم فایل باید حداکثر ۲۵ مگابایت باشد.");
-      return;
-    }
     const ext = file.name.toLowerCase().split(".").pop() ?? "";
-    const allowed = ["wav", "mp3", "m4a", "ogg", "webm", "flac"].includes(ext);
-    if (!allowed) {
-      setNotice("فرمت مجاز: WAV، MP3، M4A، OGG، WEBM یا FLAC.");
+    const allowed = ["wav", "mp3", "m4a", "ogg", "webm", "flac", "mp4", "mpeg", "mpga"].includes(ext);
+    if (!allowed || file.size < 1 || file.size > 24 * 1024 * 1024) {
+      setNotice("فرمت مجاز: WAV، MP3، M4A، OGG، WEBM، FLAC یا MP4؛ حداکثر حجم ۲۴ مگابایت.");
       return;
     }
-    const duration=await getAudioDuration(file);
-    if(duration!==null&&duration>120){setNotice("مدت فایل صوتی نباید بیشتر از ۲ دقیقه باشد.");return;}
     setBusy(true); setNotice(""); setOutput("");
-    try {
-      const form = new FormData();
-      form.append("action", "ditfa_transcribe");
-      form.append("file", file, file.name);
-      const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
-      const result = (data ?? {}) as Result;
-      if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
-      setOutput(result.text ?? "");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
+    try { await transcribeAudioBlob(file, file.name, false); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
     finally { setBusy(false); }
+  }
+
+  function createRecorder(stream: MediaStream, live: boolean) {
+    const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(type => MediaRecorder.isTypeSupported(type));
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    recorderChunksRef.current = [];
+    recorder.ondataavailable = event => { if (event.data.size) recorderChunksRef.current.push(event.data); };
+    recorder.onstop = async () => {
+      const type = recorder.mimeType || "audio/webm";
+      const ext = type.includes("mp4") ? "m4a" : "webm";
+      const blob = new Blob(recorderChunksRef.current, { type });
+      if (live) {
+        if (blob.size) {
+          try { await transcribeAudioBlob(blob, `live-recording.${ext}`, true); }
+          catch (error) { setNotice(error instanceof Error ? error.message : "پردازش بخش زنده ناموفق بود."); }
+        }
+        if (liveMode && recorderStreamRef.current?.active) createRecorder(stream, true);
+        else {
+          stream.getTracks().forEach(track => track.stop());
+          recorderStreamRef.current = null;
+          setIsRecording(false);
+        }
+      } else {
+        if (blob.size) {
+          setFile(new File([blob], `recording.${ext}`, { type }));
+          setNotice("ضبط صدا آماده شد؛ برای تبدیل آن به متن، دکمه تبدیل را بزنید.");
+        }
+        stream.getTracks().forEach(track => track.stop());
+        recorderStreamRef.current = null;
+        setIsRecording(false);
+      }
+    };
+    recorderRef.current = recorder;
+    recorder.start();
+    if (live) liveTimerRef.current = setTimeout(() => {
+      if (recorder.state === "recording") recorder.stop();
+    }, 10000);
+  }
+
+  async function startRecording(live = false) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setNotice("ضبط صدا در این مرورگر پشتیبانی نمی‌شود. از انتخاب فایل صوتی استفاده کنید.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      recorderStreamRef.current = stream;
+      setFile(null);
+      setOutput("");
+      setNotice(live ? "تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود." : "ضبط صدا شروع شد.");
+      if (live) { liveTranscriptRef.current = ""; setLiveMode(true); }
+      setIsRecording(true);
+      createRecorder(stream, live);
+    } catch (error) {
+      setNotice(error instanceof Error && error.name === "NotAllowedError" ? "اجازه دسترسی به میکروفون داده نشد." : "دسترسی به میکروفون ممکن نشد.");
+    }
+  }
+
+  function stopRecording() {
+    setLiveMode(false);
+    if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+    liveTimerRef.current = null;
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== "inactive") recorder.stop();
+    else {
+      recorderStreamRef.current?.getTracks().forEach(track => track.stop());
+      recorderStreamRef.current = null;
+      setIsRecording(false);
+    }
+    if (liveTranscriptRef.current) setNotice("ضبط زنده متوقف شد؛ متن نهایی در پایین آماده است.");
   }
 
   async function copyOutput() {
@@ -251,26 +342,26 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const isCorrection = tool.id === "writing-correction-ai";
   const isStudy = tool.id === "ai-study";
   const isPrompt = tool.id === "ai-prompt";
-  const hasModels = isSpeechTool ? ditfaSpeechConfigured : chatModels.length > 0;
+  const hasModels = isStt ? groqSpeechConfigured : isTts ? ditfaSpeechConfigured : chatModels.length > 0;
   const options = chatModels;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
       <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
-      <div className="mt-5 flex items-center justify-between"><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isSpeechTool ? "پردازش آنلاین با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
+      <div className="mt-5 flex items-center justify-between"><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isStt ? "تبدیل گفتار با Groq Whisper" : isTts ? "تبدیل متن به صوت با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
       <h1 className="mt-4 text-2xl font-black">{tool.title}</h1>
       <p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
     <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
       <div className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">
-        {isStt ? "فایل صوتی فارسی را انتخاب کنید. Ditfa فرمت‌های WAV، MP3، M4A، OGG، WEBM و FLAC را تا ۲۵ مگابایت و ۲ دقیقه می‌پذیرد." : isTts ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
+        {isStt ? "فایل صوتی فارسی را انتخاب کنید یا با میکروفون ضبط کنید. تبدیل با مدل چندزبانه Groq Whisper انجام می‌شود؛ حداکثر حجم فایل ۲۴ مگابایت." : isTts ? "متن فارسی با مدل Ditfa به گفتار تبدیل می‌شود؛ حداکثر ۴۰۹۶ نویسه در هر درخواست." : "برای استفاده، یک مدل متنی سازگار با Chat Completions از کلید ثبت‌شده Groq انتخاب می‌شود."}
       </div>
       {!hasModels && <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-7 text-amber-950">
-        {isSpeechTool ? "کلید Ditfa هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
+        {isStt ? "کلید Groq هنوز ثبت نشده است." : isTts ? "کلید Ditfa هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
       </div>}
       {!isSpeechTool && hasModels && <button type="button" onClick={openModelSettings} className="flex min-h-10 items-center gap-2 self-start rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold"><Settings2 size={16}/>مدل فعال: <span dir="ltr">{model}</span></button>}
-      {isStt ? <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">{"WAV · MP3 · M4A · OGG · WEBM · FLAC (حداکثر ۲۵ مگابایت)"}</span><input type="file" accept=".wav,.mp3,.m4a,.ogg,.webm,.flac,audio/*" className="hidden" onChange={(e) => {setFile(e.target.files?.[0] ?? null);setOutput("");setNotice("");e.currentTarget.value="";}}/></label> :
+      {isStt ? <div className="space-y-3"><label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">WAV · MP3 · M4A · OGG · WEBM · FLAC · MP4 (حداکثر ۲۴ مگابایت)</span><input type="file" accept=".wav,.mp3,.m4a,.ogg,.webm,.flac,.mp4,.mpeg,.mpga,audio/*,video/mp4" className="hidden" onChange={(e) => {setFile(e.target.files?.[0] ?? null);setOutput("");setNotice("");e.currentTarget.value="";}}/></label><div className="grid grid-cols-2 gap-2"><button type="button" disabled={isRecording||busy} onClick={()=>void startRecording(false)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold disabled:opacity-50"><Mic size={17}/>ضبط صدا</button><button type="button" disabled={isRecording||busy} onClick={()=>void startRecording(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 text-sm font-bold text-white disabled:opacity-50"><Wifi size={17}/>تبدیل زنده</button></div>{isRecording&&<div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"><span className="flex items-center gap-2 font-bold"><span className="h-2 w-2 animate-pulse rounded-full bg-rose-600"/>{liveMode?"در حال تبدیل زنده":"در حال ضبط صدا"}</span><button type="button" onClick={stopRecording} className="rounded-lg bg-rose-600 px-4 py-2 font-bold text-white">توقف</button></div>}</div> :
       <>{isLetter && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">نوع نامه<select value={letterType} onChange={e=>setLetterType(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["درخواست","اعتراض","پیگیری","پاسخ به نامه","معرفی","گزارش","استعفا","تقدیر و تشکر"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">لحن<select value={letterTone} onChange={e=>setLetterTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>رسمی و محترمانه</option><option>بسیار رسمی و سازمانی</option><option>کوتاه و مستقیم</option></select></label><label className="block text-sm font-bold">گیرنده نامه<input value={letterRecipient} onChange={e=>setLetterRecipient(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">فرستنده نامه<input value={letterSender} onChange={e=>setLetterSender(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">موضوع نامه<input value={letterSubject} onChange={e=>setLetterSubject(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label></div>}
       {isThesis && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">رشته / حوزه پژوهش<input value={researchField} onChange={e=>setResearchField(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">مقطع<select value={researchLevel} onChange={e=>setResearchLevel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["کارشناسی","کارشناسی ارشد","دکتری","پژوهش مستقل"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">علاقه‌مندی‌ها<input value={researchInterests} onChange={e=>setResearchInterests(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">روش تحقیق<input value={researchMethod} onChange={e=>setResearchMethod(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">محدودیت‌ها<input value={researchConstraints} onChange={e=>setResearchConstraints(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3" placeholder="داده، زمان، دسترسی و..."/></label></div>}
       {isCorrection && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">دامنه اصلاح<select value={correctionScope} onChange={e=>setCorrectionScope(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>اصلاح کامل املا، دستور و نشانه‌گذاری</option><option>فقط غلط‌های املایی</option><option>بازنویسی و روان‌سازی</option><option>رسمی‌سازی متن</option></select></label><label className="block text-sm font-bold">لحن خروجی<select value={correctionTone} onChange={e=>setCorrectionTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>حفظ لحن فعلی</option><option>رسمی</option><option>ساده و روان</option><option>دانشگاهی</option></select></label></div>}
@@ -290,7 +381,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         <div className="flex justify-end border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void copyOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
       </div>}
     </section>
-    <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isSpeechTool ? "پردازش گفتار از طریق Ditfa انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>
+    <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isStt ? "تبدیل گفتار با Groq Whisper و کلید شخصی شما انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : isTts ? "تبدیل متن به صوت فارسی از طریق Ditfa انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>
     {modelSettingsOpen&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeModelSettings(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label="تنظیم مدل هوش مصنوعی"><header><strong>تنظیم مدل هوش مصنوعی</strong><button type="button" aria-label="بستن" onClick={()=>closeModelSettings(false)}><X size={19}/></button></header><div className="workspace-modal-content"><label className="block text-sm font-bold">مدل فعال<select value={model} onChange={e=>setModel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" dir="ltr">{options.map(id=><option key={id} value={id}>{id}</option>)}</select></label><p className="text-xs leading-6 text-[var(--text-muted)]">فهرست مدل‌ها از کلید Groq ثبت‌شده در پروفایل دریافت شده است.</p></div><footer><button type="button" className="workspace-modal-cancel" onClick={()=>closeModelSettings(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>closeModelSettings(true)}>تأیید</button></footer></section></div>}
   </main>;
 }
