@@ -1,12 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { getAppSupabase } from "@/lib/supabase/client";
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
+
+function getAuthRedirectUrl() {
+ const configuredSite = process.env.NEXT_PUBLIC_SITE_URL;
+ const base = configuredSite || (Capacitor.isNativePlatform() ? "https://tusan-tools-preview.pages.dev" : window.location.origin);
+ return new URL("/tools/ai-profile", base).toString();
+}
 
 function ProfilePanel({title,children}:{title:string;children:React.ReactNode}) {
  const [open,setOpen]=useState(false);
@@ -110,7 +117,7 @@ export default function AiProfileWorkspace() {
     setBusy(true); setNotice("");
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: `${window.location.origin}/tools/ai-profile`, data: { display_name: displayName.trim() } } });
+        const { data, error } = await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: getAuthRedirectUrl(), data: { display_name: displayName.trim() } } });
         if (error) throw error;
         if (data.user && data.session) {
           await supabase.from("app_profiles").upsert({ user_id: data.user.id, display_name: displayName.trim() || null });
