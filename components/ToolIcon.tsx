@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 const toolIcons: Record<string, LucideIcon> = {
+  "calculator-hub": Calculator,
   "percentage-calculator": Calculator,
   "loan-calculator": CreditCard,
   "unit-converter": ArrowLeftRight,
