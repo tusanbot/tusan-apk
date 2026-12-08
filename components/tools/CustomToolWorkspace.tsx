@@ -38,10 +38,10 @@ export default function CustomToolWorkspace({ tool, embedded = false }: { tool: 
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
     } catch { setNotice("ساخت یا ذخیره فایل ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); }
   }
-  async function saveQrImage() {
-    if (!qrImage) return;
+  async function saveQrImage(source = qrImage) {
+    if (!source) return;
     try {
-      const blob = await (await fetch(qrImage)).blob();
+      const blob = await (await fetch(source)).blob();
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-qr.png", blob });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
     } catch { setNotice("ذخیره تصویر QR ناموفق بود."); }
@@ -281,6 +281,7 @@ export default function CustomToolWorkspace({ tool, embedded = false }: { tool: 
       const image = await QR.toDataURL(value, { width: 720, margin: 3, errorCorrectionLevel: "H",
         color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" } });
       setQrImage(image); setNotice("QR Code با موفقیت ساخته شد.");
+      await saveQrImage(image);
     } catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
   }
 
