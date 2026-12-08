@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
-import { Download, Film, Upload, Settings2, X } from "lucide-react";
+import { Film, Upload, Settings2, X } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR",{maximumFractionDigits:1}).format(n);
