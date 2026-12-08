@@ -1,18 +1,19 @@
 export type ToolMode =
   | "percentage" | "loan" | "unit" | "average" | "age" | "text" | "invoice"
-  | "planner" | "resume" | "image" | "qr" | "file" | "ai";
+  | "planner" | "resume" | "image" | "qr" | "file" | "ai" | "calculator";
 
 export type ToolEntry = {
   id: string; title: string; description: string; icon: string; href: string;
-  mode: ToolMode; online: boolean; group: string; status: "ready" | "integration" | "disabled"; disabledReason?: string;
+  mode: ToolMode; online: boolean; group: string; status: "ready" | "integration" | "disabled"; disabledReason?: string; visible?: boolean;
 };
 
 export const toolCatalog: ToolEntry[] = [
-  { id:"percentage-calculator",title:"محاسبه درصد",description:"درصد یک عدد، سهم درصدی، درصد تغییر و اختلاف دو عدد",icon:"％",href:"/tools/percentage-calculator",mode:"percentage",online:false,group:"محاسبات",status:"ready" },
-  { id:"loan-calculator",title:"محاسبه اقساط وام",description:"قسط ماهانه، سود کل و جدول بازپرداخت وام",icon:"💳",href:"/tools/loan-calculator",mode:"loan",online:false,group:"محاسبات",status:"ready" },
-  { id:"unit-converter",title:"تبدیل واحد",description:"تبدیل طول، وزن، دما، حجم، مساحت، سرعت، زمان و داده",icon:"⇄",href:"/tools/unit-converter",mode:"unit",online:false,group:"محاسبات",status:"ready" },
-  { id:"average-calculator",title:"محاسبه معدل",description:"محاسبه معدل وزنی بر اساس نمره و تعداد واحد",icon:"🎓",href:"/tools/average-calculator",mode:"average",online:false,group:"محاسبات",status:"ready" },
-  { id:"age-calculator",title:"محاسبه سن",description:"محاسبه فاصله زمانی بین تاریخ تولد و امروز",icon:"🎂",href:"/tools/age-calculator",mode:"age",online:false,group:"محاسبات",status:"ready" },
+  { id:"calculator-hub",title:"ماشین‌حساب جامع",description:"پنج ابزار محاسباتی در یک محیط: درصد، اقساط وام، تبدیل واحد، معدل و سن",icon:"🧮",href:"/tools/calculator",mode:"calculator",online:false,group:"محاسبات",status:"ready" },
+  { id:"percentage-calculator",title:"محاسبه درصد",description:"درصد یک عدد، سهم درصدی، درصد تغییر و اختلاف دو عدد",icon:"％",href:"/tools/percentage-calculator",mode:"percentage",online:false,group:"محاسبات",status:"ready" ,visible:false },
+  { id:"loan-calculator",title:"محاسبه اقساط وام",description:"قسط ماهانه، سود کل و جدول بازپرداخت وام",icon:"💳",href:"/tools/loan-calculator",mode:"loan",online:false,group:"محاسبات",status:"ready" ,visible:false },
+  { id:"unit-converter",title:"تبدیل واحد",description:"تبدیل طول، وزن، دما، حجم، مساحت، سرعت، زمان و داده",icon:"⇄",href:"/tools/unit-converter",mode:"unit",online:false,group:"محاسبات",status:"ready" ,visible:false },
+  { id:"average-calculator",title:"محاسبه معدل",description:"محاسبه معدل وزنی بر اساس نمره و تعداد واحد",icon:"🎓",href:"/tools/average-calculator",mode:"average",online:false,group:"محاسبات",status:"ready" ,visible:false },
+  { id:"age-calculator",title:"محاسبه سن",description:"محاسبه فاصله زمانی بین تاریخ تولد و امروز",icon:"🎂",href:"/tools/age-calculator",mode:"age",online:false,group:"محاسبات",status:"ready" ,visible:false },
   { id:"qr-code-generator",title:"ساخت QR Code",description:"تبدیل متن و لینک به کد QR قابل ذخیره",icon:"▦",href:"/tools/qr-code-generator",mode:"qr",online:false,group:"فایل و محتوا",status:"ready" },
   { id:"invoice-builder",title:"فاکتورساز",description:"ساخت فاکتور، محاسبه جمع اقلام و چاپ یا ذخیره PDF",icon:"🧾",href:"/tools/invoice",mode:"invoice",online:false,group:"اسناد و فرم‌ها",status:"ready" },
   { id:"resume-builder",title:"رزومه‌ساز",description:"ساخت رزومه با اطلاعات تماس، تحصیلات، مهارت و سوابق",icon:"📋",href:"/tools/resume-builder",mode:"resume",online:false,group:"اسناد و فرم‌ها",status:"ready" },
@@ -46,7 +47,7 @@ export const toolCatalog: ToolEntry[] = [
   { id:"ai-prompt",title:"پرامپت‌ساز",description:"تبدیل ایده خام به پرامپت حرفه‌ای",icon:"✨",href:"/tools/ai-prompt",mode:"ai",online:true,group:"هوش مصنوعی",status:"ready" }
 ];
 
-export const visibleToolCatalog = toolCatalog.filter((tool) => tool.status !== "disabled");
+export const visibleToolCatalog = toolCatalog.filter((tool) => tool.status !== "disabled" && tool.visible !== false);
 
 export function getToolByPath(path: string) {
   return toolCatalog.find((tool) => tool.href === path);
