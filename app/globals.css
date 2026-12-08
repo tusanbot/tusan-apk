@@ -1119,3 +1119,12 @@ main:has(.video-timeline-panel) video { display:block; }
 :root[data-theme="dark"] .subscription-policy { background:var(--surface); }
 :root[data-theme="dark"] .subscription-policy .text-emerald-700 { color:#8dd9b9; }
 @media(max-width:760px) { .subscription-policy { padding:15px; } .subscription-policy td,.subscription-policy th { padding:10px; } }
+
+.resume-document { color:#17212b; background:#fff; box-shadow:0 12px 35px #0f172a18; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+.resume-document section { break-inside:avoid; page-break-inside:avoid; }
+.resume-document img { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+@media print {
+  .resume-print-area { display:block!important; width:100%!important; }
+  .resume-document { width:100%!important; max-width:none!important; margin:0!important; border:0!important; border-radius:0!important; box-shadow:none!important; }
+  .resume-document section, .resume-document table, .resume-document tr { break-inside:avoid; page-break-inside:avoid; }
+}
