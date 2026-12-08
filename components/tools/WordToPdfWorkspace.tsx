@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { Download, FileText, Loader2, Upload } from "lucide-react";
 import { jsPDF } from "jspdf";
+import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const MAX_FILE_SIZE=25*1024*1024;
@@ -78,7 +79,17 @@ export default function WordToPdfWorkspace(){
    setProgress(100);
    if(!output)throw new Error("هیچ صفحه‌ای برای ساخت PDF وجود ندارد.");
    const base=file.name.replace(/\.docx$/i,"").trim()||"document";
-   output.save(base+".pdf");
+   const blob=output.output("blob");
+   const quota=await consumeToolUsageBundle("word-to-pdf",[{metricCode:"files",units:1}]);
+   if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل Word به PDF"));
+   const url=URL.createObjectURL(blob);
+   const anchor=document.createElement("a");
+   anchor.href=url;
+   anchor.download=base+".pdf";
+   document.body.appendChild(anchor);
+   anchor.click();
+   anchor.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(url),1500);
    setMessage("تبدیل "+fa(pages.length)+" صفحه انجام شد. چیدمان و تصاویر تا حد پشتیبانی مرورگر بازسازی شده‌اند؛ خروجی تصویری است و متن PDF قابل انتخاب یا جست‌وجو نیست.");
   }catch(cause){
    setError(cause instanceof Error?cause.message:"تبدیل فایل Word ناموفق بود.");
@@ -98,7 +109,7 @@ export default function WordToPdfWorkspace(){
    {busy&&<div className="mt-4"><div className="mb-2 flex justify-between text-xs"><span>{message}</span><span>{fa(progress)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{width:progress+"%"}}/></div></div>}
    {message&&!busy&&<p aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{message}</p>}
    {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-7 text-red-800">{error}</p>}
-   <div className="mt-5 space-y-2 text-xs leading-6 text-[var(--text-muted)]"><p>• پردازش فایل کاملاً محلی است؛ هیچ سندی بارگذاری نمی‌شود.</p><p>• نسخه فعلی DOCX را پشتیبانی می‌کند؛ فایل DOC قدیمی پشتیبانی نمی‌شود.</p><p>• برای حفظ ظاهر صفحه، هر صفحه به تصویر در PDF تبدیل می‌شود؛ متن خروجی قابل انتخاب و جست‌وجو نیست.</p><p>• فونت‌های نصب‌نشده، نمودارها، SmartArt و بعضی اجزای پیچیده ممکن است دقیقاً مانند Word نمایش داده نشوند. برای نتیجه بهتر، فونت‌های سند باید روی دستگاه موجود باشند.</p><p>• حداکثر ۱۰۰ صفحه و ۲۵ مگابایت در هر تبدیل.</p></div>
+   <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">برای ثبت سهمیه رایگان و استفاده از امکانات حساب، <Link href="/tools/ai-profile" className="font-black text-[var(--primary)] underline">وارد حساب شوید یا حساب رایگان بسازید</Link>. پردازش سند همچنان روی دستگاه انجام می‌شود.</div><div className="mt-5 space-y-2 text-xs leading-6 text-[var(--text-muted)]"><p>• پردازش فایل کاملاً محلی است؛ هیچ سندی بارگذاری نمی‌شود.</p><p>• نسخه فعلی DOCX را پشتیبانی می‌کند؛ فایل DOC قدیمی پشتیبانی نمی‌شود.</p><p>• برای حفظ ظاهر صفحه، هر صفحه به تصویر در PDF تبدیل می‌شود؛ متن خروجی قابل انتخاب و جست‌وجو نیست.</p><p>• فونت‌های نصب‌نشده، نمودارها، SmartArt و بعضی اجزای پیچیده ممکن است دقیقاً مانند Word نمایش داده نشوند. برای نتیجه بهتر، فونت‌های سند باید روی دستگاه موجود باشند.</p><p>• حداکثر ۱۰۰ صفحه و ۲۵ مگابایت در هر تبدیل.</p></div>
   </section>
  </main>;
 }
