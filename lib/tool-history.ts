@@ -99,12 +99,14 @@ async function syncHistoryToCloud(item: ToolHistoryItem, blob: Blob) {
   const { data: entitlements, error: entitlementError } = await supabase.rpc("get_my_entitlements");
   if (entitlementError || !isPlus(entitlements)) return false;
 
+  if (getPendingDeletes().includes(item.id)) return false;
   const storagePath = user.id + "/" + item.id + "/" + item.fileName;
   const upload = await supabase.storage.from(BUCKET).upload(storagePath, blob, {
     contentType: item.mimeType,
     upsert: false,
   });
   if (upload.error) return false;
+  if (getPendingDeletes().includes(item.id)) { await supabase.storage.from(BUCKET).remove([storagePath]); return false; }
   const insert = await supabase.from("tool_operation_history").insert({
     id: item.id,
     user_id: user.id,
@@ -117,6 +119,11 @@ async function syncHistoryToCloud(item: ToolHistoryItem, blob: Blob) {
   });
   if (insert.error) {
     await supabase.storage.from(BUCKET).remove([storagePath]);
+    return false;
+  }
+  if (getPendingDeletes().includes(item.id)) {
+    await supabase.storage.from(BUCKET).remove([storagePath]);
+    await supabase.from("tool_operation_history").delete().eq("id", item.id);
     return false;
   }
   await localRequest("readwrite", store => store.put({ ...item, storagePath, remote: true }));
@@ -154,9 +161,11 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
 
   for (const id of getPendingDeletes()) {
     const rowResult = await withTimeout(supabase.from("tool_operation_history").select("storage_path").eq("id", id).maybeSingle(), 1500);
-    if (rowResult?.data?.storage_path) await withTimeout(supabase.storage.from(BUCKET).remove([rowResult.data.storage_path]), 1500);
-    const deleted = await withTimeout(supabase.from("tool_operation_history").delete().eq("id", id), 1500);
-    if (deleted && !deleted.error) setPendingDeletes(getPendingDeletes().filter(value => value !== id));
+    if (rowResult?.data) {
+      if (rowResult.data.storage_path) await withTimeout(supabase.storage.from(BUCKET).remove([rowResult.data.storage_path]), 1500);
+      const deleted = await withTimeout(supabase.from("tool_operation_history").delete().eq("id", id), 1500);
+      if (deleted && !deleted.error) setPendingDeletes(getPendingDeletes().filter(value => value !== id));
+    }
   }
   for (const item of local.slice(0, 200)) {
     if (item.dirtyTitle && item.remote) void syncHistoryTitle(item).catch(() => false);
@@ -208,9 +217,11 @@ export async function deleteToolHistory(id: string) {
   const sessionResult = await withTimeout(supabase.auth.getSession(), 1200);
   if (!sessionResult?.data.session) return;
   const rowResult = await withTimeout(supabase.from("tool_operation_history").select("storage_path").eq("id", id).maybeSingle(), 1800);
-  if (rowResult?.data?.storage_path) await withTimeout(supabase.storage.from(BUCKET).remove([rowResult.data.storage_path]), 1800);
-  const deleted = await withTimeout(supabase.from("tool_operation_history").delete().eq("id", id), 1800);
-  if (deleted && !deleted.error) setPendingDeletes(getPendingDeletes().filter(value => value !== id));
+  if (rowResult?.data) {
+    if (rowResult.data.storage_path) await withTimeout(supabase.storage.from(BUCKET).remove([rowResult.data.storage_path]), 1800);
+    const deleted = await withTimeout(supabase.from("tool_operation_history").delete().eq("id", id), 1800);
+    if (deleted && !deleted.error) setPendingDeletes(getPendingDeletes().filter(value => value !== id));
+  }
 }
 
 export async function getToolHistoryBlob(item: ToolHistoryItem): Promise<Blob | null> {
