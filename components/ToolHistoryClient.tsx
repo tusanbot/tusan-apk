@@ -59,7 +59,7 @@ export default function ToolHistoryClient() {
       } else {
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = item.fileName; anchor.click();
+        anchor.href = url; anchor.download = item.fileName; document.body.appendChild(anchor); anchor.click(); anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 30000);
       }
     } catch { setError("دریافت فایل ناموفق بود؛ ممکن است فایل ابری در دسترس نباشد."); }
