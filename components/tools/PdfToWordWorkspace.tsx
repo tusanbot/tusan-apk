@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { getAppSupabase } from "@/lib/supabase/client";
-import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { useMemo, useState } from "react";
+import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableRow, TextRun, WidthType
@@ -301,40 +299,8 @@ export default function PdfToWordWorkspace() {
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
   const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
-  const [signedIn, setSignedIn] = useState(false);
-  const [canUseFontControls, setCanUseFontControls] = useState(true);
-  const [canReconstructTables, setCanReconstructTables] = useState(true);
-
-  useEffect(() => {
-    const supabase = getAppSupabase();
-    if (!supabase) return;
-    let active = true;
-    const refreshEntitlements = async () => {
-      const { data } = await supabase.auth.getSession();
-      const user = data.session?.user;
-      if (!active) return;
-      setSignedIn(Boolean(user));
-      if (!user) {
-        setCanUseFontControls(false);
-        setCanReconstructTables(false);
-        setFont("Tahoma");
-        setPreserveTables(false);
-        return;
-      }
-      const [fontAccess, tableAccess] = await Promise.all([
-        checkToolFeatureAccess("pdf-to-word.font_controls"),
-        checkToolFeatureAccess("pdf-to-word.table_reconstruction"),
-      ]);
-      if (!active) return;
-      setCanUseFontControls(fontAccess.allowed);
-      setCanReconstructTables(tableAccess.allowed);
-      setFont(fontAccess.allowed ? "B Nazanin" : "Tahoma");
-      setPreserveTables(tableAccess.allowed);
-    };
-    void refreshEntitlements();
-    const { data: authListener } = supabase.auth.onAuthStateChange(() => { void refreshEntitlements(); });
-    return () => { active = false; authListener.subscription.unsubscribe(); };
-  }, []);
+  const canUseFontControls = true;
+  const canReconstructTables = true;
 
   const totalLines = useMemo(() => pages.reduce((sum, page) => sum + page.lines.length, 0), [pages]);
 
