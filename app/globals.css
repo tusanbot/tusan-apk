@@ -1128,3 +1128,24 @@ main:has(.video-timeline-panel) video { display:block; }
   .resume-document { width:100%!important; max-width:none!important; margin:0!important; border:0!important; border-radius:0!important; box-shadow:none!important; }
   .resume-document section, .resume-document table, .resume-document tr { break-inside:avoid; page-break-inside:avoid; }
 }
+
+
+/* Richer gold identity for Tosan Plus. */
+.subscription-hero { border-color:#b88a35;background:radial-gradient(circle at 50% -18%,#c99b45 0,transparent 48%),linear-gradient(135deg,#21180b 0%,#4b3514 42%,#16140f 100%);box-shadow:0 20px 55px #98712a24,inset 0 1px #fff5d033; }
+.subscription-hero-glow { border-color:#ffe2a066;box-shadow:0 0 0 24px #f4d28a12,0 0 0 52px #f4d28a0a,0 0 55px #e6b95733; }
+.subscription-hero-icon { color:#fff0c2;background:linear-gradient(145deg,#d7ad55,#86601d 58%,#4c3511);border-color:#f8df9b;box-shadow:0 12px 32px #0005,inset 0 1px #fff8d8a6; }
+.subscription-hero h1 span { color:#ffdf91;text-shadow:0 2px 18px #e7b64c55; }
+.subscription-current { border-color:#e6c77a66;background:linear-gradient(135deg,#fff1c012,#fff1c006); }
+.subscription-benefits>div { border-color:#d6b66c66;background:linear-gradient(145deg,var(--surface),#c99b4510); }
+.subscription-benefits>div>span { color:#795416;background:linear-gradient(145deg,#fff0c7,#e9c66e);box-shadow:inset 0 1px #fff; }
+.subscription-plan-card.plus-plan { position:relative;overflow:hidden;border-color:#c49a49;background:linear-gradient(145deg,#fff5d9,#f4e3b9 34%,var(--surface) 88%);box-shadow:0 16px 38px #9a6b1b20,inset 0 1px #fff; }
+.subscription-plan-card.plus-plan:before { content:"";position:absolute;inset:0 0 auto;height:5px;background:linear-gradient(90deg,#8c5b12,#f8df92,#b78328,#fff0bd); }
+.plus-plan .subscription-plan-symbol { color:#6f4a12;background:linear-gradient(145deg,#ffeebc,#d7ad55); }
+.plus-plan .subscription-plan-tag { color:#65420e;background:linear-gradient(135deg,#fff0c0,#e4c16f); }
+.plus-plan .subscription-plan-current { color:#69480e;background:linear-gradient(135deg,#fff1c5,#e8c66f); }
+.subscription-period-card.highlighted { border-color:#bd913d;background:linear-gradient(155deg,#fff0c7,#f5e4b7 45%,var(--surface));box-shadow:0 9px 24px #a5792618; }
+.subscription-period-ribbon { color:#68450e;background:linear-gradient(135deg,#fff1c4,#dcb65d);box-shadow:0 3px 10px #9a6b1b22; }
+:root[data-theme="dark"] .subscription-hero { border-color:#8f6c2c;background:radial-gradient(circle at 50% -18%,#8d6828 0,transparent 48%),linear-gradient(135deg,#1d170c 0%,#3b2d16 45%,#11130f 100%); }
+:root[data-theme="dark"] .subscription-plan-card.plus-plan { background:linear-gradient(145deg,#47391f,#302a1d 55%,var(--surface));border-color:#8d6a2c; }
+:root[data-theme="dark"] .subscription-period-card.highlighted { background:linear-gradient(155deg,#44371e,var(--surface) 78%);border-color:#8d6a2c; }
+:root[data-theme="dark"] .subscription-benefits>div { border-color:#80612b66;background:linear-gradient(145deg,var(--surface),#b98a3312); }
