@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, Copy, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi, Settings2, X } from "lucide-react";
+import { ArrowRight, Bot, Copy, Download, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi, Settings2, X } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { VoiceRecorder } from "capacitor-voice-recorder";
