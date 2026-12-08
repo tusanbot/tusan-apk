@@ -1161,9 +1161,9 @@ main:has(.video-timeline-panel) video { display:block; }
 .plus-plan .subscription-plan-tag,.plus-plan .subscription-plan-current { color:#694400;background:linear-gradient(135deg,#fff1ad,#edc44d); }
 .subscription-period-card.highlighted { border-color:#d4a42c;background:linear-gradient(155deg,#fff5c9,#ffeb9c 45%,var(--surface)); }
 .subscription-period-ribbon { color:#694400;background:linear-gradient(135deg,#fff2ad,#e9bd42); }
-:root[data-theme="dark"] .topbar-plus { color:#ffe49a;border-color:#a47b25;background:linear-gradient(125deg,#4a3916,#6b501b 55%,#382d17); }
-:root[data-theme="dark"] .subscription-plan-card.plus-plan { background:linear-gradient(145deg,#493b1d,#382f1b 55%,var(--surface));border-color:#b78a2c; }
-:root[data-theme="dark"] .subscription-period-card.highlighted { background:linear-gradient(155deg,#493b1d,var(--surface) 78%);border-color:#b78a2c; }
+:root[data-theme="dark"] .topbar-plus { color:#ffe49a;border-color:#c49a38;background:linear-gradient(125deg,#29434a,#1c343d 55%,#142c36); }
+:root[data-theme="dark"] .subscription-plan-card.plus-plan { background:linear-gradient(145deg,#243d45,#172f39 55%,var(--surface));border-color:#c49a38; }
+:root[data-theme="dark"] .subscription-period-card.highlighted { background:linear-gradient(155deg,#243d45,var(--surface) 78%);border-color:#c49a38; }
 .tool-card-top { align-items:flex-start;gap:10px; }
 .tool-card-identity { flex:1 1 auto;min-width:0; }
 .tool-card .tool-mode { flex:0 0 auto;max-width:92px;justify-content:center;white-space:nowrap;position:static; }
