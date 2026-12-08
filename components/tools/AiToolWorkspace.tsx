@@ -246,8 +246,13 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       return;
     }
     setBusy(true); setNotice(""); setOutput("");
-    try { await transcribeAudioBlob(file, file.name, false); }
-    catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
+    try {
+      const text = await transcribeAudioBlob(file, file.name, false);
+      if (text) {
+        const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-transcription.txt", blob: new Blob([text], { type: "text/plain;charset=utf-8" }) });
+        setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+      }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
     finally { setBusy(false); }
   }
 
@@ -270,6 +275,12 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           stream.getTracks().forEach(track => track.stop());
           recorderStreamRef.current = null;
           setIsRecording(false);
+          if (liveTranscriptRef.current) {
+            try {
+              const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-live-transcription.txt", blob: new Blob([liveTranscriptRef.current], { type: "text/plain;charset=utf-8" }) });
+              setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+            } catch { setNotice("ضبط زنده متوقف شد، اما ذخیره متن نهایی ناموفق بود."); }
+          }
         }
       } else {
         if (blob.size) {
@@ -417,7 +428,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: result.contentType || "audio/mpeg" });
       setAudioUrl(URL.createObjectURL(blob));
       setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
-      if (spokenText !== normalizePersianSpeechText(input)) setNotice("متن از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد و سپس به صوت تبدیل شد.");
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech.mp3", blob });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (spokenText !== normalizePersianSpeechText(input) ? " متن نیز از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد." : ""));
       else if (!groqSpeechConfigured) setNotice("اصلاح خودکار واژگانی در دسترس نبود؛ فاصله‌گذاری و نویسه‌های فارسی پیش از تبدیل یکدست شدند. برای اصلاح هوشمند، کلید Groq را نیز در پروفایل ثبت کنید.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
     finally { setBusy(false); }
