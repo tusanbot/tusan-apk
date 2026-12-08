@@ -110,7 +110,7 @@ export default function AiProfileWorkspace() {
     setBusy(true); setNotice("");
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email: normalizedEmail, password, options: { data: { display_name: displayName.trim() } } });
+        const { data, error } = await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: `${window.location.origin}/tools/ai-profile`, data: { display_name: displayName.trim() } } });
         if (error) throw error;
         if (data.user && data.session) {
           await supabase.from("app_profiles").upsert({ user_id: data.user.id, display_name: displayName.trim() || null });
