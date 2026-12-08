@@ -20,6 +20,7 @@ type SaveHistoryInput = {
   toolTitle: string;
   fileName: string;
   blob: Blob;
+  openAfterSave?: boolean;
 };
 
 const DB_NAME = "tusan-tool-history-v1";
@@ -208,6 +209,7 @@ export async function saveOutputFile(input: SaveHistoryInput) {
       recursive: true,
     });
     try {
+      if (input.openAfterSave === false) throw new Error("skip_share");
       const { Share } = await import("@capacitor/share");
       await Share.share({
         title: input.toolTitle,
