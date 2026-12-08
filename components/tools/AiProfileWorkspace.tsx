@@ -11,7 +11,7 @@ type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; 
 
 function getAuthRedirectUrl() {
  const configuredSite = process.env.NEXT_PUBLIC_SITE_URL;
- const base = configuredSite || (Capacitor.isNativePlatform() ? "https://tusan-tools-preview.pages.dev" : window.location.origin);
+ const base = configuredSite || (Capacitor.isNativePlatform() ? "https://preview.tusan-tools-preview.pages.dev" : window.location.origin);
  return new URL("/tools/ai-profile", base).toString();
 }
 
