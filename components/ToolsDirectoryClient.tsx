@@ -100,7 +100,7 @@ export default function ToolsDirectoryClient() {
                   
                 </div>
                 <h3>{tool.title}</h3><p>{tool.description}</p>
-                <div className="tool-card-bottom"><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
+                <div className="tool-card-bottom"><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
                 {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
               </Link>;
             })}</div>
