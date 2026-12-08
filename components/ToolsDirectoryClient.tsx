@@ -100,7 +100,7 @@ export default function ToolsDirectoryClient() {
                   
                 </div>
                 <h3>{tool.title}</h3><p>{tool.description}</p>
-                <div className="tool-card-bottom"><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
+                <div className="tool-card-bottom"><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
                 {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
               </Link>;
             })}</div>
@@ -114,7 +114,7 @@ export default function ToolsDirectoryClient() {
       return <Link key={tool.id} href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
         <div className="tool-card-top"><div className="tool-card-identity"><ToolIcon toolId={tool.id} mode={tool.mode}/><span className="tool-family-label"><Icon size={12}/>{familyLabel}</span></div><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span></div>
         <h3>{tool.title}</h3><p>{tool.description}</p>
-        <div className="tool-card-bottom"><span className="tool-group-label">{family==="media"?"پردازش رسانه":tool.group}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
+        <div className="tool-card-bottom"><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
         {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
       </Link>;
     })}</div>) : <div className="empty-search"><Search size={28}/><strong>ابزاری با این فیلترها پیدا نشد</strong><span>عبارت جست‌وجو یا وضعیت انتخاب‌شده را تغییر بده.</span><button onClick={resetFilters}>نمایش همه ابزارها</button></div>}
