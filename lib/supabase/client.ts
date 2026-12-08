@@ -11,7 +11,7 @@ export function getAppSupabase(): SupabaseClient | null {
   if (!client) {
     client = createClient(url, key, {
       auth: {
-        storage: typeof window === "undefined" ? undefined : window.sessionStorage,
+        storage: typeof window === "undefined" ? undefined : window.localStorage,
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: true,
