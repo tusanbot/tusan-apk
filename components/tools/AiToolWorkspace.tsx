@@ -382,8 +382,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
         const mimeType = value.mimeType || "audio/mp4";
         const ext = mimeType.includes("webm") ? "webm" : mimeType.includes("wav") ? "wav" : "m4a";
-        setFile(new File([bytes], "recording." + ext, { type: mimeType }));
-        setNotice("ضبط صدا با موفقیت ذخیره شد؛ برای تبدیل آن به متن، دکمه تبدیل را بزنید.");
+        const recordedBlob = new Blob([bytes], { type: mimeType });
+        setFile(new File([recordedBlob], "recording." + ext, { type: mimeType }));
+        const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-recording." + ext, blob: recordedBlob, openAfterSave: false });
+        setNotice("ضبط صدا ذخیره شد. " + saved.message + " مسیر ذخیره‌سازی: " + saved.location + " برای تبدیل به متن، دکمه تبدیل را بزنید.");
       } catch {
         setNotice("دریافت فایل ضبط‌شده ناموفق بود؛ دوباره ضبط کنید.");
       } finally {
