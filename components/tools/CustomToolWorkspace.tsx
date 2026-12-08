@@ -257,8 +257,8 @@ export default function CustomToolWorkspace({ tool, embedded = false }: { tool: 
         const label = values[i].length > 90 ? values[i].slice(0, 87) + "..." : values[i];
         pdf.setFontSize(9); pdf.text(pdf.splitTextToSize(label, 165), 105, 170, { align: "center" });
       }
-      pdf.save("tusan-qr-batch.pdf");
-      setNotice("فایل PDF شامل " + fa(values.length) + " کد QR ساخته شد.");
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-qr-batch.pdf", blob: pdf.output("blob") });
+      setNotice("فایل PDF شامل " + fa(values.length) + " کد QR ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } catch { setNotice("ساخت گروهی QR ناموفق بود؛ ورودی‌ها را بررسی کنید."); }
   }
 
@@ -498,16 +498,9 @@ export default function CustomToolWorkspace({ tool, embedded = false }: { tool: 
       ];
       const blob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
       if (!(await consumeResumeQuota())) return;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx";
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob });
       setResumeCustomizerOpen(false);
-      setNotice("فایل Word رزومه ساخته شد.");
+      setNotice("فایل Word رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } catch {
       setNotice("ساخت فایل Word ناموفق بود؛ دوباره تلاش کنید.");
     }
