@@ -90,6 +90,9 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [skills, setSkills] = useState("");
   const [courses, setCourses] = useState("");
   const [languages, setLanguages] = useState("");
+  const [projects, setProjects] = useState("");
+  const [achievements, setAchievements] = useState("");
+  const [interests, setInterests] = useState("");
   type ResumeLevel = { id: number; name: string; level: number };
   const [resumePhoto, setResumePhoto] = useState("");
   const [resumeSkills, setResumeSkills] = useState<ResumeLevel[]>([{ id: 1, name: "", level: 70 }]);
@@ -441,7 +444,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       const { Document, Packer, Paragraph, HeadingLevel, ImageRun } = await import("docx");
       const sectionRows: [string, string][] = [
         ["خلاصه حرفه‌ای", summary], ["سوابق شغلی", experience], ["تحصیلات", education],
-        ["دوره‌ها و گواهی‌نامه‌ها", courses]
+        ["دوره‌ها و گواهی‌نامه‌ها", courses], ["پروژه‌ها", projects], ["دستاوردها", achievements], ["علایق و فعالیت‌ها", interests]
       ];
       const children = [
         ...(resumePhoto ? [new Paragraph({ children: [new ImageRun({
@@ -495,7 +498,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       setNotice("برای ذخیره پروفایل، نام پروفایل و نام صاحب رزومه را وارد کنید.");
       return;
     }
-    const data = { fullName, jobTitle, phone, email, city, summary, experience, education, skills, courses, languages, website, resumePhoto, resumeSkills, resumeLanguages };
+    const data = { fullName, jobTitle, phone, email, city, summary, experience, education, skills, courses, languages, projects, achievements, interests, website, resumePhoto, resumeSkills, resumeLanguages };
     const next = [...savedResumeProfiles.filter(item => item.name !== name), { name, data }];
     try {
       localStorage.setItem("tusan-resume-profiles-v1", JSON.stringify(next));
@@ -509,7 +512,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     setFullName(String(d.fullName ?? "")); setJobTitle(String(d.jobTitle ?? ""));
     setPhone(String(d.phone ?? "")); setEmail(String(d.email ?? "")); setCity(String(d.city ?? ""));
     setSummary(String(d.summary ?? "")); setExperience(String(d.experience ?? "")); setEducation(String(d.education ?? ""));
-    setSkills(String(d.skills ?? "")); setCourses(String(d.courses ?? "")); setLanguages(String(d.languages ?? ""));
+    setSkills(String(d.skills ?? "")); setCourses(String(d.courses ?? "")); setLanguages(String(d.languages ?? "")); setProjects(String(d.projects ?? "")); setAchievements(String(d.achievements ?? "")); setInterests(String(d.interests ?? ""));
     setWebsite(String(d.website ?? "")); setResumePhoto(String(d.resumePhoto ?? ""));
     if (Array.isArray(d.resumeSkills)) setResumeSkills(d.resumeSkills as ResumeLevel[]);
     if (Array.isArray(d.resumeLanguages)) setResumeLanguages(d.resumeLanguages as ResumeLevel[]);
@@ -549,7 +552,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     setDraftSnapshot({
       seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceLogo,invoiceSeal,invoiceSignature,sellerProfileName,
       fullName,jobTitle,phone,email,city,summary,experience,education,skills,courses,languages,website,
-      resumePhoto,resumeSkills,resumeLanguages,resumeProfileName,
+      resumePhoto,resumeSkills,resumeLanguages,resumeProfileName,projects,achievements,interests,
       candidate,school,grade,slogan,promises,campaignContact,planTitle,planStart,planEnd,lessons,
       formTitle,formDescription,formFields,formResponses,nextField,category,fromUnit,toUnit,amount,
       loanAmount,loanRate,loanMonths,coursesRows,scale,birthDate,qrType,qrValue,qrExtra,qrImage
@@ -560,7 +563,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       const d=draftSnapshot;
       setSeller(d.seller as string);setBuyer(d.buyer as string);setSellerInfo(d.sellerInfo as string);setBuyerInfo(d.buyerInfo as string);setInvoiceNo(d.invoiceNo as string);setInvoiceDate(d.invoiceDate as string);setLines(d.lines as Line[]);setVat(d.vat as string);setDiscount(d.discount as string);setPayment(d.payment as string);setInvoiceLogo(d.invoiceLogo as string);setInvoiceSeal(d.invoiceSeal as string);setInvoiceSignature(d.invoiceSignature as string);setSellerProfileName(d.sellerProfileName as string);
       setFullName(d.fullName as string);setJobTitle(d.jobTitle as string);setPhone(d.phone as string);setEmail(d.email as string);setCity(d.city as string);setSummary(d.summary as string);setExperience(d.experience as string);setEducation(d.education as string);setSkills(d.skills as string);setCourses(d.courses as string);setLanguages(d.languages as string);setWebsite(d.website as string);
-      setResumePhoto(d.resumePhoto as string);setResumeSkills(d.resumeSkills as ResumeLevel[]);setResumeLanguages(d.resumeLanguages as ResumeLevel[]);setResumeProfileName(d.resumeProfileName as string);
+      setResumePhoto(d.resumePhoto as string);setResumeSkills(d.resumeSkills as ResumeLevel[]);setResumeLanguages(d.resumeLanguages as ResumeLevel[]);setResumeProfileName(d.resumeProfileName as string);setProjects(d.projects as string);setAchievements(d.achievements as string);setInterests(d.interests as string);
       setCandidate(d.candidate as string);setSchool(d.school as string);setGrade(d.grade as string);setSlogan(d.slogan as string);setPromises(d.promises as string);setCampaignContact(d.campaignContact as string);setPlanTitle(d.planTitle as string);setPlanStart(d.planStart as string);setPlanEnd(d.planEnd as string);setLessons(d.lessons as Lesson[]);
       setFormTitle(d.formTitle as string);setFormDescription(d.formDescription as string);setFormFields(d.formFields as FormField[]);setFormResponses(d.formResponses as Record<number,string>);setNextField(d.nextField as number);setCategory(d.category as string);setFromUnit(d.fromUnit as string);setToUnit(d.toUnit as string);setAmount(d.amount as string);
       setLoanAmount(d.loanAmount as string);setLoanRate(d.loanRate as string);setLoanMonths(d.loanMonths as string);setCoursesRows(d.coursesRows as {name:string;grade:string;credits:string}[]);setScale(d.scale as string);setBirthDate(d.birthDate as string);setQrType(d.qrType as string);setQrValue(d.qrValue as string);setQrExtra(d.qrExtra as string);setQrImage(d.qrImage as string);
@@ -600,6 +603,9 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
           <Area label="سوابق شغلی (هر تجربه در یک خط یا چند خط)" value={experience} onChange={setExperience}/>
           <Area label="تحصیلات" value={education} onChange={setEducation}/>
           <Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/>
+          <Area label="پروژه‌ها و نمونه‌کارها" value={projects} onChange={setProjects}/>
+          <Area label="دستاوردها و افتخارات" value={achievements} onChange={setAchievements}/>
+          <Area label="علایق و فعالیت‌های تکمیلی" value={interests} onChange={setInterests}/>
         </div></Section>
 
         <Section onOpen={captureDraft} onClose={closeDraft} title="مهارت‌ها و میزان تسلط"><div className="space-y-3">
@@ -633,8 +639,9 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
           <div className="mt-5 grid gap-2 sm:grid-cols-3">
             {([["classic","کلاسیک","ساده و رسمی",false],["minimal","مینیمال","خلوت و خوانا",false],["hero","Hero","سربرگ تصویری و برجسته",true],["sidebar","Sidebar","ستون کناری رنگی",true],["gradient","Gradient","سربرگ گرادیانی",true],["striped","جدول هاشور‌دار","ردیف‌های یکی‌درمیان",true]] as [string,string,string,boolean][]).map(([id,label,description,premium])=><button key={id} type="button" onClick={()=>{if(premium&&!featureAccess["resume.premium_templates"]){setNotice("این قالب حرفه‌ای ویژه توسن پلاس است.");return;}setResumeTemplate(id as typeof resumeTemplate)}} className={"rounded-2xl border p-3 text-right "+(resumeTemplate===id?"border-[var(--primary)] bg-[var(--surface-muted)] ring-2 ring-[var(--primary)]":"border-[var(--border)]")}><div className="flex items-center justify-between gap-2"><strong className="text-sm">{label}</strong>{premium?<span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800">پلاس</span>:<span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800">رایگان</span>}</div><p className="mt-2 text-xs text-[var(--text-muted)]">{description}</p></button>)}
           </div>
+          {!featureAccess["resume.premium_templates"]&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">قالب‌های Hero، Sidebar، Gradient و جدول هاشور‌دار در توسن پلاس فعال می‌شوند. <Link href="/subscription" className="font-black underline">مشاهده توسن پلاس</Link></p>}
           <div className="mt-5 rounded-2xl border border-[var(--border)] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">رنگ‌بندی</strong>{!featureAccess["resume.custom_colors"]&&<span className="text-[10px] text-[var(--text-muted)]">پالت‌های ویژه برای توسن پلاس</span>}</div><div className="mt-3 flex flex-wrap gap-3">{[["سبز", "#0f766e",false],["آبی","#1d4ed8",false],["بنفش","#7c3aed",false],["ذغالی","#334155",false],["زرشکی","#be123c",true],["نارنجی","#c2410c",true],["طلایی","#a16207",true],["فیروزه‌ای","#0e7490",true],["نیلی","#4f46e5",true]].map(([label,color,premium])=><button key={color as string} type="button" aria-label={"رنگ "+label} title={label as string} onClick={()=>{if(premium&&!featureAccess["resume.custom_colors"]){setNotice("این پالت رنگ ویژه توسن پلاس است.");return;}setResumeAccent(color as string)}} className={"h-10 w-10 rounded-full border-4 "+(resumeAccent===color?"border-slate-900 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color as string}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-4 flex items-center gap-3 text-sm font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-10 w-14 rounded-lg border border-[var(--border)] bg-transparent"/></label>}</div>
-          <div className="mt-5 rounded-2xl bg-[var(--surface-muted)] p-3"><strong className="text-sm">پیش‌نمایش زنده</strong><p className="mt-1 text-xs text-[var(--text-muted)]">پیش‌نمایش رزومه در بلافاصله پس از این بخش نمایش داده می‌شود و با هر انتخاب تغییر می‌کند.</p></div>
+          <div className="mt-5 rounded-2xl bg-[var(--surface-muted)] p-3"><strong className="text-sm">پیش‌نمایش زنده</strong><p className="mt-1 text-xs text-[var(--text-muted)]">پیش‌نمایش رزومه بلافاصله پس از این بخش نمایش داده می‌شود و با هر انتخاب تغییر می‌کند.</p></div>
           <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF / چاپ</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
           <p className="mt-3 text-center text-[11px] leading-6 text-[var(--text-muted)]">قالب‌های Hero، Sidebar، Gradient و جدول هاشور‌دار و پالت‌های ویژه برای مشترکان توسن پلاس هستند. سهمیه ساخت رزومه پس از انتخاب دریافت ثبت می‌شود.</p>
         </section>
@@ -654,7 +661,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
               {resumeLanguages.filter(x=>x.name.trim()).map(item=><div key={item.id} className="mt-3"><div className="flex justify-between gap-2 text-xs"><span>{item.name}</span><span>{item.level}٪</span></div><div className="mt-1 h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{width:item.level+"%"}}/></div></div>)}
             </aside>
             <main className="space-y-5 p-7">
-              {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses]].filter(([,v])=>String(v).trim()).map(([heading,value])=><section key={String(heading)}><h2 className="mb-2 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
+              {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses],["پروژه‌ها و نمونه‌کارها",projects],["دستاوردها و افتخارات",achievements],["علایق و فعالیت‌های تکمیلی",interests]].filter(([,v])=>String(v).trim()).map(([heading,value])=><section key={String(heading)}><h2 className="mb-2 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
             </main>
           </div> : <>
             <header className="flex items-center gap-5 p-7" style={resumeTemplate==="hero"?{background:resumeAccent,color:"#fff"}:resumeTemplate==="gradient"?{background:"linear-gradient(120deg,"+resumeAccent+",#101d35)",color:"#fff"}:{borderTop:"7px solid "+resumeAccent}}>
