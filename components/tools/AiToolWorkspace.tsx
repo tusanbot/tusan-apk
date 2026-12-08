@@ -90,13 +90,13 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         setDitfaSpeechConfigured(ditfaConfigured);
         const configured = tool.id === "speech-to-text" ? groqConfigured : ditfaConfigured;
         setSpeechProvider(tool.id === "speech-to-text" && groqConfigured ? "groq" : tool.id === "text-to-speech-ai" && ditfaConfigured ? "ditfa" : "");
-        if (tool.id === "text-to-speech-ai" && groqConfigured) {
+        if (groqConfigured) {
           try {
             const modelResult = await supabase.functions.invoke("ai-gateway", { body: { action: "models" } });
             const available = Array.isArray((modelResult.data as Result | null)?.models) ? (modelResult.data as Result).models ?? [] : [];
             const firstChat = available.find(id => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
             if (active && firstChat) { setModels(available); setModel(firstChat); }
-            else if (active) setNotice("اصلاح هوشمند متن به مدل Groq دسترسی پیدا نکرد؛ تبدیل صوت همچنان با متن یکدست‌شده ادامه می‌یابد.");
+            else if (active) setNotice("مدل اصلاح املایی Groq در دسترس نیست؛ تبدیل گفتار یا صوت با اصلاح فاصله‌گذاری پایه ادامه می‌یابد.");
           } catch {
             if (active) setNotice("مدل اصلاح املایی Groq در دسترس نیست؛ تبدیل صوت با اصلاح فاصله‌گذاری پایه انجام می‌شود.");
           }
