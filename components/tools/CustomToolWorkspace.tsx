@@ -515,8 +515,11 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     setSummary(String(d.summary ?? "")); setExperience(String(d.experience ?? "")); setEducation(String(d.education ?? ""));
     setSkills(String(d.skills ?? "")); setCourses(String(d.courses ?? "")); setLanguages(String(d.languages ?? "")); setProjects(String(d.projects ?? "")); setAchievements(String(d.achievements ?? "")); setInterests(String(d.interests ?? ""));
     setWebsite(String(d.website ?? "")); setResumePhoto(String(d.resumePhoto ?? ""));
-    if (Array.isArray(d.resumeSkills)) setResumeSkills(d.resumeSkills as ResumeLevel[]);
-    if (Array.isArray(d.resumeLanguages)) setResumeLanguages(d.resumeLanguages as ResumeLevel[]);
+    const loadedSkills = Array.isArray(d.resumeSkills) ? d.resumeSkills as ResumeLevel[] : [];
+    const loadedLanguages = Array.isArray(d.resumeLanguages) ? d.resumeLanguages as ResumeLevel[] : [];
+    setResumeSkills(loadedSkills);
+    setResumeLanguages(loadedLanguages);
+    setNextResumeLevelId(Math.max(0, ...loadedSkills.map(item => item.id), ...loadedLanguages.map(item => item.id)) + 1);
     setNotice("پروفایل رزومه بارگذاری شد.");
   }
 
