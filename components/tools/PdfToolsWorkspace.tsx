@@ -6,6 +6,7 @@ import { PDFDocument, PDFName } from "pdf-lib";
 import { jsPDF } from "jspdf";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import { detectPaperQuad, enhanceScannedCanvas, warpPaperToA4, type ScanPreset, type PaperQuad } from "@/lib/pdf-scan-enhancer";
+import { saveOutputFile } from "@/lib/tool-history";
 import { Download, FileText, Image as ImageIcon, Loader2, RotateCcw, ShieldCheck, Trash2, Upload, ChevronRight, ChevronLeft, Crop, SlidersHorizontal, ScanText, Check, X, WandSparkles, Sun, Contrast, Type, Palette, Moon } from "lucide-react";
 import { createWorker } from "tesseract.js";
 
@@ -15,7 +16,7 @@ const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const size=(n:number)=>n<1024?(n+" بایت"):n<1048576?((n/1024).toFixed(1)+" کیلوبایت"):((n/1048576).toFixed(2)+" مگابایت");
 const getMode=(path:string):Mode=>path.endsWith("/merge-pdf")?"merge":path.endsWith("/split-pdf")?"split":path.endsWith("/compress-pdf")?"compress":path.endsWith("/image-to-pdf")?"image-to-pdf":path.endsWith("/pdf-to-image")?"pdf-to-image":path.endsWith("/highlight-pdf")?"highlight":path.endsWith("/remove-watermark")?"remove-watermark":"manager";
 async function loadPdfJs(){const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs",import.meta.url).toString();return pdfjs;}
-function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000);}
+function download(blob:Blob,name:string,openAfterSave=true){void saveOutputFile({toolId:"pdf-manager",toolTitle:"مدیریت PDF",fileName:name,blob,openAfterSave}).catch(()=>undefined);}
 function readImage(file:File):Promise<{data:string;width:number;height:number;type:string}>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("خواندن تصویر ناموفق بود."));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error("فایل تصویر معتبر نیست."));img.onload=()=>resolve({data:String(reader.result),width:img.naturalWidth,height:img.naturalHeight,type:file.type});img.src=String(reader.result)};reader.readAsDataURL(file)});}
 function normalizedQuad(q:PaperQuad,w:number,h:number):PaperQuad{return {tl:{x:q.tl.x/w,y:q.tl.y/h},tr:{x:q.tr.x/w,y:q.tr.y/h},br:{x:q.br.x/w,y:q.br.y/h},bl:{x:q.bl.x/w,y:q.bl.y/h}};}
 function scaledQuad(q:PaperQuad,w:number,h:number):PaperQuad{return {tl:{x:q.tl.x*w,y:q.tl.y*h},tr:{x:q.tr.x*w,y:q.tr.y*h},br:{x:q.br.x*w,y:q.br.y*h},bl:{x:q.bl.x*w,y:q.bl.y*h}};}
@@ -245,7 +246,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
       ?await consumeToolUsageBundle("pdf-scan-enhancer",[{metricCode:"files",units:outputs.length},{metricCode:"pages",units:totalPages}])
       :await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:outputs.length}]);
     if(!quota.allowed)throw new Error(quotaErrorMessage(quota,mode==="highlight"?"بهبود اسکن PDF":"فشرده‌سازی PDF"));
-    outputs.forEach(item=>download(item.blob,item.name));
+    outputs.forEach(item=>download(item.blob,item.name,false));
     setMessage(mode==="highlight"?fa(outputs.length)+" فایل و "+fa(totalPages)+" صفحه با تنظیمات اسکن پردازش شد. خروجی تصویری است و متن آن مانند PDF اصلی قابل انتخاب نیست.":"فشرده‌سازی "+fa(outputs.length)+" فایل PDF انجام شد.");
    }else if(mode==="remove-watermark"){
     const source=await PDFDocument.load(await files[0].file.arrayBuffer());let removed=0;
