@@ -198,6 +198,10 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
   return [...localById.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+export async function cacheToolHistoryItem(item: ToolHistoryItem, blob: Blob) {
+  await localRequest("readwrite", store => store.put({ ...item, blob }));
+}
+
 export async function renameToolHistory(id: string, title: string) {
   const items = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => []);
   const current = items.find(item => item.id === id);
@@ -208,6 +212,17 @@ export async function renameToolHistory(id: string, title: string) {
 }
 
 export async function deleteToolHistory(id: string) {
+  const localItems = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => []);
+  const localItem = localItems.find(item => item.id === id);
+  if (localItem && typeof navigator !== "undefined") {
+    try {
+      const { Capacitor } = await import("@capacitor/core");
+      if (Capacitor.isNativePlatform()) {
+        const { Filesystem, Directory } = await import("@capacitor/filesystem");
+        await Filesystem.deleteFile({ path: "Tosan/" + localItem.fileName, directory: Directory.Documents });
+      }
+    } catch { /* The history entry can still be removed if the device file is already missing. */ }
+  }
   const pending = getPendingDeletes();
   if (!pending.includes(id)) setPendingDeletes([...pending, id]);
   await localRequest("readwrite", store => store.delete(id)).catch(() => undefined);
