@@ -57,10 +57,10 @@ async function localRequest<T>(mode: IDBTransactionMode, action: (store: IDBObje
   });
 }
 
-function withTimeout<T>(promise: Promise<T>, milliseconds: number): Promise<T | null> {
+function withTimeout<T>(promise: PromiseLike<T>, milliseconds: number): Promise<T | null> {
   return new Promise(resolve => {
     const timer = window.setTimeout(() => resolve(null), milliseconds);
-    promise.then(value => { window.clearTimeout(timer); resolve(value); }, () => { window.clearTimeout(timer); resolve(null); });
+    Promise.resolve(promise).then(value => { window.clearTimeout(timer); resolve(value); }, () => { window.clearTimeout(timer); resolve(null); });
   });
 }
 
