@@ -67,6 +67,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const recorderChunksRef = useRef<Blob[]>([]);
   const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveTranscriptRef = useRef("");
+  const transcriptionCorrectedRef = useRef(false);
   const [modelSettingsOpen,setModelSettingsOpen]=useState(false);
   const [savedModel,setSavedModel]=useState("");
   function openModelSettings(){setSavedModel(model);setModelSettingsOpen(true)}
@@ -232,7 +233,30 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
     const result = (data ?? {}) as Result;
     if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
-    const text = (result.text ?? "").trim();
+    const rawText = (result.text ?? "").trim();
+    let text = normalizePersianSpeechText(rawText);
+    if (text && groqSpeechConfigured && model) {
+      try {
+        const correction = await supabase.functions.invoke("ai-gateway", {
+          body: {
+            action: "chat",
+            model,
+            temperature: 0.1,
+            maxTokens: Math.min(1800, Math.max(300, text.length * 2)),
+            messages: [
+              { role: "system", content: "متن زیر خروجی تبدیل گفتار فارسی به نوشتار است. غلط‌های املایی، فاصله‌های اشتباه بین حروف و واژه‌ها، نیم‌فاصله و نشانه‌گذاری را اصلاح کن. واژه‌های به‌هم‌چسبیده را درست جدا کن. معنی، نام اشخاص و مکان‌ها، اعداد و محتوای گفته‌شده را تغییر نده و چیزی از خودت اضافه نکن. فقط متن اصلاح‌شده را برگردان." },
+              { role: "user", content: text }
+            ]
+          },
+        });
+        const corrected = (correction.data as Result | null)?.content?.trim();
+        if (!correction.error && corrected) {
+          const normalized = normalizePersianSpeechText(corrected);
+          if (normalized !== text) transcriptionCorrectedRef.current = true;
+          text = normalized;
+        }
+      } catch { /* Keep the normalized Whisper transcript if correction is unavailable. */ }
+    }
     if (text) {
       if (append) {
         liveTranscriptRef.current = [liveTranscriptRef.current, text].filter(Boolean).join(" ").trim();
@@ -250,12 +274,12 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       setNotice("فرمت مجاز: WAV، MP3، M4A، OGG، WEBM، FLAC یا MP4؛ حداکثر حجم ۲۴ مگابایت.");
       return;
     }
-    setBusy(true); setNotice(""); setOutput("");
+    setBusy(true); setNotice(""); setOutput(""); transcriptionCorrectedRef.current = false;
     try {
       const text = await transcribeAudioBlob(file, file.name, false);
       if (text) {
         const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-transcription.txt", blob: new Blob([text], { type: "text/plain;charset=utf-8" }) });
-        setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+        setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (transcriptionCorrectedRef.current ? " متن از نظر املا، فاصله‌گذاری و نیم‌فاصله اصلاح شد." : ""));
       }
     } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
     finally { setBusy(false); }
@@ -283,7 +307,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           if (liveTranscriptRef.current) {
             try {
               const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-live-transcription.txt", blob: new Blob([liveTranscriptRef.current], { type: "text/plain;charset=utf-8" }) });
-              setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+              setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (transcriptionCorrectedRef.current ? " متن زنده نیز از نظر املا و فاصله‌گذاری اصلاح شد." : ""));
             } catch { setNotice("ضبط زنده متوقف شد، اما ذخیره متن نهایی ناموفق بود."); }
           }
         }
