@@ -235,6 +235,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
     const rawText = (result.text ?? "").trim();
     let text = normalizePersianSpeechText(rawText);
+    if (rawText !== text) transcriptionCorrectedRef.current = true;
     if (text && groqSpeechConfigured && model) {
       try {
         const correction = await supabase.functions.invoke("ai-gateway", {
