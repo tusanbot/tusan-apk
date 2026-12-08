@@ -6,6 +6,7 @@ import { ArrowRight, Bot, Copy, FileAudio, LoaderCircle, Mic, Play, Sparkles, Up
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { VoiceRecorder } from "capacitor-voice-recorder";
+import { saveOutputFile } from "@/lib/tool-history";
 
 type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; groq?: { configured?: boolean }; ditfaSpeech?: { configured?: boolean }; };
 
@@ -368,6 +369,23 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     } catch { setNotice("کپی خودکار در این مرورگر در دسترس نیست؛ متن پاسخ را انتخاب و کپی کنید."); }
   }
 
+  async function saveAudioOutput() {
+    if (!audioUrl) return;
+    try {
+      const blob = await (await fetch(audioUrl)).blob();
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech.mp3", blob });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setNotice("ذخیره فایل صوتی ناموفق بود."); }
+  }
+
+  async function saveTextOutput() {
+    if (!output) return;
+    try {
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: isStt ? "tusan-transcription.txt" : "tusan-ai-output.txt", blob: new Blob([output], { type: "text/plain;charset=utf-8" }) });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setNotice("ذخیره متن خروجی ناموفق بود."); }
+  }
+
   async function synthesize() {
     if (!supabase || !input.trim() || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
@@ -449,8 +467,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       {output && <div className="ai-output-card overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-muted)] p-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><Bot size={19}/></span><div><h2 className="text-sm font-black">پاسخ هوش مصنوعی</h2><p className="text-[10px] text-[var(--text-muted)]">{output.length.toLocaleString("fa-IR")} نویسه</p></div></div><span className="rounded-full bg-[var(--success)]/10 px-3 py-1 text-[10px] font-bold text-[var(--success)]">آماده</span></div>
         <div className="ai-output-content p-4"><p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-8">{output}</p></div>
-        {audioUrl && <div className="space-y-3 border-t border-[var(--border)] p-4"><audio controls src={audioUrl} className="w-full"/><a href={audioUrl} download="tusan-speech.mp3" className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</a></div>}
-        <div className="flex justify-end border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void copyOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
+        {audioUrl && <div className="space-y-3 border-t border-[var(--border)] p-4"><audio controls src={audioUrl} className="w-full"/><button type="button" onClick={()=>void saveAudioOutput()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</button></div>}
+        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void saveTextOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Download size={15}/>ذخیره متن</button><button type="button" onClick={()=>void copyOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
       </div>}
     </section>
     <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isStt ? "تبدیل گفتار با Groq Whisper و کلید شخصی شما انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : isTts ? "تبدیل متن به صوت فارسی از طریق Ditfa انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>
