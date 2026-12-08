@@ -499,7 +499,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       setNotice("برای ذخیره پروفایل، نام پروفایل و نام صاحب رزومه را وارد کنید.");
       return;
     }
-    const data = { fullName, jobTitle, phone, email, city, summary, experience, education, skills, courses, languages, projects, achievements, interests, website, resumePhoto, resumeSkills, resumeLanguages };
+    const data = { fullName, jobTitle, phone, email, city, summary, experience, education, skills, courses, languages, projects, achievements, interests, website, resumePhoto, resumeSkills, resumeLanguages, resumeTemplate, resumeAccent };
     const next = [...savedResumeProfiles.filter(item => item.name !== name), { name, data }];
     try {
       localStorage.setItem("tusan-resume-profiles-v1", JSON.stringify(next));
@@ -515,6 +515,8 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     setSummary(String(d.summary ?? "")); setExperience(String(d.experience ?? "")); setEducation(String(d.education ?? ""));
     setSkills(String(d.skills ?? "")); setCourses(String(d.courses ?? "")); setLanguages(String(d.languages ?? "")); setProjects(String(d.projects ?? "")); setAchievements(String(d.achievements ?? "")); setInterests(String(d.interests ?? ""));
     setWebsite(String(d.website ?? "")); setResumePhoto(String(d.resumePhoto ?? ""));
+    if (["classic", "minimal", "hero", "sidebar", "gradient", "striped"].includes(String(d.resumeTemplate))) setResumeTemplate(d.resumeTemplate as typeof resumeTemplate);
+    if (typeof d.resumeAccent === "string" && /^#[0-9a-f]{6}$/i.test(d.resumeAccent)) setResumeAccent(d.resumeAccent);
     const loadedSkills = Array.isArray(d.resumeSkills) ? d.resumeSkills as ResumeLevel[] : [];
     const loadedLanguages = Array.isArray(d.resumeLanguages) ? d.resumeLanguages as ResumeLevel[] : [];
     setResumeSkills(loadedSkills);
@@ -556,7 +558,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     setDraftSnapshot({
       seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceLogo,invoiceSeal,invoiceSignature,sellerProfileName,
       fullName,jobTitle,phone,email,city,summary,experience,education,skills,courses,languages,website,
-      resumePhoto,resumeSkills,resumeLanguages,resumeProfileName,projects,achievements,interests,
+      resumePhoto,resumeSkills,resumeLanguages,resumeProfileName,resumeTemplate,resumeAccent,projects,achievements,interests,
       candidate,school,grade,slogan,promises,campaignContact,planTitle,planStart,planEnd,lessons,
       formTitle,formDescription,formFields,formResponses,nextField,category,fromUnit,toUnit,amount,
       loanAmount,loanRate,loanMonths,coursesRows,scale,birthDate,qrType,qrValue,qrExtra,qrImage
@@ -567,7 +569,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       const d=draftSnapshot;
       setSeller(d.seller as string);setBuyer(d.buyer as string);setSellerInfo(d.sellerInfo as string);setBuyerInfo(d.buyerInfo as string);setInvoiceNo(d.invoiceNo as string);setInvoiceDate(d.invoiceDate as string);setLines(d.lines as Line[]);setVat(d.vat as string);setDiscount(d.discount as string);setPayment(d.payment as string);setInvoiceLogo(d.invoiceLogo as string);setInvoiceSeal(d.invoiceSeal as string);setInvoiceSignature(d.invoiceSignature as string);setSellerProfileName(d.sellerProfileName as string);
       setFullName(d.fullName as string);setJobTitle(d.jobTitle as string);setPhone(d.phone as string);setEmail(d.email as string);setCity(d.city as string);setSummary(d.summary as string);setExperience(d.experience as string);setEducation(d.education as string);setSkills(d.skills as string);setCourses(d.courses as string);setLanguages(d.languages as string);setWebsite(d.website as string);
-      setResumePhoto(d.resumePhoto as string);setResumeSkills(d.resumeSkills as ResumeLevel[]);setResumeLanguages(d.resumeLanguages as ResumeLevel[]);setResumeProfileName(d.resumeProfileName as string);setProjects(d.projects as string);setAchievements(d.achievements as string);setInterests(d.interests as string);
+      setResumePhoto(d.resumePhoto as string);setResumeTemplate(d.resumeTemplate as typeof resumeTemplate);setResumeAccent(d.resumeAccent as string);setResumeSkills(d.resumeSkills as ResumeLevel[]);setResumeLanguages(d.resumeLanguages as ResumeLevel[]);setResumeProfileName(d.resumeProfileName as string);setProjects(d.projects as string);setAchievements(d.achievements as string);setInterests(d.interests as string);
       setCandidate(d.candidate as string);setSchool(d.school as string);setGrade(d.grade as string);setSlogan(d.slogan as string);setPromises(d.promises as string);setCampaignContact(d.campaignContact as string);setPlanTitle(d.planTitle as string);setPlanStart(d.planStart as string);setPlanEnd(d.planEnd as string);setLessons(d.lessons as Lesson[]);
       setFormTitle(d.formTitle as string);setFormDescription(d.formDescription as string);setFormFields(d.formFields as FormField[]);setFormResponses(d.formResponses as Record<number,string>);setNextField(d.nextField as number);setCategory(d.category as string);setFromUnit(d.fromUnit as string);setToUnit(d.toUnit as string);setAmount(d.amount as string);
       setLoanAmount(d.loanAmount as string);setLoanRate(d.loanRate as string);setLoanMonths(d.loanMonths as string);setCoursesRows(d.coursesRows as {name:string;grade:string;credits:string}[]);setScale(d.scale as string);setBirthDate(d.birthDate as string);setQrType(d.qrType as string);setQrValue(d.qrValue as string);setQrExtra(d.qrExtra as string);setQrImage(d.qrImage as string);
