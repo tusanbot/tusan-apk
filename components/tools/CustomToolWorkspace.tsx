@@ -430,8 +430,22 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
     reader.readAsDataURL(file);
   }
 
+  function canExportSelectedResumeStyle() {
+    const premiumTemplates = ["hero", "sidebar", "gradient", "striped"];
+    const premiumColors = ["#be123c", "#c2410c", "#a16207", "#0e7490", "#4f46e5"];
+    if (premiumTemplates.includes(resumeTemplate) && !featureAccess["resume.premium_templates"]) {
+      setNotice("برای اعمال و دریافت این قالب، اشتراک توسن پلاس لازم است. پیش‌نمایش آن همچنان در دسترس شماست.");
+      return false;
+    }
+    if (premiumColors.includes(resumeAccent.toLowerCase()) && !featureAccess["resume.custom_colors"]) {
+      setNotice("برای دریافت رزومه با این رنگ‌بندی، اشتراک توسن پلاس لازم است. می‌توانید رنگ را در پیش‌نمایش مشاهده کنید.");
+      return false;
+    }
+    return true;
+  }
+
   async function printResume() {
-    if (!validateResume()) return;
+    if (!validateResume() || !canExportSelectedResumeStyle()) return;
     if (!(await consumeResumeQuota())) return;
     setNotice("");
     setResumeCustomizerOpen(false);
@@ -439,7 +453,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function exportResumeDocx() {
-    if (!validateResume()) return;
+    if (!validateResume() || !canExportSelectedResumeStyle()) return;
     try {
       const { Document, Packer, Paragraph, HeadingLevel, ImageRun } = await import("docx");
       const sectionRows: [string, string][] = [
@@ -643,11 +657,11 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
         <section aria-label="انتخاب قالب و رنگ رزومه" className="mx-auto max-w-5xl">
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-black">قالب و رنگ رزومه</h2><p className="mt-1 text-xs text-[var(--text-muted)]">انتخاب‌ها را تغییر دهید تا پیش‌نمایش زنده به‌روزرسانی شود.</p></div><button type="button" onClick={()=>setResumeCustomizerOpen(false)} className="rounded-xl border border-[var(--border)] p-2"><X size={18}/></button></div>
           <div className="mt-5 grid gap-2 sm:grid-cols-3">
-            {([["classic","کلاسیک","ساده و رسمی",false],["minimal","مینیمال","خلوت و خوانا",false],["hero","Hero","سربرگ تصویری و برجسته",true],["sidebar","Sidebar","ستون کناری رنگی",true],["gradient","Gradient","سربرگ گرادیانی",true],["striped","جدول هاشور‌دار","ردیف‌های یکی‌درمیان",true]] as [string,string,string,boolean][]).map(([id,label,description,premium])=><button key={id} type="button" onClick={()=>{if(premium&&!featureAccess["resume.premium_templates"]){setNotice("این قالب حرفه‌ای ویژه توسن پلاس است.");return;}setResumeTemplate(id as typeof resumeTemplate)}} className={"rounded-2xl border p-3 text-right "+(resumeTemplate===id?"border-[var(--primary)] bg-[var(--surface-muted)] ring-2 ring-[var(--primary)]":"border-[var(--border)]")}><div className="flex items-center justify-between gap-2"><strong className="text-sm">{label}</strong>{premium?<span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800">پلاس</span>:<span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800">رایگان</span>}</div><p className="mt-2 text-xs text-[var(--text-muted)]">{description}</p></button>)}
+            {([["classic","کلاسیک","ساده و رسمی",false],["minimal","مینیمال","خلوت و خوانا",false],["hero","Hero","سربرگ تصویری و برجسته",true],["sidebar","Sidebar","ستون کناری رنگی",true],["gradient","Gradient","سربرگ گرادیانی",true],["striped","جدول هاشور‌دار","ردیف‌های یکی‌درمیان",true]] as [string,string,string,boolean][]).map(([id,label,description,premium])=><button key={id} type="button" onClick={()=>{setResumeTemplate(id as typeof resumeTemplate);setNotice(premium&&!featureAccess["resume.premium_templates"]?"پیش‌نمایش این قالب پلاس فعال شد؛ برای اعمال و دریافت آن اشتراک لازم است.":"قالب انتخاب شد؛ پیش‌نمایش به‌روزرسانی شد.")}} className={"rounded-2xl border p-3 text-right "+(resumeTemplate===id?"border-[var(--primary)] bg-[var(--surface-muted)] ring-2 ring-[var(--primary)]":"border-[var(--border)]")}><div className="flex items-center justify-between gap-2"><strong className="text-sm">{label}</strong>{premium?<span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800">پلاس</span>:<span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800">رایگان</span>}</div><p className="mt-2 text-xs text-[var(--text-muted)]">{description}</p></button>)}
           </div>
           {!featureAccess["resume.premium_templates"]&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">قالب‌های Hero، Sidebar، Gradient و جدول هاشور‌دار در توسن پلاس فعال می‌شوند. <Link href="/subscription" className="font-black underline">مشاهده توسن پلاس</Link></p>}
-          <div className="mt-5 rounded-2xl border border-[var(--border)] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">رنگ‌بندی</strong>{!featureAccess["resume.custom_colors"]&&<span className="text-[10px] text-[var(--text-muted)]">پالت‌های ویژه برای توسن پلاس</span>}</div><div className="mt-3 flex flex-wrap gap-3">{[["سبز", "#0f766e",false],["آبی","#1d4ed8",false],["بنفش","#7c3aed",false],["ذغالی","#334155",false],["زرشکی","#be123c",true],["نارنجی","#c2410c",true],["طلایی","#a16207",true],["فیروزه‌ای","#0e7490",true],["نیلی","#4f46e5",true]].map(([label,color,premium])=><button key={color as string} type="button" aria-label={"رنگ "+label} title={label as string} onClick={()=>{if(premium&&!featureAccess["resume.custom_colors"]){setNotice("این پالت رنگ ویژه توسن پلاس است.");return;}setResumeAccent(color as string)}} className={"h-10 w-10 rounded-full border-4 "+(resumeAccent===color?"border-slate-900 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color as string}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-4 flex items-center gap-3 text-sm font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-10 w-14 rounded-lg border border-[var(--border)] bg-transparent"/></label>}</div>
-          <div className="mt-5 rounded-2xl bg-[var(--surface-muted)] p-3"><strong className="text-sm">پیش‌نمایش زنده</strong><p className="mt-1 text-xs text-[var(--text-muted)]">پیش‌نمایش رزومه بلافاصله پس از این بخش نمایش داده می‌شود و با هر انتخاب تغییر می‌کند.</p></div>
+          <div className="mt-5 rounded-2xl border border-[var(--border)] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">رنگ‌بندی</strong>{!featureAccess["resume.custom_colors"]&&<span className="text-[10px] text-[var(--text-muted)]">پالت‌های ویژه برای توسن پلاس</span>}</div><div className="mt-3 flex flex-wrap gap-3">{[["سبز", "#0f766e",false],["آبی","#1d4ed8",false],["بنفش","#7c3aed",false],["ذغالی","#334155",false],["زرشکی","#be123c",true],["نارنجی","#c2410c",true],["طلایی","#a16207",true],["فیروزه‌ای","#0e7490",true],["نیلی","#4f46e5",true]].map(([label,color,premium])=><button key={color as string} type="button" aria-label={"رنگ "+label} title={label as string} onClick={()=>{setResumeAccent(color as string);setNotice(premium&&!featureAccess["resume.custom_colors"]?"پیش‌نمایش این رنگ پلاس فعال شد؛ برای اعمال و دریافت آن اشتراک لازم است.":"رنگ رزومه تغییر کرد.")}} className={"h-10 w-10 rounded-full border-4 "+(resumeAccent===color?"border-slate-900 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color as string}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-4 flex items-center gap-3 text-sm font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-10 w-14 rounded-lg border border-[var(--border)] bg-transparent"/></label>}</div>
+          <div className="mt-5 rounded-2xl bg-[var(--surface-muted)] p-3"><strong className="text-sm">پیش‌نمایش زنده</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با انتخاب هر قالب یا رنگ، نمونه واقعی رزومه در پایین همین صفحه به‌روزرسانی می‌شود. قالب‌ها و رنگ‌های پلاس برای مشاهده آزادند؛ محدودیت فقط هنگام دریافت اعمال می‌شود.</p></div>
           <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF / چاپ</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
           <p className="mt-3 text-center text-[11px] leading-6 text-[var(--text-muted)]">قالب‌های Hero، Sidebar، Gradient و جدول هاشور‌دار و پالت‌های ویژه برای مشترکان توسن پلاس هستند. سهمیه ساخت رزومه پس از انتخاب دریافت ثبت می‌شود.</p>
         </section>
