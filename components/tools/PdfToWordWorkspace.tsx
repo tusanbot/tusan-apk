@@ -6,6 +6,7 @@ import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableRow, TextRun, WidthType
 } from "docx";
+import { saveOutputFile } from "@/lib/tool-history";
 import { FileText, Loader2, Upload, Eye, Download, RefreshCw } from "lucide-react";
 
 type ExtractedSegment = { text: string; x: number; width: number; fontSize: number; bold: boolean; fontName: string };
@@ -333,13 +334,8 @@ export default function PdfToWordWorkspace() {
         setMessage("");
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = (file?.name.replace(/\.pdf$/i, "") || "document") + ".docx";
-      anchor.click();
-      URL.revokeObjectURL(url);
-      setMessage("فایل Word ساخته شد. برای نمایش دقیق فونت انتخابی، همان فونت باید روی دستگاه مقصد نصب باشد.");
+      const saved = await saveOutputFile({ toolId: "pdf-to-word", toolTitle: "تبدیل PDF به Word", fileName: (file?.name.replace(/\.pdf$/i, "") || "document") + ".docx", blob });
+      setMessage(saved.message + " مسیر ذخیره‌سازی: " + saved.location + " برای نمایش دقیق فونت انتخابی، همان فونت باید روی دستگاه مقصد نصب باشد.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ساخت فایل Word ناموفق بود.");
       setMessage("");
