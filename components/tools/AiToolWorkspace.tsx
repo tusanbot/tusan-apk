@@ -2,11 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, Copy, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi, Settings2, X } from "lucide-react";
+import { ArrowRight, Bot, Copy, Download, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi, Settings2, X } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
+import { VoiceRecorder } from "capacitor-voice-recorder";
+import { saveOutputFile } from "@/lib/tool-history";
 
-type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; ditfaSpeech?: { configured?: boolean }; };
+type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; groq?: { configured?: boolean }; ditfaSpeech?: { configured?: boolean }; };
+
+function normalizePersianSpeechText(value: string) {
+  return value.normalize("NFC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u00a0\u2009\u202f]/g, " ").replace(/[ \t]+([،؛؟.!:])/g, "$1").replace(/([،؛؟.!:])(?=\S)/g, "$1 ").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
 
 const instructions: Record<string, string> = {
   "official-letter-ai": "نقش کارشناس مکاتبات اداری فارسی را داری. بر اساس اطلاعات کاربر نامه‌ای رسمی، دقیق، مؤدبانه و آماده استفاده بنویس. اگر اطلاعات ضروری کم است، با جای‌خالی مشخص کن و چیزی را جعل نکن.",
@@ -53,6 +59,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [speechProvider, setSpeechProvider] = useState<"ditfa" | "groq" | "">("");
   const [groqSpeechConfigured, setGroqSpeechConfigured] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [nativeRecording, setNativeRecording] = useState(false);
   const [liveMode, setLiveMode] = useState(false);
   const liveModeRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -60,6 +67,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const recorderChunksRef = useRef<Blob[]>([]);
   const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveTranscriptRef = useRef("");
+  const transcriptionCorrectedRef = useRef(false);
   const [modelSettingsOpen,setModelSettingsOpen]=useState(false);
   const [savedModel,setSavedModel]=useState("");
   function openModelSettings(){setSavedModel(model);setModelSettingsOpen(true)}
@@ -73,15 +81,26 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     let active = true;
     if (!supabase) { setNotice("اتصال به سرویس حساب کاربری پیکربندی نشده است."); return; }
     if (tool.id === "speech-to-text" || tool.id === "text-to-speech-ai") {
-      supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(({ data, error }) => {
+      supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(async ({ data, error }) => {
         if (!active) return;
         const result = (data ?? {}) as Result;
-        const groqConfigured = !error && (result as Result & { groq?: { configured?: boolean } }).groq?.configured === true;
+        const groqConfigured = !error && result.groq?.configured === true;
         const ditfaConfigured = !error && result.ditfaSpeech?.configured === true;
         setGroqSpeechConfigured(groqConfigured);
         setDitfaSpeechConfigured(ditfaConfigured);
         const configured = tool.id === "speech-to-text" ? groqConfigured : ditfaConfigured;
         setSpeechProvider(tool.id === "speech-to-text" && groqConfigured ? "groq" : tool.id === "text-to-speech-ai" && ditfaConfigured ? "ditfa" : "");
+        if (groqConfigured) {
+          try {
+            const modelResult = await supabase.functions.invoke("ai-gateway", { body: { action: "models" } });
+            const available = Array.isArray((modelResult.data as Result | null)?.models) ? (modelResult.data as Result).models ?? [] : [];
+            const firstChat = available.find(id => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
+            if (active && firstChat) { setModels(available); setModel(firstChat); }
+            else if (active) setNotice("مدل اصلاح املایی Groq در دسترس نیست؛ تبدیل گفتار یا صوت با اصلاح فاصله‌گذاری پایه ادامه می‌یابد.");
+          } catch {
+            if (active) setNotice("مدل اصلاح املایی Groq در دسترس نیست؛ تبدیل صوت با اصلاح فاصله‌گذاری پایه انجام می‌شود.");
+          }
+        }
         if (!configured) setNotice(tool.id === "speech-to-text" ? "برای استفاده از تبدیل گفتار، ابتدا کلید Groq را در پروفایل هوش مصنوعی ثبت کنید." : "برای استفاده از تبدیل متن به صوت فارسی، کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید.");
       });
       return () => { active = false; };
@@ -214,7 +233,31 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
     const result = (data ?? {}) as Result;
     if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
-    const text = (result.text ?? "").trim();
+    const rawText = (result.text ?? "").trim();
+    let text = normalizePersianSpeechText(rawText);
+    if (rawText !== text) transcriptionCorrectedRef.current = true;
+    if (text && groqSpeechConfigured && model) {
+      try {
+        const correction = await supabase.functions.invoke("ai-gateway", {
+          body: {
+            action: "chat",
+            model,
+            temperature: 0.1,
+            maxTokens: Math.min(1800, Math.max(300, text.length * 2)),
+            messages: [
+              { role: "system", content: "متن زیر خروجی تبدیل گفتار فارسی به نوشتار است. غلط‌های املایی، فاصله‌های اشتباه بین حروف و واژه‌ها، نیم‌فاصله و نشانه‌گذاری را اصلاح کن. واژه‌های به‌هم‌چسبیده را درست جدا کن. معنی، نام اشخاص و مکان‌ها، اعداد و محتوای گفته‌شده را تغییر نده و چیزی از خودت اضافه نکن. فقط متن اصلاح‌شده را برگردان." },
+              { role: "user", content: text }
+            ]
+          },
+        });
+        const corrected = (correction.data as Result | null)?.content?.trim();
+        if (!correction.error && corrected) {
+          const normalized = normalizePersianSpeechText(corrected);
+          if (normalized !== text) transcriptionCorrectedRef.current = true;
+          text = normalized;
+        }
+      } catch { /* Keep the normalized Whisper transcript if correction is unavailable. */ }
+    }
     if (text) {
       if (append) {
         liveTranscriptRef.current = [liveTranscriptRef.current, text].filter(Boolean).join(" ").trim();
@@ -232,9 +275,14 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       setNotice("فرمت مجاز: WAV، MP3، M4A، OGG، WEBM، FLAC یا MP4؛ حداکثر حجم ۲۴ مگابایت.");
       return;
     }
-    setBusy(true); setNotice(""); setOutput("");
-    try { await transcribeAudioBlob(file, file.name, false); }
-    catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
+    setBusy(true); setNotice(""); setOutput(""); transcriptionCorrectedRef.current = false;
+    try {
+      const text = await transcribeAudioBlob(file, file.name, false);
+      if (text) {
+        const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-transcription.txt", blob: new Blob([text], { type: "text/plain;charset=utf-8" }) });
+        setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (transcriptionCorrectedRef.current ? " متن از نظر املا، فاصله‌گذاری و نیم‌فاصله اصلاح شد." : ""));
+      }
+    } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
     finally { setBusy(false); }
   }
 
@@ -257,6 +305,12 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           stream.getTracks().forEach(track => track.stop());
           recorderStreamRef.current = null;
           setIsRecording(false);
+          if (liveTranscriptRef.current) {
+            try {
+              const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-live-transcription.txt", blob: new Blob([liveTranscriptRef.current], { type: "text/plain;charset=utf-8" }) });
+              setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (transcriptionCorrectedRef.current ? " متن زنده نیز از نظر املا و فاصله‌گذاری اصلاح شد." : ""));
+            } catch { setNotice("ضبط زنده متوقف شد، اما ذخیره متن نهایی ناموفق بود."); }
+          }
         }
       } else {
         if (blob.size) {
@@ -276,29 +330,70 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function startRecording(live = false) {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setNotice("ضبط صدا در این مرورگر پشتیبانی نمی‌شود. از انتخاب فایل صوتی استفاده کنید.");
-      return;
-    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      recorderStreamRef.current = stream;
+      const permission = await VoiceRecorder.requestAudioRecordingPermission();
+      if (!permission.value) {
+        setNotice("مجوز میکروفون از طریق سیستم‌عامل تأیید نشد. مجوز برنامه را در تنظیمات Android بررسی کنید.");
+        return;
+      }
       setFile(null);
       setOutput("");
-      setNotice(live ? "تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود." : "ضبط صدا شروع شد.");
-      if (live) { liveTranscriptRef.current = ""; liveModeRef.current = true; setLiveMode(true); }
+      if (!live) {
+        await VoiceRecorder.startRecording();
+        setNativeRecording(true);
+        setIsRecording(true);
+        setNotice("ضبط صدا شروع شد.");
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        setNotice("تبدیل زنده در این دستگاه پشتیبانی نمی‌شود؛ از ضبط معمولی استفاده کنید.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      recorderStreamRef.current = stream;
+      setNotice("تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود.");
+      liveTranscriptRef.current = "";
+      liveModeRef.current = true;
+      setLiveMode(true);
       setIsRecording(true);
-      createRecorder(stream, live);
+      createRecorder(stream, true);
     } catch (error) {
-      setNotice(error instanceof Error && error.name === "NotAllowedError" ? "اجازه دسترسی به میکروفون داده نشد." : "دسترسی به میکروفون ممکن نشد.");
+      const name = error instanceof Error ? error.name : "";
+      const message = error instanceof Error ? error.message : "";
+      setNotice(name === "NotAllowedError" || /MISSING_PERMISSION|PERMISSION_DENIED/i.test(message)
+        ? "مجوز میکروفون توسط Android یا مرورگر رد شد. از تنظیمات برنامه، دسترسی میکروفون را روی «هنگام استفاده از برنامه» قرار دهید و دوباره تلاش کنید."
+        : /MICROPHONE_BEING_USED|MICROPHONE_IN_USE/i.test(message)
+          ? "میکروفون در برنامه دیگری در حال استفاده است؛ آن برنامه را ببندید و دوباره تلاش کنید."
+          : "راه‌اندازی میکروفون ناموفق بود. یک‌بار مجوز را بررسی کنید و در صورت ادامه مشکل، ضبط را پس از بستن برنامه‌های تماس امتحان کنید.");
     }
   }
 
-  function stopRecording() {
+  async function stopRecording() {
     liveModeRef.current = false;
     setLiveMode(false);
     if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
     liveTimerRef.current = null;
+    if (nativeRecording) {
+      try {
+        const result = await VoiceRecorder.stopRecording();
+        const value = result.value as { recordDataBase64?: string; mimeType?: string; msDuration?: number };
+        if (!value.recordDataBase64) throw new Error("empty_recording");
+        const binary = atob(value.recordDataBase64);
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        const mimeType = value.mimeType || "audio/mp4";
+        const ext = mimeType.includes("webm") ? "webm" : mimeType.includes("wav") ? "wav" : "m4a";
+        const recordedBlob = new Blob([bytes], { type: mimeType });
+        setFile(new File([recordedBlob], "recording." + ext, { type: mimeType }));
+        const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-recording." + ext, blob: recordedBlob, openAfterSave: false });
+        setNotice("ضبط صدا ذخیره شد. " + saved.message + " مسیر ذخیره‌سازی: " + saved.location + " برای تبدیل به متن، دکمه تبدیل را بزنید.");
+      } catch {
+        setNotice("دریافت فایل ضبط‌شده ناموفق بود؛ دوباره ضبط کنید.");
+      } finally {
+        setNativeRecording(false);
+        setIsRecording(false);
+      }
+      return;
+    }
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== "inactive") recorder.stop();
     else {
@@ -317,20 +412,59 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     } catch { setNotice("کپی خودکار در این مرورگر در دسترس نیست؛ متن پاسخ را انتخاب و کپی کنید."); }
   }
 
+  async function saveAudioOutput() {
+    if (!audioUrl) return;
+    try {
+      const blob = await (await fetch(audioUrl)).blob();
+      const ext = blob.type.includes("wav") ? "wav" : blob.type.includes("ogg") ? "ogg" : blob.type.includes("mp4") ? "m4a" : "mp3";
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech." + ext, blob });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setNotice("ذخیره فایل صوتی ناموفق بود."); }
+  }
+
+  async function saveTextOutput() {
+    if (!output) return;
+    try {
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: isStt ? "tusan-transcription.txt" : "tusan-ai-output.txt", blob: new Blob([output], { type: "text/plain;charset=utf-8" }) });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setNotice("ذخیره متن خروجی ناموفق بود."); }
+  }
+
   async function synthesize() {
     if (!supabase || !input.trim() || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
+      let spokenText = normalizePersianSpeechText(input);
+      if (groqSpeechConfigured && model) {
+        const correction = await supabase.functions.invoke("ai-gateway", {
+          body: {
+            action: "chat",
+            model,
+            temperature: 0.1,
+            maxTokens: Math.min(1800, Math.max(300, spokenText.length * 2)),
+            messages: [
+              { role: "system", content: "متن فارسی زیر را فقط برای خوانش صوتی اصلاح کن: غلط‌های املایی، فاصله‌گذاری، نیم‌فاصله، نشانه‌گذاری و شکل درست واژه‌ها را اصلاح کن. معنی، نام‌ها، اعداد، لحن و محتوای متن را تغییر نده. هیچ مقدمه یا توضیحی اضافه نکن و فقط متن نهایی را برگردان." },
+              { role: "user", content: spokenText }
+            ]
+          },
+        });
+        const corrected = (correction.data as Result | null)?.content?.trim();
+        if (!correction.error && corrected) spokenText = normalizePersianSpeechText(corrected);
+      }
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
-        body: { action: "ditfa_speech", input: input.trim() },
+        body: { action: "ditfa_speech", input: spokenText },
       });
       const result = (data ?? {}) as Result;
       if (error || result.error || !result.audioBase64) throw new Error(result.error || error?.message || "تولید صوت انجام نشد.");
       const binary = atob(result.audioBase64);
       const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: result.contentType || "audio/wav" });
+      const contentType = result.contentType || "audio/mpeg";
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: contentType });
+      const ext = contentType.includes("wav") ? "wav" : contentType.includes("ogg") ? "ogg" : contentType.includes("mp4") ? "m4a" : "mp3";
       setAudioUrl(URL.createObjectURL(blob));
-      setOutput("فایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
+      setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-speech." + ext, blob });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (spokenText !== normalizePersianSpeechText(input) ? " متن نیز از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد." : !groqSpeechConfigured ? " اصلاح واژگانی خودکار فعال نیست؛ برای اصلاح هوشمند، کلید Groq را در پروفایل ثبت کنید." : ""));
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
     finally { setBusy(false); }
   }
@@ -379,8 +513,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       {output && <div className="ai-output-card overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-muted)] p-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><Bot size={19}/></span><div><h2 className="text-sm font-black">پاسخ هوش مصنوعی</h2><p className="text-[10px] text-[var(--text-muted)]">{output.length.toLocaleString("fa-IR")} نویسه</p></div></div><span className="rounded-full bg-[var(--success)]/10 px-3 py-1 text-[10px] font-bold text-[var(--success)]">آماده</span></div>
         <div className="ai-output-content p-4"><p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-8">{output}</p></div>
-        {audioUrl && <div className="space-y-3 border-t border-[var(--border)] p-4"><audio controls src={audioUrl} className="w-full"/><a href={audioUrl} download="tusan-speech.mp3" className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</a></div>}
-        <div className="flex justify-end border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void copyOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
+        {audioUrl && <div className="space-y-3 border-t border-[var(--border)] p-4"><audio controls src={audioUrl} className="w-full"/><button type="button" onClick={()=>void saveAudioOutput()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</button></div>}
+        <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-muted)] p-3"><button type="button" onClick={()=>void saveTextOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Download size={15}/>ذخیره متن</button><button type="button" onClick={()=>void copyOutput()} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold"><Copy size={15}/>کپی پاسخ</button></div>
       </div>}
     </section>
     <p className="mt-5 text-center text-xs text-[var(--text-muted)]">{isStt ? "تبدیل گفتار با Groq Whisper و کلید شخصی شما انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : isTts ? "تبدیل متن به صوت فارسی از طریق Ditfa انجام می‌شود؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود." : "مدل‌های قابل انتخاب از فهرست واقعی کلید Groq شما دریافت می‌شوند؛ کلید API در دستگاه یا این صفحه نمایش داده نمی‌شود."}</p>

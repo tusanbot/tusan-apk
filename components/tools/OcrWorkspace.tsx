@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { saveOutputFile } from "@/lib/tool-history";
 import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
@@ -22,14 +23,7 @@ function isSupportedImage(file:File){
 }
 
 function downloadBlob(blob:Blob,name:string){
-  const url=URL.createObjectURL(blob);
-  const anchor=document.createElement("a");
-  anchor.href=url;
-  anchor.download=name;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  void saveOutputFile({toolId:"image-pdf-to-text",toolTitle:"عکس و PDF به متن",fileName:name,blob}).catch(()=>undefined);
 }
 
 export default function OcrWorkspace() {

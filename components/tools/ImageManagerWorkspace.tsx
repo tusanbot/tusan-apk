@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { saveOutputFile } from "@/lib/tool-history";
 import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Settings2, X } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
@@ -106,9 +107,7 @@ export default function ImageManagerWorkspace() {
       const quota = await consumeToolUsageBundle("image-manager", [{ metricCode: "images", units: outputs.length }]);
       if (!quota.allowed) { setMessage(quotaErrorMessage(quota, "مدیریت عکس")); return; }
       for (const output of outputs) {
-        const url = URL.createObjectURL(output.blob);
-        const a = document.createElement("a"); a.href = url; a.download = output.name; a.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1200);
+        await saveOutputFile({ toolId: "image-manager", toolTitle: "مدیریت عکس", fileName: output.name, blob: output.blob, openAfterSave: false });
       }
       setMessage("پردازش و دریافت " + fa(outputs.length) + " از " + fa(items.length) + " تصویر انجام شد. حجم خروجی: " + fa(Math.round(total / 1024)) + " کیلوبایت." + (failures.length ? " موارد ناموفق: " + failures.join("؛ ") : ""));
     } catch (error) { setMessage(error instanceof Error ? error.message : "پردازش تصویر ناموفق بود."); }

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 
 const items = [
@@ -17,6 +18,15 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const pathname = usePathname();
   const {resolvedMode,update} = useAppearance();
   const dark = resolvedMode === "dark";
+  const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
+  useEffect(() => {
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{message?:string;location?:string;fileName?:string}>).detail;
+      if (detail?.message) setFileToast({ message: detail.message, location: detail.location ?? "سوابق ابزارها", fileName: detail.fileName });
+    };
+    window.addEventListener("tusan:file-saved", onSaved);
+    return () => window.removeEventListener("tusan:file-saved", onSaved);
+  }, []);
   function toggleTheme() { update("mode", dark ? "light" : "dark"); }
   return <div className="app-shell">
     <div className="app-topbar">
@@ -24,13 +34,16 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <span className="brand-mark"><Sparkles size={19} strokeWidth={2.5}/></span>
         <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
       </Link>
-      <div className="topbar-actions">\n        <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
+      <div className="topbar-actions">
+        <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
+        <Link href="/history" className="topbar-history" aria-label="سوابق ابزارها" title="سوابق ابزارها"><History size={17}/><span>سوابق</span></Link>
         <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={dark ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"} title={dark ? "حالت روشن" : "حالت تاریک"}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <Link href="/settings" className="topbar-profile" aria-label="تنظیمات ظاهر"><Settings size={16}/><span>تنظیمات</span></Link>
         <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
       </div>
     </div>
     <div className="app-content">{children}</div>
+    {fileToast && <div role="status" className="file-saved-toast"><div><strong>{fileToast.message}</strong><small>{fileToast.fileName ? fileToast.fileName + " · " : ""}{fileToast.location}</small></div><button type="button" onClick={()=>setFileToast(null)} aria-label="بستن پیام">×</button></div>}
     <nav className="bottom-nav" aria-label="ناوبری اصلی">
       {items.map(({href,label,icon:Icon,exact}) => {
         const active = exact ? pathname === href : pathname === href || pathname.startsWith(href + "/");
