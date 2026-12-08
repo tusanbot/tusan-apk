@@ -216,7 +216,9 @@ export async function saveOutputFile(input: SaveHistoryInput) {
         dialogTitle: "بازکردن یا اشتراک‌گذاری فایل",
       });
     } catch { /* The file is already saved even if the share sheet is unavailable. */ }
-    return { fileName, location: saved.uri, message: "فایل در Documents/Tosan ذخیره شد.", historyId: history.id, cloud: history.cloud };
+    const result = { fileName, location: saved.uri, message: "فایل در Documents/Tosan ذخیره شد.", historyId: history.id, cloud: history.cloud };
+    window.dispatchEvent(new CustomEvent("tusan:file-saved", { detail: result }));
+    return result;
   }
 
   const url = URL.createObjectURL(blob);
@@ -226,5 +228,7 @@ export async function saveOutputFile(input: SaveHistoryInput) {
   anchor.rel = "noopener";
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-  return { fileName, location: "پوشه دانلود مرورگر", message: "دانلود فایل آغاز شد.", historyId: history.id, cloud: history.cloud };
+  const result = { fileName, location: "پوشه دانلود مرورگر", message: "دانلود فایل آغاز شد.", historyId: history.id, cloud: history.cloud };
+  window.dispatchEvent(new CustomEvent("tusan:file-saved", { detail: result }));
+  return result;
 }
