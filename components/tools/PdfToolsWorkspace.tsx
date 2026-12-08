@@ -139,7 +139,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="highlight"||!files.length)return;
   const timer=window.setTimeout(()=>{void makeScanPreview();},280);
   return ()=>{window.clearTimeout(timer);previewToken.current++};
- },[mode,files,currentPage,rotation,fineRotation,autoCrop,manualQuad,cropTop,cropRight,cropBottom,cropLeft,backgroundStrength,textStrength,noiseReduction,scanPreset,intensityEnabled]);
+ },[mode,files,currentPage,rotation,fineRotation,autoCrop,manualQuad,cropTop,cropRight,cropBottom,cropLeft,backgroundStrength,textStrength,noiseReduction,scanPreset,intensityEnabled,canAdvancedCleanup]);
  async function run(){
   if(!files.length){setError("ابتدا فایل موردنظر را انتخاب کنید.");return;}
   setBusy(true);setError("");setMessage("در حال پردازش فایل در همین دستگاه...");setPreview([]);
