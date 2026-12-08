@@ -5,8 +5,13 @@ import Link from "next/link";
 import { ArrowRight, Bot, Copy, FileAudio, LoaderCircle, Mic, Play, Sparkles, Upload, Volume2, Wifi, Settings2, X } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
+import { VoiceRecorder } from "capacitor-voice-recorder";
 
-type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; ditfaSpeech?: { configured?: boolean }; };
+type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; groq?: { configured?: boolean }; ditfaSpeech?: { configured?: boolean }; };
+
+function normalizePersianSpeechText(value: string) {
+  return value.normalize("NFC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u00a0\u2009\u202f]/g, " ").replace(/[ \t]+([،؛؟.!:])/g, "$1").replace(/([،؛؟.!:])(?=\S)/g, "$1 ").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
 
 const instructions: Record<string, string> = {
   "official-letter-ai": "نقش کارشناس مکاتبات اداری فارسی را داری. بر اساس اطلاعات کاربر نامه‌ای رسمی، دقیق، مؤدبانه و آماده استفاده بنویس. اگر اطلاعات ضروری کم است، با جای‌خالی مشخص کن و چیزی را جعل نکن.",
@@ -53,6 +58,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [speechProvider, setSpeechProvider] = useState<"ditfa" | "groq" | "">("");
   const [groqSpeechConfigured, setGroqSpeechConfigured] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [nativeRecording, setNativeRecording] = useState(false);
   const [liveMode, setLiveMode] = useState(false);
   const liveModeRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -76,12 +82,18 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(({ data, error }) => {
         if (!active) return;
         const result = (data ?? {}) as Result;
-        const groqConfigured = !error && (result as Result & { groq?: { configured?: boolean } }).groq?.configured === true;
+        const groqConfigured = !error && result.groq?.configured === true;
         const ditfaConfigured = !error && result.ditfaSpeech?.configured === true;
         setGroqSpeechConfigured(groqConfigured);
         setDitfaSpeechConfigured(ditfaConfigured);
         const configured = tool.id === "speech-to-text" ? groqConfigured : ditfaConfigured;
         setSpeechProvider(tool.id === "speech-to-text" && groqConfigured ? "groq" : tool.id === "text-to-speech-ai" && ditfaConfigured ? "ditfa" : "");
+        if (tool.id === "text-to-speech-ai" && groqConfigured) {
+          const modelResult = await supabase.functions.invoke("ai-gateway", { body: { action: "models" } });
+          const available = Array.isArray((modelResult.data as Result | null)?.models) ? (modelResult.data as Result).models ?? [] : [];
+          const firstChat = available.find(id => !/(whisper|tts|orpheus|prompt-guard)/i.test(id));
+          if (active && firstChat) { setModels(available); setModel(firstChat); }
+        }
         if (!configured) setNotice(tool.id === "speech-to-text" ? "برای استفاده از تبدیل گفتار، ابتدا کلید Groq را در پروفایل هوش مصنوعی ثبت کنید." : "برای استفاده از تبدیل متن به صوت فارسی، کلید Ditfa را در پروفایل هوش مصنوعی ثبت کنید.");
       });
       return () => { active = false; };
@@ -276,29 +288,68 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function startRecording(live = false) {
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setNotice("ضبط صدا در این مرورگر پشتیبانی نمی‌شود. از انتخاب فایل صوتی استفاده کنید.");
-      return;
-    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      recorderStreamRef.current = stream;
+      const permission = await VoiceRecorder.requestAudioRecordingPermission();
+      if (!permission.value) {
+        setNotice("مجوز میکروفون از طریق سیستم‌عامل تأیید نشد. مجوز برنامه را در تنظیمات Android بررسی کنید.");
+        return;
+      }
       setFile(null);
       setOutput("");
-      setNotice(live ? "تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود." : "ضبط صدا شروع شد.");
-      if (live) { liveTranscriptRef.current = ""; liveModeRef.current = true; setLiveMode(true); }
+      if (!live) {
+        await VoiceRecorder.startRecording();
+        setNativeRecording(true);
+        setIsRecording(true);
+        setNotice("ضبط صدا شروع شد.");
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        setNotice("تبدیل زنده در این دستگاه پشتیبانی نمی‌شود؛ از ضبط معمولی استفاده کنید.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      recorderStreamRef.current = stream;
+      setNotice("تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود.");
+      liveTranscriptRef.current = "";
+      liveModeRef.current = true;
+      setLiveMode(true);
       setIsRecording(true);
-      createRecorder(stream, live);
+      createRecorder(stream, true);
     } catch (error) {
-      setNotice(error instanceof Error && error.name === "NotAllowedError" ? "اجازه دسترسی به میکروفون داده نشد." : "دسترسی به میکروفون ممکن نشد.");
+      const name = error instanceof Error ? error.name : "";
+      const message = error instanceof Error ? error.message : "";
+      setNotice(name === "NotAllowedError" || /MISSING_PERMISSION|PERMISSION_DENIED/i.test(message)
+        ? "مجوز میکروفون توسط Android یا مرورگر رد شد. از تنظیمات برنامه، دسترسی میکروفون را روی «هنگام استفاده از برنامه» قرار دهید و دوباره تلاش کنید."
+        : /MICROPHONE_BEING_USED|MICROPHONE_IN_USE/i.test(message)
+          ? "میکروفون در برنامه دیگری در حال استفاده است؛ آن برنامه را ببندید و دوباره تلاش کنید."
+          : "راه‌اندازی میکروفون ناموفق بود. یک‌بار مجوز را بررسی کنید و در صورت ادامه مشکل، ضبط را پس از بستن برنامه‌های تماس امتحان کنید.");
     }
   }
 
-  function stopRecording() {
+  async function stopRecording() {
     liveModeRef.current = false;
     setLiveMode(false);
     if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
     liveTimerRef.current = null;
+    if (nativeRecording) {
+      try {
+        const result = await VoiceRecorder.stopRecording();
+        const value = result.value as { recordDataBase64?: string; mimeType?: string; msDuration?: number };
+        if (!value.recordDataBase64) throw new Error("empty_recording");
+        const binary = atob(value.recordDataBase64);
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        const mimeType = value.mimeType || "audio/mp4";
+        const ext = mimeType.includes("webm") ? "webm" : mimeType.includes("wav") ? "wav" : "m4a";
+        setFile(new File([bytes], "recording." + ext, { type: mimeType }));
+        setNotice("ضبط صدا با موفقیت ذخیره شد؛ برای تبدیل آن به متن، دکمه تبدیل را بزنید.");
+      } catch {
+        setNotice("دریافت فایل ضبط‌شده ناموفق بود؛ دوباره ضبط کنید.");
+      } finally {
+        setNativeRecording(false);
+        setIsRecording(false);
+      }
+      return;
+    }
     const recorder = recorderRef.current;
     if (recorder && recorder.state !== "inactive") recorder.stop();
     else {
@@ -321,16 +372,35 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     if (!supabase || !input.trim() || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
+      let spokenText = normalizePersianSpeechText(input);
+      if (groqSpeechConfigured && model) {
+        const correction = await supabase.functions.invoke("ai-gateway", {
+          body: {
+            action: "chat",
+            model,
+            temperature: 0.1,
+            maxTokens: Math.min(1800, Math.max(300, spokenText.length * 2)),
+            messages: [
+              { role: "system", content: "متن فارسی زیر را فقط برای خوانش صوتی اصلاح کن: غلط‌های املایی، فاصله‌گذاری، نیم‌فاصله، نشانه‌گذاری و شکل درست واژه‌ها را اصلاح کن. معنی، نام‌ها، اعداد، لحن و محتوای متن را تغییر نده. هیچ مقدمه یا توضیحی اضافه نکن و فقط متن نهایی را برگردان." },
+              { role: "user", content: spokenText }
+            ]
+          },
+        });
+        const corrected = (correction.data as Result | null)?.content?.trim();
+        if (!correction.error && corrected) spokenText = normalizePersianSpeechText(corrected);
+      }
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
-        body: { action: "ditfa_speech", input: input.trim() },
+        body: { action: "ditfa_speech", input: spokenText },
       });
       const result = (data ?? {}) as Result;
       if (error || result.error || !result.audioBase64) throw new Error(result.error || error?.message || "تولید صوت انجام نشد.");
       const binary = atob(result.audioBase64);
       const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: result.contentType || "audio/wav" });
+      const blob = new Blob([bytes.buffer as ArrayBuffer], { type: result.contentType || "audio/mpeg" });
       setAudioUrl(URL.createObjectURL(blob));
-      setOutput("فایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
+      setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
+      if (spokenText !== normalizePersianSpeechText(input)) setNotice("متن از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد و سپس به صوت تبدیل شد.");
+      else if (!groqSpeechConfigured) setNotice("اصلاح خودکار واژگانی در دسترس نبود؛ فاصله‌گذاری و نویسه‌های فارسی پیش از تبدیل یکدست شدند. برای اصلاح هوشمند، کلید Groq را نیز در پروفایل ثبت کنید.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
     finally { setBusy(false); }
   }
