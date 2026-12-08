@@ -307,7 +307,9 @@ export async function saveOutputFile(input: SaveHistoryInput) {
   anchor.href = url;
   anchor.download = fileName;
   anchor.rel = "noopener";
+  document.body.appendChild(anchor);
   anchor.click();
+  anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   const result = { fileName, location: "پوشه دانلود مرورگر", message: "دانلود فایل آغاز شد.", historyId: history.id, cloud: history.cloud };
   window.dispatchEvent(new CustomEvent("tusan:file-saved", { detail: result }));
