@@ -1,5 +1,5 @@
 name: Build Android Preview
-# Preview APK includes microphone capture support for speech-to-text.
+# Preview APK includes microphone capture and current auth redirect handling.
 
 on:
   push:
