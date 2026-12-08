@@ -55,8 +55,8 @@ function fixRtlPairedPunctuation(value: string) {
 // Keep numeric date tokens in left-to-right order inside RTL Word paragraphs.
 function preserveLtrDateOrder(value: string) {
   return value.replace(
-    /(^|[^\\p{L}\\p{N}])([0-9۰-۹٠-٩]{1,4}[/.\\-][0-9۰-۹٠-٩]{1,2}[/.\\-][0-9۰-۹٠-٩]{1,4})(?=$|[^\\p{L}\\p{N}])/gu,
-    (_match, prefix: string, date: string) => prefix + "\\u200e" + date + "\\u200e"
+    /(^|[^\p{L}\p{N}])([0-9۰-۹٠-٩]{1,4}[./-][0-9۰-۹٠-٩]{1,2}[./-][0-9۰-۹٠-٩]{1,4})(?=$|[^\p{L}\p{N}])/gu,
+    (_match, prefix: string, date: string) => prefix + "\u200e" + date + "\u200e"
   );
 }
 
