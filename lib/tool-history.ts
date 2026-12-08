@@ -13,6 +13,7 @@ export type ToolHistoryItem = {
   blob?: Blob;
   storagePath?: string;
   remote?: boolean;
+  dirtyTitle?: boolean;
 };
 
 type SaveHistoryInput = {
@@ -74,6 +75,19 @@ function setPendingDeletes(ids: string[]) {
 
 function isPlus(entitlements: unknown) {
   return !!entitlements && typeof entitlements === "object" && (entitlements as { plan_code?: string }).plan_code === "plus";
+}
+
+async function syncHistoryTitle(item: ToolHistoryItem) {
+  const supabase = getAppSupabase();
+  if (!supabase) return false;
+  const sessionResult = await withTimeout(supabase.auth.getSession(), 1200);
+  if (!sessionResult?.data.session) return false;
+  const entitlementResult = await withTimeout(supabase.rpc("get_my_entitlements"), 1800);
+  if (!entitlementResult || entitlementResult.error || !isPlus(entitlementResult.data)) return false;
+  const result = await withTimeout(supabase.from("tool_operation_history").update({ tool_title: item.toolTitle, updated_at: new Date().toISOString() }).eq("id", item.id), 1800);
+  if (!result || result.error) return false;
+  await localRequest("readwrite", store => store.put({ ...item, dirtyTitle: false }));
+  return true;
 }
 
 async function syncHistoryToCloud(item: ToolHistoryItem, blob: Blob) {
@@ -145,7 +159,8 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
     if (deleted && !deleted.error) setPendingDeletes(getPendingDeletes().filter(value => value !== id));
   }
   for (const item of local.slice(0, 200)) {
-    if (!item.remote && item.blob) void syncHistoryToCloud(item, item.blob).catch(() => false);
+    if (item.dirtyTitle && item.remote) void syncHistoryTitle(item).catch(() => false);
+    else if (!item.remote && item.blob) void syncHistoryToCloud(item, item.blob).catch(() => false);
   }
   const remoteResult = await withTimeout(
     Promise.resolve(supabase.from("tool_operation_history")
@@ -160,7 +175,7 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
     localById.set(row.id, {
       id: row.id,
       toolId: row.tool_id,
-      toolTitle: row.tool_title,
+      toolTitle: existing?.dirtyTitle ? existing.toolTitle : row.tool_title,
       fileName: row.file_name,
       mimeType: row.mime_type,
       sizeBytes: row.size_bytes,
@@ -168,6 +183,7 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
       createdAt: row.created_at,
       blob: existing?.blob,
       remote: true,
+      dirtyTitle: existing?.dirtyTitle,
     });
   }
   return [...localById.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -176,13 +192,10 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
 export async function renameToolHistory(id: string, title: string) {
   const items = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => []);
   const current = items.find(item => item.id === id);
-  if (current) await localRequest("readwrite", store => store.put({ ...current, toolTitle: title }));
-  if (typeof navigator !== "undefined" && !navigator.onLine) return;
-  const supabase = getAppSupabase();
-  if (!supabase) return;
-  const sessionResult = await withTimeout(supabase.auth.getSession(), 1200);
-  if (!sessionResult?.data.session) return;
-  await withTimeout(supabase.from("tool_operation_history").update({ tool_title: title, updated_at: new Date().toISOString() }).eq("id", id), 1800);
+  if (!current) return;
+  const updated = { ...current, toolTitle: title, dirtyTitle: current.remote === true };
+  await localRequest("readwrite", store => store.put(updated));
+  if (current.remote && typeof navigator !== "undefined" && navigator.onLine) void syncHistoryTitle(updated).catch(() => false);
 }
 
 export async function deleteToolHistory(id: string) {
