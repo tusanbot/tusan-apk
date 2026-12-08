@@ -449,6 +449,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
       const children = [
         ...(resumePhoto ? [new Paragraph({ children: [new ImageRun({
           data: Uint8Array.from(atob(resumePhoto.split(",")[1] ?? ""), char => char.charCodeAt(0)),
+          type: resumePhoto.startsWith("data:image/jpeg") ? "jpg" : "png",
           transformation: { width: 110, height: 110 }
         })] })] : []),
         new Paragraph({ text: fullName, heading: HeadingLevel.TITLE, bidirectional: true }),
@@ -674,8 +675,8 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
               {resumeTemplate==="striped"&&<table className="mb-6 w-full border-collapse text-sm"><tbody>{[["تلفن",phone],["ایمیل",email],["شهر",city],["وب‌سایت",website]].filter(([,v])=>String(v).trim()).map(([label,value],i)=><tr key={String(label)} style={{background:i%2===0?"#edf2f7":"#fff"}}><th className="w-1/4 p-3 text-right">{label}</th><td className="p-3">{value}</td></tr>)}</tbody></table>}
               {resumeTemplate!=="hero"&&resumeTemplate!=="gradient"&&resumeTemplate!=="striped"&&<p className="mb-6 text-xs leading-7 text-slate-600">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>}
               {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses]].filter(([,v])=>String(v).trim()).map(([heading,value],i)=><section key={String(heading)} className="mb-5 p-3" style={resumeTemplate==="striped"?{background:i%2===0?"#f1f5f9":"#fff",borderRight:"4px solid "+resumeAccent}:{}}><h2 className="mb-2 text-lg font-black" style={{color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
-              {resumeTemplate!=="sidebar"&&<div className="grid gap-5 sm:grid-cols-2">
-                {[["مهارت‌ها",resumeSkills],["زبان‌ها",resumeLanguages]].map(([heading,items])=><section key={String(heading)}><h2 className="mb-3 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2>{(items as ResumeLevel[]).filter(item=>item.name.trim()).map(item=><div key={item.id} className="mb-3"><div className="mb-1 flex justify-between gap-2 text-xs"><strong>{item.name}</strong><span>{fa(item.level)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full" style={{width:item.level+"%",background:resumeAccent}}/></div></div>)}</section>)}
+              {<div className="grid gap-5 sm:grid-cols-2">
+                {[{heading:"مهارت‌ها",items:resumeSkills},{heading:"زبان‌ها",items:resumeLanguages}].map(({heading,items})=><section key={heading}><h2 className="mb-3 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2>{items.filter(item=>item.name.trim()).map(item=><div key={item.id} className="mb-3"><div className="mb-1 flex justify-between gap-2 text-xs"><strong>{item.name}</strong><span>{fa(item.level)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full" style={{width:item.level+"%",background:resumeAccent}}/></div></div>)}</section>)}
               </div>}
             </div>
           </>}
