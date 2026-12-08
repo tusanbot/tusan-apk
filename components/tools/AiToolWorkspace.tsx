@@ -80,7 +80,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     let active = true;
     if (!supabase) { setNotice("اتصال به سرویس حساب کاربری پیکربندی نشده است."); return; }
     if (tool.id === "speech-to-text" || tool.id === "text-to-speech-ai") {
-      supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(({ data, error }) => {
+      supabase.functions.invoke("ai-gateway", { body: { action: "provider_status" } }).then(async ({ data, error }) => {
         if (!active) return;
         const result = (data ?? {}) as Result;
         const groqConfigured = !error && result.groq?.configured === true;
