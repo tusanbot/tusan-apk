@@ -24,7 +24,8 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <span className="brand-mark"><Sparkles size={19} strokeWidth={2.5}/></span>
         <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
       </Link>
-      <div className="topbar-actions">\n        <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
+      <div className="topbar-actions">
+        <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
         <Link href="/history" className="topbar-history" aria-label="سوابق ابزارها" title="سوابق ابزارها"><History size={17}/><span>سوابق</span></Link>
         <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={dark ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"} title={dark ? "حالت روشن" : "حالت تاریک"}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
         <Link href="/settings" className="topbar-profile" aria-label="تنظیمات ظاهر"><Settings size={16}/><span>تنظیمات</span></Link>
