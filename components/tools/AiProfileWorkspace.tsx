@@ -127,7 +127,15 @@ export default function AiProfileWorkspace() {
         setPendingConfirmation(false);
       }
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : "ورود یا ثبت‌نام انجام نشد.");
+      const message = error instanceof Error ? error.message : "ورود یا ثبت‌نام انجام نشد.";
+      if (/email not confirmed/i.test(message)) {
+        setPendingConfirmation(true);
+        setNotice("ایمیل حساب هنوز تأیید نشده است. لینک تأیید را دوباره ارسال کنید.");
+      } else if (/invalid login credentials/i.test(message)) {
+        setNotice("ایمیل یا رمز عبور صحیح نیست.");
+      } else {
+        setNotice(message);
+      }
     } finally { setBusy(false); }
   }
 
