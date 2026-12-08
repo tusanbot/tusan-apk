@@ -302,8 +302,8 @@ export default function PdfToWordWorkspace() {
   const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
   const [signedIn, setSignedIn] = useState(false);
-  const [canUseFontControls, setCanUseFontControls] = useState(false);
-  const [canReconstructTables, setCanReconstructTables] = useState(false);
+  const [canUseFontControls, setCanUseFontControls] = useState(true);
+  const [canReconstructTables, setCanReconstructTables] = useState(true);
 
   useEffect(() => {
     const supabase = getAppSupabase();
@@ -405,12 +405,12 @@ export default function PdfToWordWorkspace() {
           </label>
           <div className="flex flex-col justify-end gap-2 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={includePageBreaks} onChange={(event) => setIncludePageBreaks(event.target.checked)} disabled={busy} />شروع هر صفحه PDF در صفحه جدید</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={canReconstructTables && preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy || !canReconstructTables} />تشخیص و ساخت جدول در Word <span className="text-xs text-amber-700">ویژه پلاس</span></label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={canReconstructTables && preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy || !canReconstructTables} />تشخیص و ساخت جدول در Word</label>
           </div>
         </div>
 
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
-          {!signedIn ? <>برای ثبت سهمیه رایگان و فعال‌شدن امکانات حساب، <Link href="/tools/ai-profile" className="font-black text-[var(--primary)] underline">وارد حساب شوید یا حساب رایگان بسازید</Link>. پردازش فایل همچنان روی دستگاه انجام می‌شود.</> : <>فونت سفارشی و بازسازی جدول از امکانات توسن پلاس هستند. <Link href="/subscription" className="font-black text-[var(--primary)] underline">مشاهده توسن پلاس</Link>.</>}
+          پردازش، انتخاب فونت و بازسازی جدول در این ابزار رایگان است و به اشتراک توسن پلاس نیاز ندارد.
         </div>
         <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}تحلیل PDF و نمایش پیش‌نمایش
