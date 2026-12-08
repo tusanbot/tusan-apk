@@ -44,6 +44,10 @@ export default function PercentageCalculator() {
   }, [a, b, mode, valid]);
 
   const selected = modes.find((item) => item.id === mode)!;
+
+  const isPercent = mode === "what" || mode === "change";
+  const firstLabel = mode === "of" ? "درصد" : mode === "what" ? "مقدار موردنظر" : mode === "change" ? "مقدار جدید" : "عدد اول";
+  const secondLabel = mode === "of" ? "عدد پایه" : mode === "what" ? "کل مقدار" : mode === "change" ? "مقدار اولیه" : "عدد دوم";
   async function saveResult() {
     if (result === null) return;
     try {
@@ -52,9 +56,6 @@ export default function PercentageCalculator() {
       setSaveError(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
     } catch { setSaveError("ذخیره نتیجه در سوابق ناموفق بود."); }
   }
-  const isPercent = mode === "what" || mode === "change";
-  const firstLabel = mode === "of" ? "درصد" : mode === "what" ? "مقدار موردنظر" : mode === "change" ? "مقدار جدید" : "عدد اول";
-  const secondLabel = mode === "of" ? "عدد پایه" : mode === "what" ? "کل مقدار" : mode === "change" ? "مقدار اولیه" : "عدد دوم";
 
   return (
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
