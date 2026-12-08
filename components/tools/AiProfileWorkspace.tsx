@@ -36,6 +36,8 @@ export default function AiProfileWorkspace() {
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [pendingConfirmation, setPendingConfirmation] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -65,8 +67,9 @@ export default function AiProfileWorkspace() {
       setNotice("بررسی نشست کاربری انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -101,7 +104,7 @@ export default function AiProfileWorkspace() {
     const supabase = getAppSupabase();
     if (!supabase) return;
     const normalizedEmail=email.trim();
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
     if(mode==="signup"&&password.length<8){setNotice("رمز عبور برای حساب جدید باید حداقل ۸ نویسه باشد.");return;}
     if(mode==="signin"&&password.length<6){setNotice("رمز عبور را کامل وارد کنید.");return;}
     setBusy(true); setNotice("");
@@ -126,6 +129,34 @@ export default function AiProfileWorkspace() {
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "ورود یا ثبت‌نام انجام نشد.");
     } finally { setBusy(false); }
+  }
+
+  async function requestPasswordReset() {
+    const supabase = getAppSupabase();
+    if (!supabase || !email.trim()) { setNotice("ابتدا ایمیل حساب خود را وارد کنید."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/tools/ai-profile`,
+      });
+      if (error) throw error;
+      setNotice("لینک بازیابی رمز عبور ارسال شد. صندوق ورودی و پوشه هرزنامه را بررسی کنید.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "ارسال لینک بازیابی انجام نشد."); }
+    finally { setBusy(false); }
+  }
+
+  async function updatePassword() {
+    const supabase = getAppSupabase();
+    if (!supabase || newPassword.length < 8) { setNotice("رمز عبور جدید باید حداقل ۸ نویسه باشد."); return; }
+    setBusy(true); setNotice("");
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword("");
+      setRecoveryMode(false);
+      setNotice("رمز عبور با موفقیت تغییر کرد.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "تغییر رمز عبور انجام نشد."); }
+    finally { setBusy(false); }
   }
 
   async function saveProfile() {
@@ -263,7 +294,7 @@ export default function AiProfileWorkspace() {
       <p className="mt-2 text-sm leading-7 text-slate-300">حساب مستقل اپلیکیشن توسن و مدیریت امن کلیدهای Groq و Ditfa؛ بدون اتصال به حساب سایت.</p>
     </header>
 
-    {!configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
+    {recoveryMode && user ? <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7"><h2 className="text-lg font-black">تعیین رمز عبور جدید</h2><p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">رمز عبور جدید حساب خود را وارد کنید.</p><label className="mt-4 block text-sm font-bold">رمز عبور جدید<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><button type="button" disabled={busy||newPassword.length<8} onClick={updatePassword} className="mt-4 min-h-12 w-full rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال ذخیره…":"ثبت رمز عبور جدید"}</button></section> : !configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
       <strong>اتصال پایگاه داده هنوز پیکربندی نشده است.</strong>
       <p>پس از انتخاب پروژه مستقل Supabase، نشانی پروژه و کلید عمومی آن باید در متغیرهای زمان ساخت اپ تنظیم شوند.</p>
       <code dir="ltr" className="mt-3 block overflow-x-auto rounded-lg bg-white p-3 text-xs">NEXT_PUBLIC_SUPABASE_URL</code>
@@ -275,6 +306,7 @@ export default function AiProfileWorkspace() {
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
       <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب مستقل":"ورود به حساب"}</button>
       {pendingConfirmation&&<button type="button" disabled={busy||!email.trim()} onClick={resendConfirmation} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold">ارسال مجدد لینک تأیید ایمیل</button>}
+      {mode==="signin"&&<button type="button" disabled={busy||!email.trim()} onClick={requestPasswordReset} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold text-[var(--primary)]">فراموشی رمز عبور</button>}
     </section> : <div className="space-y-4">
       <ProfilePanel title="پروفایل اپلیکیشن">
         <div className="flex items-center justify-between"><h2 className="flex items-center gap-2 font-black"><UserRound size={19}/>پروفایل اپلیکیشن</h2><button onClick={signOut} className="flex items-center gap-1 text-xs font-bold text-[var(--text-muted)]"><LogOut size={15}/>خروج</button></div>
