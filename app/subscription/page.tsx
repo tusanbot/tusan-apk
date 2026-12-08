@@ -122,13 +122,13 @@ export default function SubscriptionPage() {
 
     <section className="subscription-policy">
       <div className="subscription-section-heading"><div><span>جزئیات دسترسی</span><h2>سهمیه ابزارها و امکانات پلاس</h2></div></div>
-      <p className="subscription-note">این مقادیر سیاست پایه و قابل تنظیم هستند. کنترل سهمیه اکنون برای خروجی فاکتورساز و تبدیل PDF به Word فعال است؛ اتصال سایر ابزارها به‌صورت مرحله‌ای انجام می‌شود.</p>
+      <p className="subscription-note">این مقادیر سیاست پایه و قابل تنظیم هستند. سهمیه ساخت رزومه، فاکتورساز و تولید QR اعمال می‌شود؛ ابزارهای PDF، مدیریت عکس و مدیریت ویدیو رایگان و بدون سهمیه محصولی هستند.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-right text-sm">
           <thead><tr><th className="p-3">ابزار و معیار</th><th className="p-3">رایگان روزانه</th><th className="p-3">رایگان ماهانه</th><th className="p-3">توسن پلاس</th></tr></thead>
           <tbody>{Object.entries(toolQuotaPolicies).flatMap(([code, policy]) => Object.entries(policy.metrics).map(([metric, limits]) =>
             <tr key={code + metric} className="border-t border-[var(--border)]">
-              <td className="p-3 font-bold">{policy.title} · {metric === "files" ? "فایل" : metric === "pages" ? "صفحه" : metric === "images" ? "تصویر" : metric === "minutes" ? "دقیقه" : metric === "invoices" ? "فاکتور" : metric === "codes" ? "کد" : "عملیات"}</td>
+              <td className="p-3 font-bold">{policy.title} · {metric === "files" ? "فایل" : metric === "pages" ? "صفحه" : metric === "images" ? "تصویر" : metric === "minutes" ? "دقیقه" : metric === "invoices" ? "فاکتور" : metric === "codes" ? "کد" : metric === "resumes" ? "رزومه" : "عملیات"}</td>
               <td className="p-3">{limits.daily === null ? "بدون سقف" : new Intl.NumberFormat("fa-IR").format(limits.daily)}</td>
               <td className="p-3">{limits.monthly === null ? "بدون سقف" : new Intl.NumberFormat("fa-IR").format(limits.monthly)}</td>
               <td className="p-3 font-bold text-emerald-700">بدون سهمیه محصولی</td>
