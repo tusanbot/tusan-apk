@@ -260,16 +260,17 @@ export async function saveOutputFile(input: SaveHistoryInput) {
       directory: Directory.Documents,
       recursive: true,
     });
-    try {
-      if (input.openAfterSave === false) throw new Error("skip_share");
-      const { Share } = await import("@capacitor/share");
-      await Share.share({
-        title: input.toolTitle,
-        text: "فایل در پوشه Documents/Tosan ذخیره شد.",
-        url: saved.uri,
-        dialogTitle: "بازکردن یا اشتراک‌گذاری فایل",
-      });
-    } catch { /* The file is already saved even if the share sheet is unavailable. */ }
+    if (input.openAfterSave !== false) {
+      try {
+        const { Share } = await import("@capacitor/share");
+        await Share.share({
+          title: input.toolTitle,
+          text: "فایل در پوشه Documents/Tosan ذخیره شد.",
+          url: saved.uri,
+          dialogTitle: "بازکردن یا اشتراک‌گذاری فایل",
+        });
+      } catch { /* The file is already saved even if the share sheet is unavailable. */ }
+    }
     const result = { fileName, location: saved.uri, message: "فایل در Documents/Tosan ذخیره شد.", historyId: history.id, cloud: history.cloud };
     window.dispatchEvent(new CustomEvent("tusan:file-saved", { detail: result }));
     return result;
