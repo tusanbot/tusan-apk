@@ -6,6 +6,7 @@ import type { ToolEntry } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import { Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText } from "lucide-react";
+import { saveOutputFile } from "@/lib/tool-history";
 
 const fa = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(n);
 const parse = (s: string) => {
@@ -23,7 +24,6 @@ function Section({ title, children, onOpen, onClose }: { title: string; children
  return <><button type="button" onClick={()=>{onOpen?.();setOpen(true)}} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md"><span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><SlidersHorizontal size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">برای ویرایش و مشاهده، باز کنید</small></span></span><span className="text-xl text-[var(--text-muted)]">‹</span></button>
  {open&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)close(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label={title}><header><strong className="flex items-center gap-2"><FileText size={18}/>{title}</strong><button type="button" aria-label="بستن" onClick={()=>close(false)}><X size={19}/></button></header><div className="workspace-modal-content">{children}</div><footer><button type="button" className="workspace-modal-cancel" onClick={()=>close(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>close(true)}>تأیید و بازگشت</button></footer></section></div>}</>;
 }
-const download = (name: string, value: string, type = "text/plain") => { const url = URL.createObjectURL(new Blob([value], { type: type + ";charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); };
 const print = () => window.print();
 
 type Line = { title: string; qty: string; price: string };
@@ -32,6 +32,20 @@ type Lesson = Record<string, string>;
 
 export default function CustomToolWorkspace({ tool, embedded = false }: { tool: ToolEntry; embedded?: boolean }) {
   const [notice, setNotice] = useState("");
+  async function download(name: string, value: string, type = "text/plain") {
+    try {
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([value], { type: type + ";charset=utf-8" }) });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setNotice("ساخت یا ذخیره فایل ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); }
+  }
+  async function saveQrImage() {
+    if (!qrImage) return;
+    try {
+      const blob = await (await fetch(qrImage)).blob();
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-qr.png", blob });
+      setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setNotice("ذخیره تصویر QR ناموفق بود."); }
+  }
   const [draftSnapshot, setDraftSnapshot] = useState<Record<string, unknown> | null>(null);
   const [canRemoveInvoiceWatermark, setCanRemoveInvoiceWatermark] = useState(false);
   const [canUseInvoiceBranding, setCanUseInvoiceBranding] = useState(false);
@@ -718,7 +732,7 @@ export default function CustomToolWorkspace({ tool, embedded = false }: { tool: 
 
     {isAge && <Section direct title="محاسبه سن"><Field label="تاریخ تولد" type="date" value={birthDate} onChange={setBirthDate}/>{birthDate&&<div className="mt-4 rounded-xl bg-[var(--surface-muted)] p-5 text-center">{age?<><strong className="block text-3xl text-[var(--primary)]">{fa(age.y)} سال، {fa(age.m)} ماه و {fa(age.d)} روز</strong><p className="mt-3 text-sm">تاریخ تولد در تقویم شمسی: {age.jalali}</p></>:<p role="alert">تاریخ تولد نباید در آینده باشد.</p>}</div>}<p className="mt-3 text-xs text-[var(--text-muted)]">محاسبه دقیق فاصله تقویمی انجام می‌شود؛ تاریخ ورودی از انتخابگر تاریخ دستگاه گرفته می‌شود و معادل شمسی نیز نمایش داده می‌شود.</p></Section>}
 
-    {isQr && <>{featureAccess["qr.branding"]&&<Section title="شخصی‌سازی QR (ویژه پلاس)"><div className="grid grid-cols-2 gap-3"><Field label="رنگ کد" value={qrForeground} onChange={setQrForeground} type="color"/><Field label="رنگ پس‌زمینه" value={qrBackground} onChange={setQrBackground} type="color"/></div><p className="mt-2 text-xs text-[var(--text-muted)]">برای اسکن‌پذیری، کنتراست کافی میان رنگ کد و پس‌زمینه حفظ شود.</p></Section>}<Section direct title="نوع QR Code"><Select label="محتوا" value={qrType} onChange={setQrType} options={[["text","متن ساده"],["url","آدرس وب‌سایت"],["wifi","اتصال Wi-Fi"],["email","ایمیل"],["phone","شماره تلفن"],["sms","پیامک"]]}/><div className="mt-3 space-y-3">{qrType==="wifi"?<><Field label="نام شبکه (SSID)" value={qrValue} onChange={setQrValue}/><Field label="رمز شبکه" value={qrExtra} onChange={setQrExtra}/></>:qrType==="sms"?<><Field label="شماره مقصد" value={qrValue} onChange={setQrValue}/><Area label="متن پیامک" value={qrExtra} onChange={setQrExtra}/></>:<Field label={qrType==="url"?"نشانی وب":qrType==="email"?"آدرس ایمیل":qrType==="phone"?"شماره تلفن":"متن QR"} value={qrValue} onChange={setQrValue}/>}</div><button onClick={()=>void makeQr()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white">ساخت QR Code</button>{qrImage&&<div className="mt-4 flex flex-col items-center gap-3"><img src={qrImage} alt="QR تولیدشده" className="h-64 w-64 bg-white p-2"/><a href={qrImage} download="tusan-qr.png" className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold">ذخیره PNG</a></div>}</Section>{featureAccess["qr.batch_generation"]&&<Section title="تولید گروهی QR (ویژه پلاس)"><Area label="هر متن یا نشانی در یک خط (حداکثر ۲۰ مورد)" value={qrBatchText} onChange={setQrBatchText} rows={6}/><button type="button" onClick={()=>void makeQrBatch()} className="mt-3 min-h-11 w-full rounded-xl bg-[var(--primary)] px-4 font-bold text-white">ساخت PDF کدهای QR</button></Section>}</>}
+    {isQr && <>{featureAccess["qr.branding"]&&<Section title="شخصی‌سازی QR (ویژه پلاس)"><div className="grid grid-cols-2 gap-3"><Field label="رنگ کد" value={qrForeground} onChange={setQrForeground} type="color"/><Field label="رنگ پس‌زمینه" value={qrBackground} onChange={setQrBackground} type="color"/></div><p className="mt-2 text-xs text-[var(--text-muted)]">برای اسکن‌پذیری، کنتراست کافی میان رنگ کد و پس‌زمینه حفظ شود.</p></Section>}<Section direct title="نوع QR Code"><Select label="محتوا" value={qrType} onChange={setQrType} options={[["text","متن ساده"],["url","آدرس وب‌سایت"],["wifi","اتصال Wi-Fi"],["email","ایمیل"],["phone","شماره تلفن"],["sms","پیامک"]]}/><div className="mt-3 space-y-3">{qrType==="wifi"?<><Field label="نام شبکه (SSID)" value={qrValue} onChange={setQrValue}/><Field label="رمز شبکه" value={qrExtra} onChange={setQrExtra}/></>:qrType==="sms"?<><Field label="شماره مقصد" value={qrValue} onChange={setQrValue}/><Area label="متن پیامک" value={qrExtra} onChange={setQrExtra}/></>:<Field label={qrType==="url"?"نشانی وب":qrType==="email"?"آدرس ایمیل":qrType==="phone"?"شماره تلفن":"متن QR"} value={qrValue} onChange={setQrValue}/>}</div><button onClick={()=>void makeQr()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white">ساخت QR Code</button>{qrImage&&<div className="mt-4 flex flex-col items-center gap-3"><img src={qrImage} alt="QR تولیدشده" className="h-64 w-64 bg-white p-2"/><button type="button" onClick={()=>void saveQrImage()} className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold">ذخیره PNG</button></div>}</Section>{featureAccess["qr.batch_generation"]&&<Section title="تولید گروهی QR (ویژه پلاس)"><Area label="هر متن یا نشانی در یک خط (حداکثر ۲۰ مورد)" value={qrBatchText} onChange={setQrBatchText} rows={6}/><button type="button" onClick={()=>void makeQrBatch()} className="mt-3 min-h-11 w-full rounded-xl bg-[var(--primary)] px-4 font-bold text-white">ساخت PDF کدهای QR</button></Section>}</>}
 
     {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
     <div className="text-center text-xs text-[var(--text-muted)]">پردازش و محاسبات این ابزار روی دستگاه انجام می‌شود.</div>
