@@ -180,13 +180,14 @@ function safeFileName(name: string) {
   return cleaned || "tusan-output.bin";
 }
 
-function timestampedName(name: string) {
+function timestampedName(name: string, title: string) {
   const now = new Date();
   const stamp = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-")
     + "_" + [now.getHours(), now.getMinutes(), now.getSeconds()].map(value => String(value).padStart(2, "0")).join("-");
   const safe = safeFileName(name);
   const dot = safe.lastIndexOf(".");
-  return dot > 0 ? safe.slice(0, dot) + "_" + stamp + safe.slice(dot) : safe + "_" + stamp;
+  const prefix = safeFileName(title).replace(/\\s+/g, "-").slice(0, 40);
+  return dot > 0 ? prefix + "_" + stamp + "_" + safe.slice(0, dot) + safe.slice(dot) : prefix + "_" + stamp + "_" + safe;
 }
 
 async function blobToBase64(blob: Blob) {
@@ -200,7 +201,7 @@ async function blobToBase64(blob: Blob) {
 }
 
 export async function saveOutputFile(input: SaveHistoryInput) {
-  const fileName = timestampedName(input.fileName);
+  const fileName = timestampedName(input.fileName, input.toolTitle);
   const blob = input.blob;
   const history = await saveToolHistory({ ...input, fileName }).catch(() => ({ id: "", cloud: false }));
   const { Capacitor } = await import("@capacitor/core");
