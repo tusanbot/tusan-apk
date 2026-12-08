@@ -5,8 +5,9 @@ on:
   push:
     branches:
       - preview
-    paths:
-      - .github/workflows/android.yml
+  pull_request:
+    branches:
+      - preview
   workflow_dispatch:
     inputs:
       build_type:
