@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 
@@ -17,6 +18,15 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const pathname = usePathname();
   const {resolvedMode,update} = useAppearance();
   const dark = resolvedMode === "dark";
+  const [fileToast, setFileToast] = useState<{message:string;location:string} | null>(null);
+  useEffect(() => {
+    const onSaved = (event: Event) => {
+      const detail = (event as CustomEvent<{message?:string;location?:string}>).detail;
+      if (detail?.message) setFileToast({ message: detail.message, location: detail.location ?? "سوابق ابزارها" });
+    };
+    window.addEventListener("tusan:file-saved", onSaved);
+    return () => window.removeEventListener("tusan:file-saved", onSaved);
+  }, []);
   function toggleTheme() { update("mode", dark ? "light" : "dark"); }
   return <div className="app-shell">
     <div className="app-topbar">
@@ -33,6 +43,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
       </div>
     </div>
     <div className="app-content">{children}</div>
+    {fileToast && <div role="status" className="file-saved-toast"><div><strong>{fileToast.message}</strong><small>{fileToast.location}</small></div><button type="button" onClick={()=>setFileToast(null)} aria-label="بستن پیام">×</button></div>}
     <nav className="bottom-nav" aria-label="ناوبری اصلی">
       {items.map(({href,label,icon:Icon,exact}) => {
         const active = exact ? pathname === href : pathname === href || pathname.startsWith(href + "/");
