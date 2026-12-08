@@ -23,6 +23,8 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,12 +61,12 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Build debug APK
-        if: inputs.build_type == 'debug'
+        if: env.BUILD_TYPE == 'debug'
         working-directory: android
         run: gradle --no-daemon assembleDebug
 
       - name: Upload debug APK
-        if: inputs.build_type == 'debug'
+        if: env.BUILD_TYPE == 'debug'
         uses: actions/upload-artifact@v4
         with:
           name: tusan-tools-debug-apk
@@ -72,7 +74,7 @@ jobs:
           if-no-files-found: error
 
       - name: Check release signing secrets
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -83,14 +85,14 @@ jobs:
           test -n "$KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD"; exit 1; }
 
       - name: Restore release keystore
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_B64" | base64 --decode > app/tusan-release.keystore
 
       - name: Build signed release APK and AAB
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -103,7 +105,7 @@ jobs:
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload release APK and AAB
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         uses: actions/upload-artifact@v4
         with:
           name: tusan-tools-release
@@ -113,5 +115,5 @@ jobs:
           if-no-files-found: error
 
       - name: Remove temporary keystore
-        if: always() && inputs.build_type == 'release'
+        if: always() && env.BUILD_TYPE == 'release'
         run: rm -f android/app/tusan-release.keystore
