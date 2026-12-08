@@ -117,11 +117,15 @@ export async function listToolHistory(): Promise<ToolHistoryItem[]> {
   if (!sessionData.session) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const { data: entitlements } = await supabase.rpc("get_my_entitlements");
   if (!isPlus(entitlements)) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  for (const item of local) {
+    if (!item.remote && item.blob) await syncHistoryToCloud(item, item.blob).catch(() => false);
+  }
+  const refreshedLocal = await localRequest<ToolHistoryItem[]>("readonly", store => store.getAll()).catch(() => local);
   const { data: remote, error } = await supabase.from("tool_operation_history")
     .select("id,tool_id,tool_title,file_name,mime_type,size_bytes,storage_path,created_at")
     .order("created_at", { ascending: false }).limit(200);
   if (error || !remote) return local.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const localById = new Map(local.map(item => [item.id, item]));
+  const localById = new Map(refreshedLocal.map(item => [item.id, item]));
   for (const row of remote) {
     const existing = localById.get(row.id);
     localById.set(row.id, {
