@@ -8,17 +8,7 @@ export type ToolQuotaPolicy = {
 
 export const toolQuotaPolicies: Record<string, ToolQuotaPolicy> = {
   "invoice-builder": { title: "فاکتورساز", metrics: { invoices: { daily: 3, monthly: 30 } }, plusUnlimited: true },
-  "pdf-to-word": { title: "PDF به Word", metrics: { files: { daily: 2, monthly: 20 }, pages: { daily: 100, monthly: 500 } }, plusUnlimited: true },
-  "image-pdf-to-text": { title: "OCR", metrics: { files: { daily: 3, monthly: 30 }, pages: { daily: 30, monthly: 200 } }, plusUnlimited: true },
-  "image-manager": { title: "مدیریت عکس", metrics: { images: { daily: 10, monthly: 150 } }, plusUnlimited: true },
-  "video-manager": { title: "مدیریت ویدیو", metrics: { files: { daily: 2, monthly: 15 }, minutes: { daily: 10, monthly: 60 } }, plusUnlimited: true },
-  "pdf-scan-enhancer": { title: "بهبود اسکن PDF", metrics: { files: { daily: 3, monthly: 30 }, pages: { daily: 30, monthly: 200 } }, plusUnlimited: true },
-  "pdf-merge": { title: "ادغام PDF", metrics: { operations: { daily: 3, monthly: 30 } }, plusUnlimited: true },
-  "pdf-split": { title: "تقسیم PDF", metrics: { operations: { daily: 3, monthly: 30 } }, plusUnlimited: true },
-  "pdf-compress": { title: "کاهش حجم PDF", metrics: { files: { daily: 3, monthly: 30 } }, plusUnlimited: true },
-  "pdf-to-image": { title: "PDF به عکس", metrics: { files: { daily: 3, monthly: 30 } }, plusUnlimited: true },
-  "image-to-pdf": { title: "عکس به PDF", metrics: { operations: { daily: 5, monthly: 50 } }, plusUnlimited: true },
-  "word-to-pdf": { title: "Word به PDF", metrics: { files: { daily: 3, monthly: 30 } }, plusUnlimited: true },
+  "resume-builder": { title: "رزومه‌ساز", metrics: { resumes: { daily: 2, monthly: 10 } }, plusUnlimited: true },
   "qr-code-generator": { title: "ساخت QR Code", metrics: { codes: { daily: 20, monthly: 300 } }, plusUnlimited: true },
 };
 
@@ -30,7 +20,8 @@ export const toolFeaturePolicies = [
   { code: "pdf-to-word.table_reconstruction", title: "بازسازی جدول‌ها", plusOnly: true },
   { code: "pdf-to-word.advanced_layout", title: "تنظیمات پیشرفته چیدمان", plusOnly: true },
   { code: "resume.premium_templates", title: "قالب‌های حرفه‌ای رزومه", plusOnly: true },
-  { code: "resume.export_docx", title: "خروجی DOCX رزومه", plusOnly: true },
+  { code: "resume.custom_colors", title: "پالت رنگ اختصاصی رزومه", plusOnly: true },
+  { code: "resume.saved_profiles", title: "ذخیره پروفایل‌های رزومه", plusOnly: true },
   { code: "forms.saved_templates", title: "ذخیره الگوهای فرم", plusOnly: true },
   { code: "forms.advanced_export", title: "خروجی پیشرفته فرم", plusOnly: true },
   { code: "pdf.batch_processing", title: "پردازش گروهی PDF", plusOnly: true },
