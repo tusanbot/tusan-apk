@@ -54,6 +54,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [groqSpeechConfigured, setGroqSpeechConfigured] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [liveMode, setLiveMode] = useState(false);
+  const liveModeRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recorderStreamRef = useRef<MediaStream | null>(null);
   const recorderChunksRef = useRef<Blob[]>([]);
@@ -251,7 +252,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           try { await transcribeAudioBlob(blob, `live-recording.${ext}`, true); }
           catch (error) { setNotice(error instanceof Error ? error.message : "پردازش بخش زنده ناموفق بود."); }
         }
-        if (liveMode && recorderStreamRef.current?.active) createRecorder(stream, true);
+        if (liveModeRef.current && recorderStreamRef.current?.active) createRecorder(stream, true);
         else {
           stream.getTracks().forEach(track => track.stop());
           recorderStreamRef.current = null;
@@ -285,7 +286,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       setFile(null);
       setOutput("");
       setNotice(live ? "تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود." : "ضبط صدا شروع شد.");
-      if (live) { liveTranscriptRef.current = ""; setLiveMode(true); }
+      if (live) { liveTranscriptRef.current = ""; liveModeRef.current = true; setLiveMode(true); }
       setIsRecording(true);
       createRecorder(stream, live);
     } catch (error) {
@@ -294,6 +295,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   function stopRecording() {
+    liveModeRef.current = false;
     setLiveMode(false);
     if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
     liveTimerRef.current = null;
