@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { saveOutputFile } from "@/lib/tool-history";
 import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
