@@ -415,8 +415,8 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   function selectResumePhoto(file?: File) {
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 3 * 1024 * 1024) {
-      setNotice("تصویر پروفایل باید از نوع تصویر و حداکثر ۳ مگابایت باشد.");
+    if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+      setNotice("تصویر پروفایل باید JPG یا PNG و حداکثر ۳ مگابایت باشد.");
       return;
     }
     const reader = new FileReader();
@@ -594,7 +594,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-[var(--surface-muted)] p-3">
           {resumePhoto ? <img src={resumePhoto} alt="تصویر رزومه" className="h-20 w-20 rounded-2xl object-cover"/> : <div className="grid h-20 w-20 place-items-center rounded-2xl bg-[var(--surface)] text-2xl">👤</div>}
-          <div className="min-w-0 flex-1"><label className="block text-sm font-bold">تصویر پروفایل (حداکثر ۳ مگابایت)<input type="file" accept="image/*" onChange={e=>selectResumePhoto(e.target.files?.[0])} className="mt-2 block w-full text-xs"/></label><p className="mt-1 text-xs text-[var(--text-muted)]">تصویر در پیش‌نمایش، چاپ و خروجی Word استفاده می‌شود.</p></div>
+          <div className="min-w-0 flex-1"><label className="block text-sm font-bold">تصویر پروفایل (حداکثر ۳ مگابایت)<input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={e=>selectResumePhoto(e.target.files?.[0])} className="mt-2 block w-full text-xs"/></label><p className="mt-1 text-xs text-[var(--text-muted)]">تصویر در پیش‌نمایش، چاپ و خروجی Word استفاده می‌شود.</p></div>
           {resumePhoto&&<button type="button" onClick={()=>setResumePhoto("")} className="rounded-lg px-3 py-2 text-xs font-bold text-red-600">حذف تصویر</button>}
         </div></Section>
 
@@ -629,7 +629,7 @@ export default function CustomToolWorkspace({ tool }: { tool: ToolEntry }) {
         {featureAccess["resume.saved_profiles"]&&<Section title="پروفایل‌های ذخیره‌شده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={resumeProfileName} onChange={setResumeProfileName} placeholder="مثلاً رزومه برنامه‌نویسی"/><button type="button" onClick={saveResumeProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره اطلاعات فعلی</button>{savedResumeProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>loadResumeProfile(profile)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه و مرورگر ذخیره می‌شوند.</p></Section>}
 
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="font-black">پیش‌نمایش زنده رزومه</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با تغییر اطلاعات، مهارت‌ها و درصد زبان‌ها، پیش‌نمایش به‌روزرسانی می‌شود.</p></div><button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-black text-white">انتخاب قالب و دریافت</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="font-black">پیش‌نمایش زنده رزومه</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با تغییر اطلاعات، مهارت‌ها و درصد زبان‌ها، پیش‌نمایش به‌روزرسانی می‌شود.</p><p className="mt-1 text-[11px] text-[var(--text-muted)]">سهمیه رایگان: روزانه ۲ رزومه و ماهانه ۱۰ رزومه؛ برای ثبت سهمیه باید وارد حساب رایگان شوید.</p></div><button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-black text-white">انتخاب قالب و دریافت</button></div>
         </div>
       </div>
 
