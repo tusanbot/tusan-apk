@@ -1152,7 +1152,7 @@ main:has(.video-timeline-panel) video { display:block; }
 /* Dec 2026 visual fixes: bright metallic gold for Plus and clearer tool cards. */
 .topbar-plus { color:#704600;background:linear-gradient(125deg,#fff8d8 0%,#ffe48b 38%,#f6c64f 72%,#fff0b2 100%);border-color:#d6a52b;box-shadow:0 3px 12px #b886201f,inset 0 1px #fff; }
 .bottom-nav-item[href="/subscription"].active { color:#795000;background:linear-gradient(135deg,#fff4c2,#f4cf67); }
-.subscription-hero { border-color:#e1b63f;background:radial-gradient(circle at 50% -18%,#f4cb59 0,transparent 48%),linear-gradient(135deg,#172b31 0%,#253b3c 55%,#5a461b 100%); }
+.subscription-hero { border-color:#e1b63f;background:radial-gradient(circle at 48% -18%,#eac04e55 0,transparent 46%),linear-gradient(135deg,#102d39 0%,#173b47 55%,#0b2632 100%); }
 .subscription-hero-icon { color:#fff9dd;background:linear-gradient(145deg,#ffe68b,#e6b83f 58%,#a87514);border-color:#ffe8a0; }
 .subscription-hero h1 span { color:#ffdf72;text-shadow:0 2px 18px #e7b64c66; }
 .subscription-benefits>div>span { color:#765000;background:linear-gradient(145deg,#fff5c8,#f2ca59); }
