@@ -252,7 +252,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
             temperature: 0.1,
             maxTokens: Math.min(1800, Math.max(300, text.length * 2)),
             messages: [
-              { role: "system", content: "متن زیر خروجی تبدیل گفتار فارسی به نوشتار است. غلط‌های املایی، فاصله‌های اشتباه بین حروف و واژه‌ها، نیم‌فاصله و نشانه‌گذاری را اصلاح کن. واژه‌های به‌هم‌چسبیده را درست جدا کن. معنی، نام اشخاص و مکان‌ها، اعداد و محتوای گفته‌شده را تغییر نده و چیزی از خودت اضافه نکن. فقط متن اصلاح‌شده را برگردان." },
+              { role: "system", content: "متن زیر خروجی خام تشخیص گفتار فارسی است. فقط غلط‌های املایی کاملاً روشن، فاصله‌گذاری، نیم‌فاصله و نشانه‌گذاری را اصلاح کن. واژه‌ها را با مترادف جایگزین نکن، جمله‌ها را بازنویسی یا خلاصه نکن و ترتیب گفتار را تغییر نده. اگر واژه یا عبارت مبهم است، همان شکل خام را حفظ کن. نام اشخاص و مکان‌ها، اعداد و محتوای گفته‌شده باید دقیقاً حفظ شوند. هیچ کلمه یا جمله‌ای اضافه نکن؛ فقط متن اصلاح‌شده را برگردان." },
               { role: "user", content: text }
             ]
           },
@@ -311,10 +311,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           recorderStreamRef.current = null;
           setIsRecording(false);
           if (liveTranscriptRef.current) {
-            try {
-              const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-live-transcription.txt", blob: new Blob([liveTranscriptRef.current], { type: "text/plain;charset=utf-8" }) });
-              setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location + (transcriptionCorrectedRef.current ? " متن زنده نیز از نظر املا و فاصله‌گذاری اصلاح شد." : ""));
-            } catch { setNotice("ضبط زنده متوقف شد، اما ذخیره متن نهایی ناموفق بود."); }
+            setNotice("تبدیل زنده متوقف شد و متن نهایی در همین صفحه آماده و قابل ویرایش است. برای نگهداری آن، از دکمه «ذخیره متن» استفاده کنید." + (transcriptionCorrectedRef.current ? " املا و فاصله‌گذاری نیز بازبینی شد." : ""));
           }
         }
       } else {
