@@ -23,6 +23,8 @@ export default function SubscriptionPage() {
   const [entitlements, setEntitlements] = useState<Entitlements | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [checkoutBusy, setCheckoutBusy] = useState(0);
+  const [paymentNotice, setPaymentNotice] = useState("");
   useEffect(() => {
     let alive = true;
     async function load() {
@@ -44,6 +46,22 @@ export default function SubscriptionPage() {
     void load();
     return () => { alive = false; };
   }, []);
+
+  async function startCheckout(months:number) {
+    if(checkoutBusy||activePlus)return;
+    setCheckoutBusy(months);setError("");
+    try {
+      const supabase=getAppSupabase();
+      if(!supabase)throw new Error("اتصال حساب کاربری در دسترس نیست.");
+      const {data,error:invokeError}=await supabase.functions.invoke("zarinpal-payment",{body:{months,idempotencyKey:crypto.randomUUID()}});
+      if(invokeError)throw invokeError;
+      if(typeof data?.paymentUrl!=="string"||!data.paymentUrl.startsWith("https://"))throw new Error(data?.error??"لینک پرداخت معتبر دریافت نشد.");
+      window.location.assign(data.paymentUrl);
+    } catch(e) {
+      setError(e instanceof Error?e.message:"شروع پرداخت ناموفق بود.");
+      setCheckoutBusy(0);
+    }
+  }
 
   const activePlus = entitlements?.plan_code === "plus";
   const endDate = entitlements?.subscription?.current_period_end
@@ -117,7 +135,7 @@ export default function SubscriptionPage() {
           </article>;
         })}
       </div>
-      {error && <p className="subscription-error" role="status">{error}</p>}
+      {paymentNotice && <p className="subscription-error" role="status">{paymentNotice}</p>}\n      {error && <p className="subscription-error" role="status">{error}</p>}
       <p className="subscription-note">قیمت‌ها به تومان نمایش داده شده‌اند. قیمت سالانه دقیقاً ۱۰ برابر ماهانه است (معادل ۲ ماه رایگان). قیمت‌های پیشنهادی تا زمان ثبت نهایی در پایگاه داده و فعال‌سازی امن درگاه، قابل بازبینی‌اند. خرید آنلاین فعلاً غیرفعال است و هیچ مبلغی دریافت نمی‌شود.</p>
     </section>
 
