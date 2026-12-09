@@ -7,6 +7,7 @@ import { ToolIcon } from "@/components/ToolIcon";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import { Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText } from "lucide-react";
 import { saveOutputFile } from "@/lib/tool-history";
+import { ElectionPosterWorkspace, StudyPlannerWorkspace } from "@/components/tools/CreativePlanningWorkspaces";
 
 const fa = (n: number) => new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 2 }).format(n);
 const parse = (s: string) => {
@@ -31,7 +32,7 @@ type Line = { title: string; qty: string; price: string };
 type FormField = { id: number; label: string; type: string; required: boolean; options: string };
 type Lesson = Record<string, string>;
 
-export default function CustomToolWorkspace({ tool, embedded = false }: { tool: ToolEntry; embedded?: boolean }) {
+function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry; embedded?: boolean }) {
   const [notice, setNotice] = useState("");
   async function download(name: string, value: string, type = "text/plain") {
     try {
@@ -738,4 +739,10 @@ export default function CustomToolWorkspace({ tool, embedded = false }: { tool: 
     {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
     <div className="text-center text-xs text-[var(--text-muted)]">پردازش و محاسبات این ابزار روی دستگاه انجام می‌شود.</div>
   </Root>;
+}
+
+export default function CustomToolWorkspace(props: { tool: ToolEntry; embedded?: boolean }) {
+  if (props.tool.id === "election-poster") return <ElectionPosterWorkspace />;
+  if (props.tool.id === "study-planner") return <StudyPlannerWorkspace />;
+  return <CustomToolWorkspaceLegacy {...props} />;
 }
