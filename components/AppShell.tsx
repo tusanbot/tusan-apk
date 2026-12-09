@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
+import { getToolByPath } from "@/lib/tool-catalog";
+import ToolHistoryPanel from "@/components/ToolHistoryPanel";
 
 const items = [
   { href: "/", label: "خانه", icon: Home, exact: true },
@@ -18,6 +20,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const pathname = usePathname();
   const {resolvedMode,update} = useAppearance();
   const dark = resolvedMode === "dark";
+  const activeTool = getToolByPath(pathname);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
   useEffect(() => {
     const onSaved = (event: Event) => {
@@ -42,7 +45,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
       </div>
     </div>
-    <div className="app-content">{children}</div>
+    <div className="app-content">{children}{activeTool && <ToolHistoryPanel toolId={activeTool.id} toolTitle={activeTool.title}/>}</div>
     {fileToast && <div role="status" className="file-saved-toast"><div><strong>{fileToast.message}</strong><small>{fileToast.fileName ? fileToast.fileName + " · " : ""}{fileToast.location}</small></div><button type="button" onClick={()=>setFileToast(null)} aria-label="بستن پیام">×</button></div>}
     <nav className="bottom-nav" aria-label="ناوبری اصلی">
       {items.map(({href,label,icon:Icon,exact}) => {
