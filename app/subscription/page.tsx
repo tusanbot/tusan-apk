@@ -10,11 +10,12 @@ type Period = { duration_months: number; price_amount: number | null; currency: 
 type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: string; ads_free?: boolean; subscription?: { current_period_end?: string | null; period_months?: number | null; cancel_at_period_end?: boolean } | null };
 
 const durationLabels: Record<number, string> = { 1: "یک‌ماهه", 3: "سه‌ماهه", 6: "شش‌ماهه", 12: "یک‌ساله" };
-const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "سه ماه دسترسی پیوسته", 6: "شش ماه استفاده از امکانات پلاس", 12: "یک سال همراهی با توسن پلاس" };
+const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "حدود ۵٪ تخفیف نسبت به پرداخت ماهانه", 6: "حدود ۱۰٪ تخفیف نسبت به پرداخت ماهانه", 12: "دو ماه رایگان؛ اقتصادی‌ترین انتخاب" };
+const suggestedPrices: Record<number, number> = { 1: 4900000, 3: 13900000, 6: 26500000, 12: 49000000 };
 
 function formatPrice(amount: number | null, currency: string) {
   if (amount === null) return "قیمت به‌زودی اعلام می‌شود";
-  return new Intl.NumberFormat("fa-IR").format(amount) + (currency === "IRR" ? " ریال" : " " + currency);
+  return new Intl.NumberFormat("fa-IR").format(currency === "IRR" ? amount / 10 : amount) + (currency === "IRR" ? " تومان" : " " + currency);
 }
 
 export default function SubscriptionPage() {
@@ -71,7 +72,7 @@ export default function SubscriptionPage() {
     </section>
 
     <section className="subscription-plans">
-      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>قیمت‌ها و خرید آنلاین به‌زودی فعال می‌شوند</small></div>
+      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>قیمت‌گذاری پیشنهادی؛ خرید پس از راه‌اندازی درگاه</small></div>
       <div className="subscription-plan-grid">
         <article className="subscription-plan-card free-plan">
           <div className="subscription-plan-top"><span className="subscription-plan-symbol"><ShieldCheck size={22}/></span><span className="subscription-plan-tag">شروع رایگان</span></div>
@@ -104,12 +105,12 @@ export default function SubscriptionPage() {
       <div className="subscription-section-heading"><div><span>دوره‌های توسن پلاس</span><h2>مدت اشتراک را انتخاب کن</h2></div></div>
       <div className="subscription-period-grid">
         {[1,3,6,12].map(months => {
-          const period = periods.find(item => item.duration_months === months);
+          const period = periods.find(item => item.duration_months === months);\n          const price = period?.price_amount ?? suggestedPrices[months];\n          const monthlyEquivalent = price / months;\n          const discount = months === 1 ? 0 : Math.round((1 - price / (suggestedPrices[1] * months)) * 1000) / 10;
           return <article className={months === 12 ? "subscription-period-card highlighted" : "subscription-period-card"} key={months}>
             {months === 12 && <span className="subscription-period-ribbon">دوره سالانه</span>}
             <strong>{durationLabels[months]}</strong>
             <small>{durationDescriptions[months]}</small>
-            <b>{formatPrice(period?.price_amount ?? null, period?.currency ?? "IRR")}</b>
+            <b>{formatPrice(price, period?.currency ?? "IRR")}</b>\n            <small className="block">ماهانه {formatPrice(monthlyEquivalent, "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</small>
             <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus}>
               {activePlus ? "اشتراک فعال است" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
             </button>
@@ -117,7 +118,7 @@ export default function SubscriptionPage() {
         })}
       </div>
       {error && <p className="subscription-error" role="status">{error}</p>}
-      <p className="subscription-note">تا زمان اتصال و تأیید درگاه پرداخت، هیچ مبلغی دریافت نمی‌شود و اشتراک پولی از طریق این صفحه فعال نخواهد شد.</p>
+      <p className="subscription-note">قیمت‌ها به تومان نمایش داده شده‌اند. قیمت سالانه دقیقاً ۱۰ برابر ماهانه است (معادل ۲ ماه رایگان). قیمت‌های پیشنهادی تا زمان ثبت نهایی در پایگاه داده و فعال‌سازی امن درگاه، قابل بازبینی‌اند. خرید آنلاین فعلاً غیرفعال است و هیچ مبلغی دریافت نمی‌شود.</p>
     </section>
 
     <section className="subscription-policy">
