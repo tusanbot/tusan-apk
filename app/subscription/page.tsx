@@ -130,19 +130,24 @@ export default function SubscriptionPage() {
       <div className="subscription-section-heading"><div><span>دوره‌های توسن پلاس</span><h2>مدت اشتراک را انتخاب کن</h2></div></div>
       <div className="subscription-period-grid">
         {[1,3,6,12].map(months => {
-          const period = periods.find(item => item.duration_months === months);\n          const price = period?.price_amount ?? suggestedPrices[months];\n          const monthlyEquivalent = price / months;\n          const discount = months === 1 ? 0 : Math.round((1 - price / (suggestedPrices[1] * months)) * 1000) / 10;
+          const period = periods.find(item => item.duration_months === months);
+          const price = period?.price_amount ?? suggestedPrices[months];
+          const monthlyEquivalent = price / months;
+          const discount = months === 1 ? 0 : Math.round((1 - price / (suggestedPrices[1] * months)) * 1000) / 10;
           return <article className={months === 12 ? "subscription-period-card highlighted" : "subscription-period-card"} key={months}>
             {months === 12 && <span className="subscription-period-ribbon">دوره سالانه</span>}
             <strong>{durationLabels[months]}</strong>
             <small>{durationDescriptions[months]}</small>
-            <b>{formatPrice(price, period?.currency ?? "IRR")}</b>\n            <small className="block">ماهانه {formatPrice(monthlyEquivalent, "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</small>
+            <b>{formatPrice(price, period?.currency ?? "IRR")}</b>
+            <small className="block">ماهانه {formatPrice(monthlyEquivalent, "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</small>
             <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus}>
               {activePlus ? "اشتراک فعال است" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
             </button>
           </article>;
         })}
       </div>
-      {paymentNotice && <p className="subscription-error" role="status">{paymentNotice}</p>}\n      {error && <p className="subscription-error" role="status">{error}</p>}
+      {paymentNotice && <p className="subscription-error" role="status">{paymentNotice}</p>}
+      {error && <p className="subscription-error" role="status">{error}</p>}
       <p className="subscription-note">قیمت‌ها به تومان نمایش داده شده‌اند. قیمت سالانه دقیقاً ۱۰ برابر ماهانه است (معادل ۲ ماه رایگان). قیمت‌های پیشنهادی تا زمان ثبت نهایی در پایگاه داده و فعال‌سازی امن درگاه، قابل بازبینی‌اند. خرید آنلاین فعلاً غیرفعال است و هیچ مبلغی دریافت نمی‌شود.</p>
     </section>
 
