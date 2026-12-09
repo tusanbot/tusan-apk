@@ -21,7 +21,8 @@ export default function VideoManagerWorkspace(){
  const [end,setEnd]=useState("");
  const [width,setWidth]=useState("1280");
  const [bitrate,setBitrate]=useState("2.5");
- const [mute,setMute]=useState(false);\n const [watermark,setWatermark]=useState("");
+ const [mute,setMute]=useState(false);
+ const [watermark,setWatermark]=useState("");
  const [busy,setBusy]=useState(false);
  const [progress,setProgress]=useState(0);
  const [message,setMessage]=useState("");
@@ -95,7 +96,8 @@ export default function VideoManagerWorkspace(){
    activeRecorder.start(500);await video.play();
    const draw=()=>{
     if(video.ended||video.paused){stopRecording();return;}
-    ctx.drawImage(video,0,0,targetWidth,targetHeight);\n    if(watermark.trim()){ctx.save();ctx.font="bold "+Math.max(18,Math.round(targetWidth/38))+"px Vazirmatn, sans-serif";ctx.textAlign="right";ctx.textBaseline="bottom";ctx.lineWidth=3;ctx.strokeStyle="rgba(0,0,0,.7)";ctx.fillStyle="#ffffff";ctx.strokeText(watermark.trim().slice(0,80),targetWidth-24,targetHeight-24);ctx.fillText(watermark.trim().slice(0,80),targetWidth-24,targetHeight-24);ctx.restore();}
+    ctx.drawImage(video,0,0,targetWidth,targetHeight);
+    if(watermark.trim()){ctx.save();ctx.font="bold "+Math.max(18,Math.round(targetWidth/38))+"px Vazirmatn, sans-serif";ctx.textAlign="right";ctx.textBaseline="bottom";ctx.lineWidth=3;ctx.strokeStyle="rgba(0,0,0,.7)";ctx.fillStyle="#ffffff";ctx.strokeText(watermark.trim().slice(0,80),targetWidth-24,targetHeight-24);ctx.fillText(watermark.trim().slice(0,80),targetWidth-24,targetHeight-24);ctx.restore();}
     setProgress(Math.min(100,Math.round((video.currentTime-from)/(to-from)*100)));
     if(video.currentTime>=to){video.pause();stopRecording();return;}
     rafRef.current=requestAnimationFrame(draw);
