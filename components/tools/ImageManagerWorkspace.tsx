@@ -3,155 +3,53 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
-import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Settings2, X } from "lucide-react";
+import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, Type, FlipHorizontal, FlipVertical } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
-type ImageItem = { id: string; file: File; url: string };
-const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+type ImageItem={id:string;file:File;url:string};
+type Rect={x:number;y:number;w:number;h:number};
+const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n),clamp=(n:number,a:number,b:number)=>Math.min(b,Math.max(a,n));
+const filters:Record<string,string>={none:"none",sepia:"sepia(1)",contrast:"contrast(1.25)",bright:"brightness(1.18)",vivid:"saturate(1.55) contrast(1.06)",mono:"grayscale(1)",warm:"sepia(.28) saturate(1.2)"};
 
-export default function ImageManagerWorkspace() {
-  const [items, setItems] = useState<ImageItem[]>([]);
-  const [selectedId, setSelectedId] = useState("");
-  const [sourceSize, setSourceSize] = useState("");
-  const selectedItem = items.find(item => item.id === selectedId) ?? items[0] ?? null;
-  const [width, setWidth] = useState("1200");
-  const [height, setHeight] = useState("");
-  const [keepRatio, setKeepRatio] = useState(true);
-  const [format, setFormat] = useState<"image/jpeg" | "image/png" | "image/webp">("image/webp");
-  const [quality, setQuality] = useState("85");
-  const [rotation, setRotation] = useState("0");
-  const [flipH, setFlipH] = useState(false);
-  const [flipV, setFlipV] = useState(false);
-  const [grayscale, setGrayscale] = useState(false);
-  const [overlayText,setOverlayText]=useState("");
-  const [overlayColor,setOverlayColor]=useState("#ffffff");
-  const [filterPreset,setFilterPreset]=useState("none");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
-  const [settingsOpen,setSettingsOpen]=useState(false);
-  const [settingsSnapshot,setSettingsSnapshot]=useState<any>(null);
-  function openSettings(){setSettingsSnapshot({width,height,keepRatio,format,quality,rotation,flipH,flipV,grayscale,overlayText,overlayColor,filterPreset});setSettingsOpen(true)}
-  function closeSettings(commit:boolean){if(!commit&&settingsSnapshot){setWidth(settingsSnapshot.width);setHeight(settingsSnapshot.height);setKeepRatio(settingsSnapshot.keepRatio);setFormat(settingsSnapshot.format);setQuality(settingsSnapshot.quality);setRotation(settingsSnapshot.rotation);setFlipH(settingsSnapshot.flipH);setFlipV(settingsSnapshot.flipV);setGrayscale(settingsSnapshot.grayscale);setOverlayText(settingsSnapshot.overlayText);setOverlayColor(settingsSnapshot.overlayColor);setFilterPreset(settingsSnapshot.filterPreset)}setSettingsOpen(false);setSettingsSnapshot(null)}
-  useEffect(()=>{if(!settingsOpen)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")closeSettings(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[settingsOpen,settingsSnapshot]);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const itemsRef = useRef<ImageItem[]>(items);
-  itemsRef.current = items;
-
-  useEffect(() => () => itemsRef.current.forEach(x => URL.revokeObjectURL(x.url)), []);
-
-  function addFiles(files: FileList | null) {
-    if (!files) return;
-    const incoming = Array.from(files);
-    const supported = incoming.filter(f => {
-      const ext=f.name.toLowerCase().split(".").pop()??"";
-      const mimeOk=["image/jpeg","image/png","image/webp"].includes(f.type);
-      const extensionOk=["jpg","jpeg","png","webp"].includes(ext);
-      return (mimeOk||(!f.type||f.type==="application/octet-stream")&&extensionOk)&&f.size>0&&f.size<=30*1024*1024;
-    });
-    const rejected = incoming.length - supported.length;
-    const remaining = Math.max(0, 20 - items.length);
-    const accepted = supported.slice(0, remaining);
-    if (!accepted.length) {
-      setMessage(remaining === 0 ? "حداکثر ۲۰ تصویر را می‌توانید هم‌زمان پردازش کنید." : "فقط JPG، PNG یا WebP معتبر تا سقف ۳۰ مگابایت برای هر فایل پشتیبانی می‌شود.");
-      return;
-    }
-    const totalBytes=items.reduce((sum,item)=>sum+item.file.size,0)+accepted.reduce((sum,file)=>sum+file.size,0);
-    if(totalBytes>150*1024*1024){setMessage("حجم مجموع تصاویر نباید از ۱۵۰ مگابایت بیشتر شود؛ بخشی از تصاویر را حذف کنید.");return;}
-    const added = accepted.map(file => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }));
-    setItems([...items, ...added]);
-    if (!selectedId) setSelectedId(added[0]?.id ?? "");
-    setMessage(accepted.length + " تصویر اضافه شد." + (rejected || supported.length > remaining ? " برخی فایل‌ها به‌دلیل فرمت، حجم یا محدودیت تعداد پذیرفته نشدند." : ""));
-  }
-
-  async function processOne(item: ImageItem): Promise<{ size: number; name: string; blob: Blob }> {
-    const image = new Image();
-    image.src = item.url;
-    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("بارگذاری تصویر ناموفق بود.")); });
-    const targetW = Math.max(1, Math.min(12000, Number(width) || image.naturalWidth));
-    const rawHeight = Number(height);
-    if (!keepRatio && (!Number.isFinite(rawHeight) || rawHeight < 1 || rawHeight > 12000)) throw new Error("ارتفاع خروجی باید بین ۱ تا ۱۲۰۰۰ پیکسل باشد.");
-    const targetH = keepRatio ? Math.round(image.naturalHeight * targetW / image.naturalWidth) : rawHeight;
-    if (targetW * targetH > 40000000) throw new Error("ابعاد خروجی بیش از ظرفیت امن پردازش این دستگاه است؛ عرض یا ارتفاع را کاهش دهید.");
-    const angle = ((Number(rotation) || 0) % 360 + 360) % 360;
-    const sideways = angle === 90 || angle === 270;
-    const canvas = document.createElement("canvas");
-    canvas.width = sideways ? targetH : targetW;
-    canvas.height = sideways ? targetW : targetH;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("امکان پردازش تصویر در این دستگاه وجود ندارد.");
-    if (format === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(angle * Math.PI / 180);
-    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
-    if (grayscale) ctx.filter = "grayscale(1)";
-    ctx.drawImage(image, -targetW / 2, -targetH / 2, targetW, targetH);
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("ساخت فایل خروجی ناموفق بود.")), format, Math.max(.1, Math.min(1, Number(quality) / 100 || .85))));
-    if (blob.type !== format) throw new Error("مرورگر این فرمت خروجی را پشتیبانی نمی‌کند؛ فرمت دیگری انتخاب کنید.");
-    const ext = format === "image/jpeg" ? "jpg" : format === "image/png" ? "png" : "webp";
-    return { size: blob.size, name: item.file.name.replace(/\.[^.]+$/, "") + "-tusan." + ext, blob };
-  }
-
-  async function processAll() {
-    if (!items.length || busy) return;
-    if (items.length > 1) {
-      const batchAccess = await checkToolFeatureAccess("image.batch_processing");
-      if (!batchAccess.allowed) { setMessage(quotaErrorMessage(batchAccess, "پردازش گروهی تصویر")); return; }
-    }
-    setBusy(true); setMessage("");
-    try {
-      let total = 0;
-      const outputs: { size: number; name: string; blob: Blob }[] = [];
-      const failures: string[] = [];
-      for (const item of items) {
-        try { const output = await processOne(item); outputs.push(output); total += output.size; }
-        catch (error) { failures.push(item.file.name + ": " + (error instanceof Error ? error.message : "خطای ناشناخته")); }
-      }
-      if (!outputs.length) { setMessage("هیچ تصویری با موفقیت پردازش نشد. " + failures.join("؛ ")); return; }
-      const quota = await consumeToolUsageBundle("image-manager", [{ metricCode: "images", units: outputs.length }]);
-      if (!quota.allowed) { setMessage(quotaErrorMessage(quota, "مدیریت عکس")); return; }
-      for (const output of outputs) {
-        await saveOutputFile({ toolId: "image-manager", toolTitle: "مدیریت عکس", fileName: output.name, blob: output.blob, openAfterSave: false });
-      }
-      setMessage("پردازش و دریافت " + fa(outputs.length) + " از " + fa(items.length) + " تصویر انجام شد. حجم خروجی: " + fa(Math.round(total / 1024)) + " کیلوبایت." + (failures.length ? " موارد ناموفق: " + failures.join("؛ ") : ""));
-    } catch (error) { setMessage(error instanceof Error ? error.message : "پردازش تصویر ناموفق بود."); }
-    finally { setBusy(false); }
-  }
-
-  function remove(id: string) {
-    const found = items.find(x => x.id === id); if (found) URL.revokeObjectURL(found.url);
-    const next = items.filter(x => x.id !== id); setItems(next);
-    if (selectedId === id) { setSelectedId(next[0]?.id ?? ""); setSourceSize(""); }
-  }
-
-  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><div className="flex items-center gap-3"><span className="rounded-2xl bg-white/10 p-3"><ImageIcon size={26}/></span><div><h1 className="text-2xl font-black">ویرایش عکس</h1><p className="mt-1 text-xs text-slate-300">ویرایش و تبدیل گروهی تصاویر</p></div></div><p className="mt-2 text-sm leading-7 text-slate-300">تغییر اندازه، تبدیل فرمت، فشرده‌سازی، چرخش، فیلتر و افزودن متن/واترمارک؛ همه پردازش‌ها روی دستگاه انجام می‌شوند. حذف پس‌زمینه هوشمند تا اتصال موتور معتبر در دسترس نیست.</p></header>
-    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" multiple disabled={busy} className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
-      <button disabled={busy} onClick={()=>inputRef.current?.click()} className="flex min-h-32 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5"><Upload size={26}/><strong className="mt-2">انتخاب یک یا چند تصویر</strong><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WEBP · حداکثر ۳۰ مگابایت برای هر فایل</span></button>
-      {items.length>0&&<div className="mt-5 space-y-3">
-        <div className="flex items-center justify-between gap-2"><strong className="text-sm font-black">تصاویر انتخاب‌شده</strong><span className="rounded-full bg-[var(--primary)]/10 px-3 py-1 text-xs font-bold text-[var(--primary)]">{fa(items.length)} از ۲۰ تصویر</span></div>
-        {selectedItem&&<div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)]">
-          <div className="flex min-h-56 items-center justify-center bg-[linear-gradient(45deg,var(--surface-muted)_25%,transparent_25%,transparent_75%,var(--surface-muted)_75%),linear-gradient(45deg,var(--surface-muted)_25%,transparent_25%,transparent_75%,var(--surface-muted)_75%)] bg-[length:22px_22px] bg-[position:0_0,11px_11px] p-3">
-            <img key={selectedItem.id} src={selectedItem.url} alt={selectedItem.file.name} onLoad={e=>setSourceSize(e.currentTarget.naturalWidth+" × "+e.currentTarget.naturalHeight+" px")} className="max-h-[48vh] max-w-full rounded-xl object-contain shadow-lg"/>
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] p-3"><div className="min-w-0"><p className="truncate text-sm font-bold">{selectedItem.file.name}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{sourceSize||"در حال خواندن ابعاد"} · {fa(Math.max(1,Math.round(selectedItem.file.size/1024)))} کیلوبایت</p></div><button disabled={busy} onClick={()=>remove(selectedItem.id)} aria-label="حذف تصویر انتخاب‌شده" className="shrink-0 rounded-xl p-2 text-red-600 hover:bg-red-500/10"><Trash2 size={18}/></button></div>
-        </div>}
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">{items.map(x=><button type="button" key={x.id} onClick={()=>{setSelectedId(x.id);setSourceSize("");}} aria-label={"نمایش "+x.file.name} aria-pressed={selectedItem?.id===x.id} className={"relative aspect-square overflow-hidden rounded-xl border-2 bg-[var(--surface-muted)] "+(selectedItem?.id===x.id?"border-[var(--primary)] ring-2 ring-[var(--focus-ring)]":"border-[var(--border)]")}><img src={x.url} alt="" className="h-full w-full object-cover"/>{selectedItem?.id===x.id&&<span className="absolute bottom-1 left-1 rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-black text-white">انتخاب</span>}</button>)}</div>
-      </div>}
-    </section>
-    <button type="button" onClick={openSettings} disabled={!items.length||busy} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 font-bold shadow-sm disabled:opacity-50"><Settings2 size={18}/>تنظیمات خروجی و ویرایش</button>
-    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6">
-      <button disabled={!items.length||busy} onClick={()=>void processAll()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":<><Download size={17}/>پردازش و دریافت تصاویر</>}</button>
-      <button disabled={!items.length||busy} onClick={()=>{items.forEach(x=>URL.revokeObjectURL(x.url));setItems([]);setSelectedId("");setSourceSize("");setMessage("");}} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-sm font-bold disabled:opacity-50"><RotateCcw size={15}/>پاک‌سازی</button>
-</section>
-    {settingsOpen&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeSettings(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label="تنظیمات خروجی"><header><strong>تنظیمات خروجی تصویر</strong><button type="button" aria-label="بستن" onClick={()=>closeSettings(false)}><X size={19}/></button></header><div className="workspace-modal-content">
-      <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">عرض خروجی (پیکسل)<input type="number" min="1" max="12000" value={width} onChange={e=>setWidth(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">ارتفاع خروجی (پیکسل)<input type="number" min="1" max="12000" value={height} onChange={e=>setHeight(e.target.value)} disabled={keepRatio} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3 disabled:opacity-50"/></label>
-      <label className="block text-sm font-bold">فرمت خروجی<select value={format} onChange={e=>setFormat(e.target.value as typeof format)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="image/webp">WebP · حجم کمتر</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG · بدون افت کیفیت</option></select></label>
-      <label className="block text-sm font-bold">کیفیت: {fa(Number(quality)||85)}٪<input type="range" min="10" max="100" value={quality} onChange={e=>setQuality(e.target.value)} disabled={format==="image/png"} className="mt-3 w-full"/></label>
-      <label className="block text-sm font-bold">فیلتر<select value={filterPreset} onChange={e=>setFilterPreset(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="none">بدون فیلتر</option><option value="sepia">سپیا</option><option value="contrast">کنتراست</option><option value="bright">روشنایی</option><option value="vivid">رنگ زنده</option></select></label>
-      <label className="block text-sm font-bold">متن روی تصویر<input value={overlayText} onChange={e=>setOverlayText(e.target.value)} maxLength={120} placeholder="متن یا واترمارک اختیاری" className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">رنگ متن<input type="color" value={overlayColor} onChange={e=>setOverlayColor(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
-      <label className="block text-sm font-bold">چرخش<select value={rotation} onChange={e=>setRotation(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"><option value="0">بدون چرخش</option><option value="90">۹۰ درجه ساعت‌گرد</option><option value="180">۱۸۰ درجه</option><option value="270">۹۰ درجه پادساعت‌گرد</option></select></label>
-      <div className="flex flex-wrap items-center gap-4 self-end text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={keepRatio} onChange={e=>setKeepRatio(e.target.checked)}/>حفظ نسبت ابعاد</label><label className="flex items-center gap-2"><input type="checkbox" checked={flipH} onChange={e=>setFlipH(e.target.checked)}/>آینه افقی</label><label className="flex items-center gap-2"><input type="checkbox" checked={flipV} onChange={e=>setFlipV(e.target.checked)}/>آینه عمودی</label><label className="flex items-center gap-2"><input type="checkbox" checked={grayscale} onChange={e=>setGrayscale(e.target.checked)}/>سیاه‌وسفید</label></div></div>
-</div><footer><button type="button" className="workspace-modal-cancel" onClick={()=>closeSettings(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>closeSettings(true)}>تأیید تنظیمات</button></footer></section></div>}
-  </main>;
+export default function ImageManagerWorkspace(){
+ const [items,setItems]=useState<ImageItem[]>([]),[selectedId,setSelectedId]=useState(""),[crop,setCrop]=useState<Rect>({x:4,y:4,w:92,h:92}),[text,setText]=useState(""),[textPos,setTextPos]=useState({x:78,y:88}),[textColor,setTextColor]=useState("#ffffff"),[textSize,setTextSize]=useState(4),[filter,setFilter]=useState("none"),[rotation,setRotation]=useState(0),[flipH,setFlipH]=useState(false),[flipV,setFlipV]=useState(false),[gray,setGray]=useState(false),[format,setFormat]=useState<"image/jpeg"|"image/png"|"image/webp">("image/webp"),[quality,setQuality]=useState(88),[width,setWidth]=useState(1600),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
+ const inputRef=useRef<HTMLInputElement>(null),stageRef=useRef<HTMLDivElement>(null),dragRef=useRef<{kind:"crop"|"text";handle?:string;lastX:number;lastY:number}|null>(null),itemsRef=useRef<ImageItem[]>(items);
+ itemsRef.current=items;const selected=items.find(x=>x.id===selectedId)??items[0]??null;
+ useEffect(()=>()=>itemsRef.current.forEach(x=>URL.revokeObjectURL(x.url)),[]);
+ function addFiles(files:FileList|null){if(!files)return;const incoming=Array.from(files),accepted=incoming.filter(f=>["image/jpeg","image/png","image/webp"].includes(f.type)&&f.size>0&&f.size<=30*1024*1024).slice(0,20-items.length);if(!accepted.length){setError("فقط JPG، PNG یا WebP تا ۳۰ مگابایت پذیرفته می‌شود؛ حداکثر ۲۰ تصویر.");return}const added=accepted.map(file=>({id:crypto.randomUUID(),file,url:URL.createObjectURL(file)}));setItems(a=>[...a,...added]);if(!selectedId)setSelectedId(added[0].id);setError("");setMessage(accepted.length+" تصویر اضافه شد.")}
+ function pointerDown(e:React.PointerEvent,kind:"crop"|"text",handle?:string){e.preventDefault();e.stopPropagation();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);dragRef.current={kind,handle,lastX:e.clientX,lastY:e.clientY}}
+ function pointerMove(e:React.PointerEvent){const d=dragRef.current,r=stageRef.current?.getBoundingClientRect();if(!d||!r)return;const dx=(e.clientX-d.lastX)/r.width*100,dy=(e.clientY-d.lastY)/r.height*100;d.lastX=e.clientX;d.lastY=e.clientY;if(d.kind==="text"){setTextPos(p=>({x:clamp(p.x+dx,0,100),y:clamp(p.y+dy,0,100)}));return}setCrop(c=>{let n={...c};if(d.handle==="se"){n.w=clamp(c.w+dx,15,100-c.x);n.h=clamp(c.h+dy,15,100-c.y)}else if(d.handle==="sw"){const x=clamp(c.x+dx,0,c.x+c.w-15);n.w=c.w+c.x-x;n.x=x;n.h=clamp(c.h+dy,15,100-c.y)}else if(d.handle==="ne"){const y=clamp(c.y+dy,0,c.y+c.h-15);n.h=c.h+c.y-y;n.y=y;n.w=clamp(c.w+dx,15,100-c.x)}else if(d.handle==="nw"){const x=clamp(c.x+dx,0,c.x+c.w-15),y=clamp(c.y+dy,0,c.y+c.h-15);n.w=c.w+c.x-x;n.h=c.h+c.y-y;n.x=x;n.y=y}else{n.x=clamp(c.x+dx,0,100-c.w);n.y=clamp(c.y+dy,0,100-c.h)}return n})}
+ function pointerUp(){dragRef.current=null}
+ async function render(item:ImageItem){const img=new Image();img.src=item.url;await new Promise<void>((res,rej)=>{img.onload=()=>res();img.onerror=()=>rej(new Error("بارگذاری تصویر ناموفق بود."))});const sx=img.naturalWidth*crop.x/100,sy=img.naturalHeight*crop.y/100,sw=img.naturalWidth*crop.w/100,sh=img.naturalHeight*crop.h/100;if(sw*sh>40_000_000)throw new Error("تصویر برای پردازش بسیار بزرگ است.");const base=document.createElement("canvas");base.width=Math.max(1,Math.round(sw));base.height=Math.max(1,Math.round(sh));const bctx=base.getContext("2d");if(!bctx)throw new Error("ساخت تصویر ممکن نیست.");bctx.filter=(gray?"grayscale(1) ":"")+filters[filter];bctx.drawImage(img,sx,sy,sw,sh,0,0,base.width,base.height);const angle=((rotation%360)+360)%360,side=angle===90||angle===270,rot=document.createElement("canvas");rot.width=side?base.height:base.width;rot.height=side?base.width:base.height;const ctx=rot.getContext("2d");if(!ctx)throw new Error("ساخت خروجی ممکن نیست.");ctx.translate(rot.width/2,rot.height/2);ctx.rotate(angle*Math.PI/180);ctx.scale(flipH?-1:1,flipV?-1:1);ctx.drawImage(base,-base.width/2,-base.height/2);if(text.trim()){const size=Math.max(14,Math.round(rot.width*textSize/100));ctx.font="bold "+size+"px Vazirmatn, Tahoma, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=Math.max(2,size/16);ctx.strokeStyle="rgba(0,0,0,.65)";ctx.fillStyle=textColor;const x=textPos.x/100*rot.width,y=textPos.y/100*rot.height;ctx.strokeText(text.trim().slice(0,120),x,y);ctx.fillText(text.trim().slice(0,120),x,y)}const out=document.createElement("canvas");const scale=Math.min(1,width/rot.width);out.width=Math.max(1,Math.round(rot.width*scale));out.height=Math.max(1,Math.round(rot.height*scale));const o=out.getContext("2d");if(!o)throw new Error("ساخت فایل خروجی ناموفق بود.");if(format==="image/jpeg"){o.fillStyle="#fff";o.fillRect(0,0,out.width,out.height)}o.drawImage(rot,0,0,out.width,out.height);const blob=await new Promise<Blob>((res,rej)=>out.toBlob(b=>b?res(b):rej(new Error("ساخت فایل ناموفق بود.")),format,quality/100));if(blob.type!==format)throw new Error("فرمت انتخاب‌شده پشتیبانی نمی‌شود.");const ext=format==="image/jpeg"?"jpg":format==="image/png"?"png":"webp";return {blob,name:item.file.name.replace(/\.[^.]+$/,"")+"-edited."+ext}}
+ async function exportAll(){if(!items.length||busy)return;setBusy(true);setError("");setMessage("");try{if(items.length>1){const access=await checkToolFeatureAccess("image.batch_processing");if(!access.allowed)throw new Error(quotaErrorMessage(access,"پردازش گروهی تصویر"))}const outputs=[] as {blob:Blob;name:string}[];for(const item of items)outputs.push(await render(item));const quota=await consumeToolUsageBundle("image-manager",[{metricCode:"images",units:outputs.length}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"ویرایش عکس"));for(const out of outputs)await saveOutputFile({toolId:"image-manager",toolTitle:"ویرایش عکس",fileName:out.name,blob:out.blob,openAfterSave:false});setMessage("ویرایش و ذخیره "+fa(outputs.length)+" تصویر با موفقیت انجام شد.")}catch(e){setError(e instanceof Error?e.message:"پردازش تصویر ناموفق بود.")}finally{setBusy(false)}}
+ function remove(id:string){const item=items.find(x=>x.id===id);if(item)URL.revokeObjectURL(item.url);const next=items.filter(x=>x.id!==id);setItems(next);if(selectedId===id)setSelectedId(next[0]?.id??"")}
+ const previewFilter=(gray?"grayscale(1) ":"")+filters[filter];
+ return <main dir="rtl" className="mx-auto min-h-screen max-w-4xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
+ <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><div className="flex items-center gap-3"><span className="rounded-2xl bg-white/10 p-3"><ImageIcon size={26}/></span><div><h1 className="text-2xl font-black">ویرایش عکس</h1><p className="mt-1 text-xs text-slate-300">ویرایشگر گرافیکی با پیش‌نمایش زنده</p></div></div><p className="mt-2 text-sm leading-7 text-slate-300">کادر برش، متن و واترمارک را مستقیماً روی تصویر بکشید و تغییرات را همان لحظه ببینید. همه پردازش‌ها روی دستگاه انجام می‌شوند.</p></header>
+ <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"><input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value=""}}/><button onClick={()=>inputRef.current?.click()} className="flex min-h-24 w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-4"><Upload size={24}/><b className="mt-2">انتخاب تصاویر</b><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WebP · حداکثر ۳۰ مگابایت</span></button>
+ {selected&&<><div className="mt-4 flex flex-wrap items-center justify-between gap-2"><b className="truncate text-sm">{selected.file.name}</b><button onClick={()=>remove(selected.id)} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-red-600"><Trash2 size={14}/>حذف تصویر</button></div><div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-8">{items.map(x=><button key={x.id} onClick={()=>setSelectedId(x.id)} className={"aspect-square overflow-hidden rounded-xl border-2 "+(selected.id===x.id?"border-[var(--primary)]":"border-[var(--border)]")}><img src={x.url} alt="" className="h-full w-full object-cover"/></button>)}</div>
+ <div ref={stageRef} className="relative mx-auto mt-4 w-full max-h-[62vh] overflow-hidden rounded-2xl bg-[#18242b]" style={{aspectRatio:"4/3",touchAction:"none"}} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp}>
+ <img src={selected.url} alt="پیش‌نمایش تصویر" className="absolute inset-0 h-full w-full object-contain" style={{filter:previewFilter,transform:"rotate("+rotation+"deg) scale("+(flipH?-1:1)+","+(flipV?-1:1)+")"}}/>
+ <div onPointerDown={e=>pointerDown(e,"crop")} className="absolute border-2 border-white shadow-[0_0_0_9999px_rgba(0,0,0,.42)]" style={{left:crop.x+"%",top:crop.y+"%",width:crop.w+"%",height:crop.h+"%",cursor:"move",touchAction:"none"}}>
+ <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">{Array.from({length:9},(_,i)=><i key={i} className={(i%3!==2?"border-r ":"")+(i<6?"border-b ":"")+"border-white/60"}/>)}</div>{(["nw","ne","sw","se"] as const).map(h=><button key={h} aria-label="تغییر گوشه کادر برش" onPointerDown={e=>pointerDown(e,"crop",h)} className={"absolute z-10 h-4 w-4 rounded-full border-2 border-slate-900 bg-white "+(h==="nw"?"-left-2 -top-2":h==="ne"?"-right-2 -top-2":h==="sw"?"-bottom-2 -left-2":"-bottom-2 -right-2")}/>)}
+ </div>{text.trim()&&<div onPointerDown={e=>pointerDown(e,"text")} className="absolute z-20 cursor-move select-none rounded bg-black/30 px-2 py-1 font-bold" style={{left:textPos.x+"%",top:textPos.y+"%",transform:"translate(-50%,-50%)",fontSize:"clamp(12px,"+textSize+"vw,34px)",color:textColor,textShadow:"0 1px 3px #000",touchAction:"none"}}>{text}</div>}
+ </div><p className="mt-2 text-center text-[11px] text-[var(--text-muted)]">گوشه‌های کادر را بکشید تا برش تنظیم شود؛ متن را هم می‌توانید روی تصویر جابه‌جا کنید.</p>
+ </>}
+ </section>
+ {selected&&<section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-6"><div className="mb-3 flex items-center gap-2 font-black"><Crop size={18}/>ابزارهای بصری و افکت‌ها</div><div className="grid gap-4 sm:grid-cols-2">
+ <div><label className="mb-2 block text-sm font-bold">متن یا واترمارک</label><input value={text} onChange={e=>setText(e.target.value)} maxLength={120} placeholder="متن را وارد کنید..." className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3"/><p className="mt-1 text-[11px] text-[var(--text-muted)]">برای تعیین محل، متن را در پیش‌نمایش بکشید.</p></div>
+ <label className="text-sm font-bold">رنگ متن<input type="color" value={textColor} onChange={e=>setTextColor(e.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1"/></label>
+ <label className="text-sm font-bold">اندازه متن<input type="range" min="2" max="9" step=".2" value={textSize} onChange={e=>setTextSize(Number(e.target.value))} className="mt-3 w-full"/></label>
+ <label className="text-sm font-bold">فیلتر تصویری<select value={filter} onChange={e=>setFilter(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3"><option value="none">اصلی</option><option value="sepia">سپیا</option><option value="contrast">کنتراست</option><option value="bright">روشنایی</option><option value="vivid">رنگ زنده</option><option value="warm">گرم</option><option value="mono">سیاه‌وسفید</option></select></label>
+ <label className="text-sm font-bold">چرخش<select value={rotation} onChange={e=>setRotation(Number(e.target.value))} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3"><option value="0">بدون چرخش</option><option value="90">۹۰ درجه ساعت‌گرد</option><option value="180">۱۸۰ درجه</option><option value="270">۹۰ درجه پادساعت‌گرد</option></select></label>
+ <div className="flex flex-wrap items-center gap-3 text-sm"><button onClick={()=>setFlipH(v=>!v)} className={"flex items-center gap-2 rounded-xl border px-3 py-2 "+(flipH?"border-[var(--primary)] bg-[var(--surface-muted)]":"")}><FlipHorizontal size={16}/>آینه افقی</button><button onClick={()=>setFlipV(v=>!v)} className={"flex items-center gap-2 rounded-xl border px-3 py-2 "+(flipV?"border-[var(--primary)] bg-[var(--surface-muted)]":"")}><FlipVertical size={16}/>آینه عمودی</button></div>
+ <label className="text-sm font-bold">عرض خروجی · {fa(width)} px<input type="range" min="320" max="3840" step="80" value={width} onChange={e=>setWidth(Number(e.target.value))} className="mt-3 w-full"/></label>
+ <label className="text-sm font-bold">فرمت خروجی<select value={format} onChange={e=>setFormat(e.target.value as typeof format)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3"><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select></label>
+ <label className="text-sm font-bold">کیفیت · {quality}٪<input type="range" min="10" max="100" value={quality} onChange={e=>setQuality(Number(e.target.value))} disabled={format==="image/png"} className="mt-3 w-full"/></label>
+ </div><div className="mt-4 flex flex-wrap gap-2"><button onClick={()=>setCrop({x:0,y:0,w:100,h:100})} className="rounded-xl border px-3 py-2 text-xs font-bold">بازنشانی برش</button><button onClick={()=>{setRotation(0);setFlipH(false);setFlipV(false);setGray(false);setFilter("none");setText("");setCrop({x:0,y:0,w:100,h:100})}} className="rounded-xl border px-3 py-2 text-xs font-bold"><RotateCcw size={14} className="inline"/> بازنشانی همه تغییرات</button></div>
+ <button disabled={busy||!items.length} onClick={()=>void exportAll()} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":<><Download size={17}/>اعمال تغییرات و ذخیره تصاویر</>}</button>
+ </section>}
+ {message&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{message}</p>}{error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+ <p className="text-xs leading-6 text-[var(--text-muted)]">حذف پس‌زمینه هوشمند و ترمیم مبتنی بر هوش مصنوعی در این نسخه فعال نیست؛ برای این قابلیت‌ها به سرویس پردازش معتبر نیاز است.</p>
+ </main>
 }
