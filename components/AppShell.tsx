@@ -20,7 +20,8 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const pathname = usePathname();
   const {resolvedMode,update} = useAppearance();
   const dark = resolvedMode === "dark";
-  const activeTool = getToolByPath(pathname);
+  const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const activeTool = getToolByPath(normalizedPath);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
   useEffect(() => {
     const onSaved = (event: Event) => {
