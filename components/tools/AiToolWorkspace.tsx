@@ -461,7 +461,6 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
       const contentType = result.contentType || "audio/mpeg";
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: contentType });
-      const ext = contentType.includes("wav") ? "wav" : contentType.includes("ogg") ? "ogg" : contentType.includes("mp4") ? "m4a" : "mp3";
       setAudioUrl(URL.createObjectURL(blob));
       setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
       setNotice("صوت آماده پخش است. برای دریافت فایل، از دکمه «ذخیره فایل صوتی» استفاده کنید." + (spokenText !== normalizePersianSpeechText(input) ? " متن نیز از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد." : !groqSpeechConfigured ? " اصلاح واژگانی هوشمند فعال نیست؛ برای آن کلید Groq را در پروفایل ثبت کنید." : ""));
