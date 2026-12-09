@@ -26,6 +26,13 @@ export default function SubscriptionPage() {
   const [checkoutBusy, setCheckoutBusy] = useState(0);
   const [paymentNotice, setPaymentNotice] = useState("");
   useEffect(() => {
+    const payment = new URLSearchParams(window.location.search).get("payment");
+    if (payment === "success") setPaymentNotice("پرداخت تأیید شد و اشتراک توسن پلاس فعال شد.");
+    else if (payment === "activation-pending") setPaymentNotice("پرداخت تأیید شده اما فعال‌سازی اشتراک هنوز کامل نشده است؛ سفارش برای پیگیری محفوظ است.");
+    else if (payment === "cancelled") setPaymentNotice("پرداخت توسط شما لغو شد.");
+    else if (payment) setPaymentNotice("پرداخت کامل نشد یا تأیید آن ناموفق بود. در صورت کسر وجه، با پشتیبانی تماس بگیرید.");
+  }, []);
+  useEffect(() => {
     let alive = true;
     async function load() {
       const supabase = getAppSupabase();
