@@ -140,8 +140,8 @@ export default function SubscriptionPage() {
             <small>{durationDescriptions[months]}</small>
             <b>{formatPrice(price, period?.currency ?? "IRR")}</b>
             <small className="block">ماهانه {formatPrice(monthlyEquivalent, "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</small>
-            <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus}>
-              {activePlus ? "اشتراک فعال است" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
+            <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus || checkoutBusy!==0} onClick={()=>void startCheckout(months)}>
+              {activePlus ? "اشتراک فعال است" : checkoutBusy===months ? "در حال اتصال به درگاه…" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
             </button>
           </article>;
         })}
