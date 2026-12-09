@@ -23,19 +23,19 @@ type PosterItem={id:number,kind:"text"|"shape"|"emoji",text:string,x:number,y:nu
 export function ElectionPosterWorkspace(){
  const [name,setName]=useState("نام نامزد");const [school,setSchool]=useState("نام مدرسه");const [grade,setGrade]=useState("پایه و کلاس");
  const [photo,setPhoto]=useState("");const [slogan,setSlogan]=useState(slogans[0]);const [custom,setCustom]=useState("");
- const [theme,setTheme]=useState(0);const [font,setFont]=useState("Vazirmatn");const [items,setItems]=useState<PosterItem[]>([{id:1,kind:"emoji",text:"🗳️",x:82,y:17,size:64,color:"#ffffff"},{id:2,kind:"text",text:"رأی شما، آینده ما",x:50,y:84,size:28,color:"#ffffff"}]);
+ const [theme,setTheme]=useState(0);const [font,setFont]=useState("Vazirmatn");const [items,setItems]=useState<PosterItem[]>([{id:1,kind:"emoji",text:"🗳️",x:82,y:17,size:64,color:"#ffffff"},{id:2,kind:"text",text:"رأی شما، آینده ما",x:50,y:84,size:28,color:"#0f172a"}]);
  const [selected,setSelected]=useState(2);const [nextId,setNextId]=useState(3);const [notice,setNotice]=useState("");const canvasRef=useRef<HTMLCanvasElement>(null);const imageRef=useRef<HTMLImageElement|null>(null);
  const draft={name,school,grade,photo,slogan,custom,theme,font,items,nextId};
  useDraft("tusan-draft-election-poster-v2",draft,(d)=>{setName(d.name);setSchool(d.school);setGrade(d.grade);setPhoto(d.photo);setSlogan(d.slogan);setCustom(d.custom);setTheme(d.theme);setFont(d.font);setItems(d.items);setNextId(d.nextId)});
  useEffect(()=>{if(!photo){imageRef.current=null;return}const img=new Image();img.onload=()=>{imageRef.current=img};img.src=photo},[photo]);
  const t=themes[theme]??themes[0];
- function add(kind:PosterItem["kind"],text:string){const id=nextId;setNextId(id+1);setItems(a=>[...a,{id,kind,text,x:50,y:50,size:kind==="emoji"?48:26,color:"#ffffff"}]);setSelected(id)}
+ function add(kind:PosterItem["kind"],text:string){const id=nextId;setNextId(id+1);setItems(a=>[...a,{id,kind,text,x:50,y:50,size:kind==="emoji"?48:26,color:kind==="emoji"?"#ffffff":"#0f172a"}]);setSelected(id)}
  function move(id:number,x:number,y:number){setItems(a=>a.map(v=>v.id===id?{...v,x:Math.max(4,Math.min(96,x)),y:Math.max(4,Math.min(96,y))}:v))}
  function draw(){
   const c=canvasRef.current;if(!c)return c;const ctx=c.getContext("2d");if(!ctx)return c;c.width=1200;c.height=1600;
   ctx.fillStyle=t.bg;ctx.fillRect(0,0,1200,1600);ctx.fillStyle=t.accent;ctx.fillRect(0,0,1200,250);
   ctx.fillStyle=t.ink;ctx.textAlign="center";ctx.font="bold 64px "+font;ctx.fillText("انتخابات شورای دانش‌آموزی",600,145);
-  if(imageRef.current){const im=imageRef.current;const ratio=Math.min(430/im.width,430/im.height);ctx.save();ctx.beginPath();ctx.arc(600,590,215,0,Math.PI*2);ctx.clip();ctx.drawImage(im,385,375,im.width*ratio,im.height*ratio);ctx.restore();ctx.strokeStyle=t.accent;ctx.lineWidth=18;ctx.beginPath();ctx.arc(600,590,222,0,Math.PI*2);ctx.stroke()}
+  if(imageRef.current){const im=imageRef.current;const ratio=Math.min(430/im.width,430/im.height);ctx.save();ctx.beginPath();ctx.arc(600,590,215,0,Math.PI*2);ctx.clip();ctx.drawImage(im,600-im.width*ratio/2,590-im.height*ratio/2,im.width*ratio,im.height*ratio);ctx.restore();ctx.strokeStyle=t.accent;ctx.lineWidth=18;ctx.beginPath();ctx.arc(600,590,222,0,Math.PI*2);ctx.stroke()}
   ctx.fillStyle=t.ink;ctx.font="bold 82px "+font;ctx.fillText(name||"نام نامزد",600,940);ctx.font="bold 42px "+font;ctx.fillText([school,grade].filter(Boolean).join(" • "),600,1010);
   ctx.fillStyle=t.accent;ctx.fillRect(90,1080,1020,8);ctx.fillStyle=t.ink;ctx.font="bold 54px "+font;ctx.fillText(custom||slogan,600,1180);
   items.forEach(it=>{ctx.fillStyle=it.color;ctx.textAlign="center";ctx.font=(it.kind==="emoji"?"":"bold ")+it.size*2+"px "+font;ctx.fillText(it.text,1200*it.x/100,1600*it.y/100)});
