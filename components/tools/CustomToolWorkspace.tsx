@@ -742,7 +742,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
 }
 
 export default function CustomToolWorkspace(props: { tool: ToolEntry; embedded?: boolean }) {
-  if (props.tool.id === "election-poster") return <ElectionPosterWorkspace />;
-  if (props.tool.id === "study-planner") return <StudyPlannerWorkspace />;
+  if (props.tool.id === "student-council-poster") return <ElectionPosterWorkspace />;
+  if (props.tool.id === "weekly-study-plan") return <StudyPlannerWorkspace />;
   return <CustomToolWorkspaceLegacy {...props} />;
 }
