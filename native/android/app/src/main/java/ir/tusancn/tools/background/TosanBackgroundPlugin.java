@@ -291,6 +291,10 @@ public class TosanBackgroundPlugin extends Plugin {
         Float bottom = call.getFloat("cropBottom"), top = call.getFloat("cropTop");
         Integer longSide = call.getInt("outputLongSide"), bitrate = call.getInt("bitrate");
         Boolean mute = call.getBoolean("mute");
+        String watermark = call.getString("watermark");
+        String watermarkColor = call.getString("watermarkColor");
+        Float watermarkX = call.getFloat("watermarkX"), watermarkY = call.getFloat("watermarkY");
+        Float watermarkScale = call.getFloat("watermarkScale");
         if (sourcePath == null || outputName == null || startMs == null || endMs == null ||
             !outputName.matches("[A-Za-z0-9._-]{1,120}") || endMs <= startMs ||
             left == null || right == null || bottom == null || top == null ||
@@ -314,6 +318,10 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putFloat("cropBottom", bottom).putFloat("cropTop", top)
                 .putInt("outputLongSide", longSide).putInt("bitrate", bitrate)
                 .putBoolean("mute", mute != null && mute)
+                .putString("watermark", watermark).putString("watermarkColor", watermarkColor)
+                .putFloat("watermarkX", watermarkX == null ? 0.78f : watermarkX)
+                .putFloat("watermarkY", watermarkY == null ? 0.88f : watermarkY)
+                .putFloat("watermarkScale", watermarkScale == null ? 0.5f : watermarkScale)
                 .putString("operationType", "ویرایش ویدیو").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanVideoEditWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
