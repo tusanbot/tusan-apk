@@ -69,9 +69,10 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   const accepted=incoming.filter(file=>{
    const isImage=file.type==="image/jpeg"||file.type==="image/png";
    const isPdf=file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf");
-   return mode==="image-to-pdf" ? isImage&&file.size>0&&file.size<=30*1024*1024 : isPdf&&file.size>0&&file.size<=100*1024*1024;
+   const maxPdfBytes=mode==="compress"?1024*1024*1024:mode==="merge"?250*1024*1024:100*1024*1024;
+   return mode==="image-to-pdf" ? isImage&&file.size>0&&file.size<=30*1024*1024 : isPdf&&file.size>0&&file.size<=maxPdfBytes;
   });
-  if(!accepted.length){setError(mode==="image-to-pdf"?"فقط JPG یا PNG معتبر تا سقف ۳۰ مگابایت انتخاب کنید.":"فقط PDF معتبر تا سقف ۱۰۰ مگابایت انتخاب کنید.");return;}
+  if(!accepted.length){setError(mode==="image-to-pdf"?"فقط JPG یا PNG معتبر تا سقف ۳۰ مگابایت انتخاب کنید.":mode==="compress"?"فقط PDF معتبر تا سقف یک گیگابایت انتخاب کنید.":mode==="merge"?"فقط PDF معتبر تا سقف ۲۵۰ مگابایت برای هر فایل انتخاب کنید.":"فقط PDF معتبر تا سقف ۱۰۰ مگابایت انتخاب کنید.");return;}
   setError("");setMessage("");setPreview([]);setPreviewPageNumbers([]);setScanPreviewMode("after");
   const batchAllowed=(mode==="highlight"&&canBatchScan)||(mode==="compress"&&canBatchPdf);
   if(mode==="merge"||mode==="image-to-pdf"||batchAllowed){
@@ -146,9 +147,8 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="split"||!files[0])return;
   const from=Number(start),to=Number(end),file=files[0].file;
   if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to>pageCount){setError("بازه صفحات معتبر نیست؛ ابتدا فایل را بررسی کنید.");return;}
-  if(file.size>25*1024*1024){setError("برای اجرای پس‌زمینه در این نسخه، حجم PDF باید حداکثر ۲۵ مگابایت باشد.");return;}
   if(to-from+1>500){setError("در هر عملیات پس‌زمینه حداکثر ۵۰۰ صفحه قابل استخراج است.");return;}
-  setBusy(true);setError("");setMessage("در حال انتقال امن فایل به فضای خصوصی برنامه…");
+  setBusy(true);setError("");setMessage(file.size>25*1024*1024?"فایل بزرگ است؛ پنجره انتخاب‌گر اندروید باز می‌شود. همان فایل را دوباره انتخاب کنید…":"در حال انتقال امن فایل به فضای خصوصی برنامه…");
   let stagedPath="";
   try{
    const staged=await backgroundOperations.stageFile(file);
@@ -167,9 +167,8 @@ export default function PdfToolsWorkspace({path}:{path:string}){
  async function runCompressInBackground(){
   if(mode!=="compress"||files.length!==1)return;
   const file=files[0].file;
-  if(file.size>25*1024*1024){setError("برای فشرده‌سازی پس‌زمینه، حجم فایل باید حداکثر ۲۵ مگابایت باشد.");return;}
   const selectedPreset=preset==="strong"||preset==="light"?preset:"balanced";
-  setBusy(true);setError("");setMessage("در حال انتقال PDF به فضای خصوصی برنامه…");
+  setBusy(true);setError("");setMessage(file.size>25*1024*1024?"فایل بزرگ است؛ پنجره انتخاب‌گر اندروید باز می‌شود. همان فایل را دوباره انتخاب کنید…":"در حال انتقال PDF به فضای خصوصی برنامه…");
   let stagedPath="";
   try{
    const staged=await backgroundOperations.stageFile(file);
@@ -190,12 +189,11 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="merge"||files.length<2)return;
   if(files.length>5){setError("برای ادغام پس‌زمینه حداکثر ۵ فایل انتخاب کنید؛ ادغام عادی همچنان در دسترس است.");return;}
   const totalBytes=files.reduce((sum,entry)=>sum+entry.file.size,0);
-  if(totalBytes>25*1024*1024){setError("برای ادغام پس‌زمینه، حجم مجموع فایل‌ها باید حداکثر ۲۵ مگابایت باشد.");return;}
   setBusy(true);setError("");setMessage("در حال انتقال فایل‌ها به فضای خصوصی برنامه…");
   const stagedPaths:string[]=[];
   try{
    for(let index=0;index<files.length;index++){
-    setMessage("انتقال فایل "+fa(index+1)+" از "+fa(files.length)+" به فضای امن برنامه…");
+    setMessage(files[index].file.size>25*1024*1024?"برای فایل بزرگ، همان فایل را در پنجره انتخاب‌گر اندروید دوباره انتخاب کنید…":"انتقال فایل "+fa(index+1)+" از "+fa(files.length)+" به فضای امن برنامه…");
     const staged=await backgroundOperations.stageFile(files[index].file);
     stagedPaths.push(staged.sourcePath);
    }
@@ -214,12 +212,11 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="image-to-pdf"||files.length<1)return;
   if(files.length>30){setError("برای تبدیل پس‌زمینه حداکثر ۳۰ تصویر انتخاب کنید.");return;}
   const totalBytes=files.reduce((sum,entry)=>sum+entry.file.size,0);
-  if(totalBytes>25*1024*1024){setError("برای تبدیل پس‌زمینه، حجم مجموع تصاویر باید حداکثر ۲۵ مگابایت باشد.");return;}
   setBusy(true);setError("");setMessage("در حال انتقال تصاویر به فضای خصوصی برنامه…");
   const stagedPaths:string[]=[];
   try{
    for(let index=0;index<files.length;index++){
-    setMessage("انتقال تصویر "+fa(index+1)+" از "+fa(files.length)+" به فضای امن برنامه…");
+    setMessage(files[index].file.size>25*1024*1024?"برای تصویر بزرگ، همان تصویر را در پنجره انتخاب‌گر اندروید دوباره انتخاب کنید…":"انتقال تصویر "+fa(index+1)+" از "+fa(files.length)+" به فضای امن برنامه…");
     const staged=await backgroundOperations.stageFile(files[index].file);
     stagedPaths.push(staged.sourcePath);
    }
