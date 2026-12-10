@@ -1286,3 +1286,28 @@ main:has(.video-timeline-panel) video { display:block; }
 .app-shell-tool .app-content > main > div > .tool-workspace-hero {
   position:sticky; top:0; z-index:12;
 }
+
+/* PDF scan workspace: keep the page preview fixed and dock all editing panels below it. */
+.scan-editor.tool-editor-screen { max-width:900px; }
+.scan-editor.tool-editor-screen .tool-editor-preview-pane {
+  flex:1 1 auto; min-height:0; overflow:hidden; padding:8px!important;
+}
+.scan-editor.tool-editor-screen .scan-file-title { flex:0 0 auto; margin:0 0 7px; }
+.scan-editor.tool-editor-screen .scan-page-stage {
+  flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; padding:8px;
+}
+.scan-editor.tool-editor-screen .scan-main-preview {
+  flex:1 1 auto; min-height:0; height:100%; max-height:100%; object-fit:contain;
+}
+.scan-editor.tool-editor-screen .scan-preview-loading { flex:1 1 auto; min-height:0; }
+.scan-editor.tool-editor-screen .scan-zoom-hint { flex:0 0 auto; }
+.scan-editor.tool-editor-screen .scan-filter-section { flex:0 0 auto; margin:0; }
+.scan-editor.tool-editor-screen .scan-bottom-tools { position:relative; bottom:auto; flex:0 0 auto; margin:0; }
+.scan-editor.tool-editor-screen .scan-modal-panel.tool-editor-panel {
+  position:relative; width:100%; max-width:none; flex:0 1 34%; max-height:38%;
+  margin:0; overflow-y:auto; border-radius:17px;
+}
+.scan-editor.tool-editor-screen .scan-export-row { flex:0 0 auto; margin:0; }
+.scan-editor.tool-editor-screen .scan-status,
+.scan-editor.tool-editor-screen .scan-error { flex:0 0 auto; max-height:42px; overflow:auto; }
+.scan-editor.tool-editor-screen .scan-empty-upload { justify-content:center; align-items:center; }
