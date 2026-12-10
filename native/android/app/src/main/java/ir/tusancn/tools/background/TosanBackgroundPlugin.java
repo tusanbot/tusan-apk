@@ -515,6 +515,45 @@ public class TosanBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void enqueuePdfToWord(PluginCall call) {
+        String sourcePath = call.getString("sourcePath");
+        String outputName = call.getString("outputName");
+        String font = call.getString("font", "Tahoma");
+        Boolean pageBreaks = call.getBoolean("pageBreaks", true);
+        Boolean preserveTables = call.getBoolean("preserveTables", false);
+        if (sourcePath == null || outputName == null ||
+            !outputName.matches("[A-Za-z0-9._-]{1,120}") || !outputName.toLowerCase().endsWith(".docx") ||
+            !("Tahoma".equals(font) || "Arial".equals(font) || "B Nazanin".equals(font) ||
+              "B Titr".equals(font) || "B Mitra".equals(font) || "IRANSans".equals(font))) {
+            call.reject("تنظیمات تبدیل PDF به Word معتبر نیست."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
+            File input = new File(sourcePath).getCanonicalFile();
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
+                !input.isFile() || input.length() <= 0 || input.length() > MAX_PICKED_INPUT_BYTES) {
+                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر یک گیگابایت باشد."); return;
+            }
+            String id = UUID.randomUUID().toString();
+            String operationType = "تبدیل PDF به Word";
+            Data data = new Data.Builder().putString("operationId", id)
+                .putString("sourcePath", input.getAbsolutePath()).putString("outputName", outputName)
+                .putString("font", font).putBoolean("pageBreaks", pageBreaks == null || pageBreaks)
+                .putBoolean("preserveTables", preserveTables != null && preserveTables)
+                .putString("operationType", operationType).build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfToWordWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, operationType);
+            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
+            call.resolve(result);
+        } catch (Exception error) { call.reject("ثبت تبدیل PDF به Word در پس‌زمینه ناموفق بود.", error); }
+    }
+
+    @PluginMethod
     public void enqueueOcr(PluginCall call) {
         String sourcePath = call.getString("sourcePath");
         String outputName = call.getString("outputName");
