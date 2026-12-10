@@ -7,6 +7,8 @@ import {
   TableRow, TextRun, WidthType
 } from "docx";
 import { saveOutputFile } from "@/lib/tool-history";
+import { Capacitor } from "@capacitor/core";
+import { backgroundOperations } from "@/lib/background/operations";
 import { FileText, Loader2, Upload, Eye, Download, RefreshCw } from "lucide-react";
 
 type ExtractedSegment = { text: string; x: number; width: number; fontSize: number; bold: boolean; fontName: string };
@@ -309,6 +311,24 @@ export default function PdfToWordWorkspace() {
     if (!file) return;
     setBusy(true); setError(""); setMessage(""); setPages([]); setProgress(0);
     try {
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        const staged = await backgroundOperations.stageFile(file);
+        try {
+          const baseName = file.name.replace(/\\.pdf$/i, "") || "document";
+          await backgroundOperations.enqueuePdfToWord({
+            sourcePath: staged.sourcePath,
+            outputName: baseName + ".docx",
+            font,
+            pageBreaks: includePageBreaks,
+            preserveTables
+          });
+        } catch (cause) {
+          await backgroundOperations.deleteStagedFile(staged.sourcePath).catch(() => undefined);
+          throw cause;
+        }
+        setMessage("تبدیل PDF به Word در صف عملیات پس‌زمینه ثبت شد. می‌توانید از این صفحه خارج شوید؛ پس از تکمیل، فایل DOCX در پنل عملیات پس‌زمینه قابل دریافت است.");
+        return;
+      }
       const extracted = await extractPdf(file, (value, label) => { setProgress(value); setMessage(label); });
       setPages(extracted);
       setPreviewPage(0);
@@ -347,7 +367,7 @@ export default function PdfToWordWorkspace() {
       <header className="mb-6 rounded-3xl bg-[#082337] p-6 text-white">
         <span className="text-2xl">📄</span>
         <h1 className="mt-3 text-2xl font-black">تبدیل PDF به Word</h1>
-        <p className="mt-2 text-sm leading-7 text-slate-300">استخراج و بازبینی متن، تشخیص قالب و ساخت DOCX؛ پردازش فایل کاملاً محلی است.</p>
+        <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن، حفظ جهت راست‌به‌چپ و ساخت سند DOCX؛ در Android تبدیل در پس‌زمینه ادامه پیدا می‌کند.</p>
       </header>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
         <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-5 text-center">
@@ -375,7 +395,7 @@ export default function PdfToWordWorkspace() {
           پردازش، انتخاب فونت و بازسازی جدول در این ابزار رایگان است و به اشتراک توسن پلاس نیاز ندارد.
         </div>
         <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
-          {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}تحلیل PDF و نمایش پیش‌نمایش
+          {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}{Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" ? "شروع تبدیل PDF به Word در پس‌زمینه" : "تحلیل PDF و نمایش پیش‌نمایش"}
         </button>
         {busy && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }} /></div>}
 
