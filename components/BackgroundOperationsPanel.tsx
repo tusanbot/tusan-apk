@@ -12,6 +12,7 @@ const labels: Record<string, string> = {
   FAILED: "ناموفق",
   CANCELLED: "لغوشده",
   BLOCKED: "منتظر پیش‌نیاز",
+  CANCEL_REQUESTED: "در حال لغو",
 };
 
 function stateIcon(state: string) {
@@ -97,7 +98,7 @@ export default function BackgroundOperationsPanel() {
   }
 
   if (!available) return null;
-  const activeCount = items.filter(item => ["ENQUEUED", "RUNNING", "BLOCKED"].includes(item.state)).length;
+  const activeCount = items.filter(item => ["ENQUEUED", "RUNNING", "BLOCKED", "CANCEL_REQUESTED"].includes(item.state)).length;
 
   return <section dir="rtl" className="mx-auto mt-5 w-full max-w-3xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label="عملیات پس‌زمینه">
     <div className="mb-3 flex items-center justify-between gap-3">
