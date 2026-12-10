@@ -393,7 +393,7 @@ public class TosanBackgroundPlugin extends Plugin {
                     call.resolve(fromStored(saved));
                     return;
                 }
-                call.resolve(toJson(id, infos.get(0)));
+                call.resolve(toJson(getContext(), id, infos.get(0)));
             } catch (Exception error) {
                 call.reject("دریافت وضعیت عملیات ناموفق بود.", error);
             }
@@ -413,7 +413,7 @@ public class TosanBackgroundPlugin extends Plugin {
                     for (WorkInfo info : infos) {
                         String id = operationIdFromTags(info.getTags());
                         if (id != null) {
-                            items.put(toJson(id, info));
+                            items.put(toJson(getContext(), id, info));
                             seen.add(id);
                         }
                     }
@@ -497,7 +497,7 @@ public class TosanBackgroundPlugin extends Plugin {
         if (source.has(key) && !source.isNull(key)) target.put(key, source.optString(key));
     }
 
-    private static JSObject toJson(String id, WorkInfo info) {
+    private static JSObject toJson(Context context, String id, WorkInfo info) {
         JSObject result = new JSObject();
         result.put("id", id);
         result.put("state", info.getState().name());
@@ -506,12 +506,13 @@ public class TosanBackgroundPlugin extends Plugin {
         if (output != null) result.put("outputPath", output);
         String error = info.getOutputData().getString("error");
         if (error != null) result.put("error", error);
+        org.json.JSONObject saved = TosanOperationStore.get(context, id);
         String outputName = info.getOutputData().getString("outputName");
-        if (outputName == null) outputName = info.getInputData().getString("outputName");
-        if (outputName != null) result.put("outputName", outputName);
+        if (outputName == null && saved != null) outputName = saved.optString("outputName", null);
+        if (outputName != null && !outputName.isEmpty()) result.put("outputName", outputName);
         String operationType = info.getOutputData().getString("operationType");
-        if (operationType == null) operationType = info.getInputData().getString("operationType");
-        if (operationType != null) result.put("operationType", operationType);
+        if (operationType == null && saved != null) operationType = saved.optString("operationType", null);
+        if (operationType != null && !operationType.isEmpty()) result.put("operationType", operationType);
         return result;
     }
 }
