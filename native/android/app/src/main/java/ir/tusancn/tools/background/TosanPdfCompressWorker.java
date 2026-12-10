@@ -34,6 +34,7 @@ public class TosanPdfCompressWorker extends Worker {
         String preset = getInputData().getString("preset");
         File partial = null;
         try {
+            TosanForeground.start(this, getApplicationContext(), operationId, "فشرده‌سازی PDF");
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
                 !("strong".equals(preset) || "balanced".equals(preset) || "light".equals(preset))) {
