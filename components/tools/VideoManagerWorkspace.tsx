@@ -24,12 +24,14 @@ export default function VideoManagerWorkspace(){
  async function process(){const video=videoRef.current,canvas=canvasRef.current;if(!video||!canvas||!file||busy||!duration)return;const start=clamp(from,0,duration),end=clamp(to,0,duration);if(end<=start){setError("زمان پایان باید بعد از زمان شروع باشد.");return}
  if(backgroundOperations.isAvailable()){
   setBusy(true);setError("");setMessage("در حال انتقال ویدیو به فضای امن برنامه و ثبت عملیات پس‌زمینه...");
+  let stagedSourcePath="";
   try{
    const access=width!==1280||Math.abs(bitrate-2.5)>.001?await checkToolFeatureAccess("video.advanced_profiles"):null;
    if(access&&!access.allowed)throw new Error(quotaErrorMessage(access,"تنظیمات حرفه‌ای ویدیو"));
    const staged=await backgroundOperations.stageFile(file);
+   stagedSourcePath=staged.sourcePath;
    await backgroundOperations.enqueueVideoEdit({
-    sourcePath:staged.sourcePath,outputName:"tusan-video-"+Math.round(Date.now()/1000)+".mp4",
+    sourcePath:staged.sourcePath,outputName:"tusan-video-"+Date.now()+".mp4",
     startMs:Math.round(start*1000),endMs:Math.round(end*1000),
     cropLeft:-1+2*crop.x/100,cropRight:-1+2*(crop.x+crop.w)/100,
     cropTop:1-2*crop.y/100,cropBottom:1-2*(crop.y+crop.h)/100,
@@ -37,8 +39,9 @@ export default function VideoManagerWorkspace(){
     watermark:watermark.trim()||undefined,watermarkColor,
     watermarkX:watermarkPos.x/100,watermarkY:watermarkPos.y/100,watermarkScale:fontSize/8
    });
+   stagedSourcePath="";
    setProgress(0);setMessage("عملیات ویرایش ویدیو در صف اندروید ثبت شد. با خروج از این صفحه نیز ادامه می‌یابد؛ وضعیت و دریافت MP4 در بخش «عملیات پس‌زمینه» قرار دارد.");
-  }catch(e){setError(e instanceof Error?e.message:"ثبت عملیات ویرایش ویدیو ناموفق بود.");setMessage("")}
+  }catch(e){if(stagedSourcePath)await backgroundOperations.deleteStagedFile(stagedSourcePath).catch(()=>undefined);setError(e instanceof Error?e.message:"ثبت عملیات ویرایش ویدیو ناموفق بود.");setMessage("")}
   finally{setBusy(false)}
   return;
  }
