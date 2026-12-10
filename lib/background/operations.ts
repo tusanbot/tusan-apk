@@ -11,6 +11,7 @@ export type BackgroundOperation = {
   outputName?: string;
   operationType?: string;
   error?: string;
+  processedPages?: number;
 };
 
 export type StagedBackgroundFile = {
