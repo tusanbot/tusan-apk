@@ -18,14 +18,16 @@ public class TosanPdfSplitWorker extends Worker {
         File partial=null;
         try {
             if(sourcePath==null||outputName==null||operationId==null||!outputName.matches("[A-Za-z0-9._-]{1,120}")||from<1||to<from||to-from>499) return failure("تنظیمات تقسیم PDF معتبر نیست.");
-            File root=getApplicationContext().getFilesDir().getCanonicalFile(), source=new File(sourcePath).getCanonicalFile();
-            if(!source.getPath().startsWith(root.getPath()+File.separator)||!source.isFile()||source.length()<=0||source.length()>25L*1024*1024) return failure("فایل PDF ورودی معتبر نیست یا از سقف ۲۵ مگابایت بیشتر است.");
+            File root=getApplicationContext().getFilesDir().getCanonicalFile();
+            File inputDir=new File(root,"background-inputs").getCanonicalFile();
+            File source=new File(sourcePath).getCanonicalFile();
+            if(!source.getPath().startsWith(inputDir.getPath()+File.separator)||!source.isFile()||source.length()<=0||source.length()>25L*1024*1024) return failure("فایل PDF ورودی معتبر نیست یا از سقف ۲۵ مگابایت بیشتر است.");
             File dir=new File(root,"background-results"); if(!dir.exists()&&!dir.mkdirs()) return failure("ساخت پوشه خروجی ناموفق بود."); dir=dir.getCanonicalFile();
             File output=new File(dir,outputName).getCanonicalFile(); if(!output.getPath().startsWith(dir.getPath()+File.separator)) return failure("مسیر خروجی نامعتبر است.");
             partial=new File(dir,"."+operationId+".partial");
             PDFBoxResourceLoader.init(getApplicationContext());
             try(PDDocument input=PDDocument.load(source); PDDocument result=new PDDocument()) {
-                int total=input.getNumberOfPages(); if(to>total) return failure("بازه صفحات از تعداد صفحات PDF بیشتر است.");
+                int total=input.getNumberOfPages(); if(to>total) { partial.delete(); return failure("بازه صفحات از تعداد صفحات PDF بیشتر است."); }
                 int count=to-from+1;
                 for(int page=from;page<=to;page++) {
                     if(isStopped()){partial.delete();return failure("عملیات لغو شد.");}
@@ -37,7 +39,7 @@ public class TosanPdfSplitWorker extends Worker {
             if(isStopped()){partial.delete();return failure("عملیات لغو شد.");}
             if(!partial.isFile()||partial.length()<=0)return failure("ساخت فایل PDF خروجی ناموفق بود.");
             if(partial.length()>25L*1024*1024)return failure("حجم فایل خروجی از سقف ۲۵ مگابایت بیشتر شد.");
-            if(output.exists()&&!output.delete())return failure("جایگزینی فایل خروجی ناموفق بود.");
+            if(output.exists()){partial.delete();return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");}
             if(!partial.renameTo(output))return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress",100).build());
             return Result.success(new Data.Builder().putString("outputPath",output.getAbsolutePath()).putString("operationId",operationId).putString("outputName",outputName).putString("operationType","تقسیم PDF").build());
