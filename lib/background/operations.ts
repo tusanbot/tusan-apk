@@ -24,6 +24,7 @@ type TosanBackgroundPlugin = {
   enqueuePdfMerge(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   enqueuePdfCompress(options: { sourcePath: string; outputName: string; preset: "strong" | "balanced" | "light" }): Promise<BackgroundOperation>;
   enqueuePdfToImages(options: { sourcePath: string; outputName: string; fromPage: number; toPage: number; format: "png" | "jpeg"; scale: number }): Promise<BackgroundOperation>;
+  enqueueOcr(options: { sourcePath: string; outputName: string; language: "fas+eng" | "eng" }): Promise<BackgroundOperation>;
   enqueueImagesToPdf(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
@@ -111,6 +112,21 @@ export const backgroundOperations = {
   enqueuePdfSplit: (sourcePath: string, outputName: string, fromPage: number, toPage: number) => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("تقسیم PDF در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
     return NativeBackground.enqueuePdfSplit({ sourcePath, outputName: safeFileName(outputName), fromPage, toPage });
+  },
+
+  enqueueOcr: (sourcePath: string, outputName: string, language: "fas+eng" | "eng") => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
+      throw new Error("OCR پایدار در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
+    }
+    return NativeBackground.enqueueOcr({ sourcePath, outputName: safeFileName(outputName), language });
+  },
+
+  readTextOutput: async (path: string): Promise<string> => {
+    const file = await NativeBackground.readOutputFile({ path });
+    const binary = atob(file.base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+    return new TextDecoder("utf-8").decode(bytes);
   },
 
   readOutputFile: (path: string) => NativeBackground.readOutputFile({ path }),
