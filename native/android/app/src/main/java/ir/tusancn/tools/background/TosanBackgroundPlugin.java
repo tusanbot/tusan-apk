@@ -32,6 +32,7 @@ import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.text.Normalizer;
 import java.util.concurrent.Executor;
 
 @CapacitorPlugin(name = "TosanBackground")
@@ -143,7 +144,7 @@ public class TosanBackgroundPlugin extends Plugin {
     }
 
     private static String sanitizeFileName(String name) {
-        String cleaned = name == null ? "input-file" : name.replaceAll("[^A-Za-z0-9._-]", "_")
+        String cleaned = name == null ? "input-file" : Normalizer.normalize(name, Normalizer.Form.NFKD).replaceAll("[^A-Za-z0-9._-]", "_")
             .replaceAll("^\\.+", "");
         if (cleaned.isEmpty()) cleaned = "input-file";
         return cleaned.substring(0, Math.min(120, cleaned.length()));
