@@ -8,6 +8,8 @@ export type BackgroundOperation = {
   state: BackgroundOperationState | string;
   progress?: number;
   outputPath?: string;
+  outputName?: string;
+  operationType?: string;
   error?: string;
 };
 
@@ -19,6 +21,7 @@ export type StagedBackgroundFile = {
 
 type TosanBackgroundPlugin = {
   enqueuePdfSplit(options: { sourcePath: string; outputName: string; fromPage: number; toPage: number }): Promise<BackgroundOperation>;
+  enqueuePdfMerge(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
   enqueueCopy(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
@@ -64,6 +67,12 @@ export const backgroundOperations = {
     }
     const base64 = await readAsDataUrl(file);
     return NativeBackground.stageFile({ base64, fileName: safeFileName(file.name) });
+  },
+
+  enqueuePdfMerge: (sourcePaths: string[], outputName: string) => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("ادغام PDF در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
+    if (sourcePaths.length < 2 || sourcePaths.length > 5) throw new Error("برای ادغام پس‌زمینه ۲ تا ۵ فایل انتخاب کنید.");
+    return NativeBackground.enqueuePdfMerge({ sourcePaths, outputName: safeFileName(outputName) });
   },
 
   enqueuePdfSplit: (sourcePath: string, outputName: string, fromPage: number, toPage: number) => {
