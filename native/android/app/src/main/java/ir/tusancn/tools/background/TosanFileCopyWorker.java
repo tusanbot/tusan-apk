@@ -27,6 +27,7 @@ public class TosanFileCopyWorker extends Worker {
 
         File partial = null;
         try {
+            TosanForeground.start(this, getApplicationContext(), operationId, "انتقال فایل");
             File root = getApplicationContext().getFilesDir().getCanonicalFile();
             File inputDir = new File(root, "background-inputs").getCanonicalFile();
             File source = new File(sourcePath).getCanonicalFile();
