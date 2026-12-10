@@ -12,18 +12,30 @@ await cp(sourceRoot, targetRoot, { recursive: true });
 const gradlePath = path.join(androidRoot, "app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
 const dependencies = [
-  '    implementation "androidx.work:work-runtime:2.10.1"',
-  '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'
+  ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],
+  ['com.tom-roush:pdfbox-android', '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'],
+  ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"']
 ];
-if (!gradle.includes("androidx.work:work-runtime")) {
+for (const [coordinate, declaration] of dependencies) {
+  if (gradle.includes(coordinate)) continue;
   const marker = /dependencies\s*\{/;
   if (marker.test(gradle)) {
-    gradle = gradle.replace(marker, (match) => match + "\n" + dependencies.join("\n"));
+    gradle = gradle.replace(marker, (match) => match + "\n" + declaration);
   } else {
-    // Capacitor templates can omit an app-level dependency block; Gradle accepts one at EOF.
-    gradle += "\n\ndependencies {\n" + dependencies.join("\n") + "\n}\n";
+    gradle += "\n\ndependencies {\n" + declaration + "\n}\n";
   }
-  await writeFile(gradlePath, gradle);
+}
+await writeFile(gradlePath, gradle);
+
+const settingsPath = path.join(androidRoot, "settings.gradle");
+let settings = await readFile(settingsPath, "utf8");
+if (!settings.includes("https://jitpack.io")) {
+  const repositoriesBlock = /(dependencyResolutionManagement\s*\{[\s\S]*?repositories\s*\{)/;
+  if (!repositoriesBlock.test(settings)) {
+    throw new Error("Android dependencyResolutionManagement repositories block was not found");
+  }
+  settings = settings.replace(repositoriesBlock, '$1\n        maven { url "https://jitpack.io" }');
+  await writeFile(settingsPath, settings);
 }
 
 async function findMainActivity(dir) {
