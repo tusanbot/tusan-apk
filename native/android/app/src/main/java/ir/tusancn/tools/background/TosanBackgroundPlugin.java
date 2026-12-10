@@ -327,8 +327,8 @@ public class TosanBackgroundPlugin extends Plugin {
             File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
             File input = new File(source).getCanonicalFile();
             if (!input.getPath().startsWith(inputDir.getPath() + File.separator) || !input.isFile() ||
-                input.length() <= 0 || input.length() > MAX_INPUT_BYTES) {
-                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر ۲۵ مگابایت باشد."); return;
+                input.length() <= 0 || input.length() > MAX_PICKED_INPUT_BYTES) {
+                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر یک گیگابایت باشد."); return;
             }
             String id = UUID.randomUUID().toString();
             Data data = new Data.Builder().putString("operationId", id).putString("sourcePath", input.getAbsolutePath())
