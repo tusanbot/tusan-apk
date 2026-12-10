@@ -1194,8 +1194,7 @@ main:has(.video-timeline-panel) video { display:block; }
 .app-shell:has(.tool-editor-screen) .app-content {
   flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; position:relative; padding-bottom:var(--tool-bottom-nav-height);
 }
-.app-shell:has(.tool-editor-screen) .app-content > section[aria-label="عملیات پس‌زمینه"],
-.app-shell:has(.tool-editor-screen) .app-content > section[aria-label^="سوابق "] { display:none!important; }
+.app-shell:has(.tool-editor-screen) .app-content > section { display:none!important; }
 .tool-editor-screen {
   width:100%; max-width:900px; height:100%; min-height:0; max-height:100%;
   margin:0 auto; padding:8px 14px 10px; overflow:hidden;
