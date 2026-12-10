@@ -185,6 +185,8 @@ public class TosanVideoEditWorker extends Worker {
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), id, "SUCCEEDED", 100, null,
                 output.getAbsolutePath(), outputName, "ویرایش ویدیو");
+            TosanOperationStore.saveProcessedMinutes(getApplicationContext(), id,
+                Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0)));
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
                 .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
