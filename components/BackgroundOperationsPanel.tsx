@@ -104,7 +104,7 @@ export default function BackgroundOperationsPanel() {
     if (!item.outputPath) return;
     setBusyId("download-" + item.id);
     try {
-      if (backgroundOperations.isAvailable()) {
+      if (backgroundOperations.isAvailable() && (item.outputName || "").toLowerCase().endsWith(".mp4")) {
         await backgroundOperations.exportOutputFile(item.outputPath);
         return;
       }
