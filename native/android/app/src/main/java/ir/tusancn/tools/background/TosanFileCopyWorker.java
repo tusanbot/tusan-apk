@@ -76,12 +76,15 @@ public class TosanFileCopyWorker extends Worker {
                 return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             }
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
+            TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "انتقال فایل");
+            source.delete();
             return Result.success(new Data.Builder()
                 .putString("outputPath", output.getAbsolutePath())
                 .putString("operationId", operationId)
                 .build());
         } catch (IOException error) {
             if (partial != null) partial.delete();
+            TosanOperationStore.save(getApplicationContext(), operationId, "ENQUEUED", 0, null, null, outputName, "انتقال فایل");
             return Result.retry();
         } catch (Exception error) {
             if (partial != null) partial.delete();
@@ -90,6 +93,10 @@ public class TosanFileCopyWorker extends Worker {
     }
 
     private Result failure(String message) {
+        String id = getInputData().getString("operationId");
+        String sourcePath = getInputData().getString("sourcePath");
+        TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED", 0, message, null, null, "انتقال فایل");
+        if (sourcePath != null) new File(sourcePath).delete();
         return Result.failure(new Data.Builder().putString("error", message).build());
     }
 }
