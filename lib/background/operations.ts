@@ -11,7 +11,14 @@ export type BackgroundOperation = {
   error?: string;
 };
 
+export type StagedBackgroundFile = {
+  sourcePath: string;
+  fileName: string;
+  size: number;
+};
+
 type TosanBackgroundPlugin = {
+  stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
   enqueueCopy(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
   getOperation(options: { id: string }): Promise<BackgroundOperation>;
   listOperations(): Promise<{ items: BackgroundOperation[] }>;
@@ -19,20 +26,51 @@ type TosanBackgroundPlugin = {
 };
 
 const NativeBackground = registerPlugin<TosanBackgroundPlugin>("TosanBackground");
+const MAX_STAGE_BYTES = 25 * 1024 * 1024;
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("خواندن فایل انتخاب‌شده ناموفق بود."));
+    reader.onload = () => typeof reader.result === "string"
+      ? resolve(reader.result)
+      : reject(new Error("محتوای فایل قابل خواندن نیست."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function safeFileName(name: string): string {
+  const cleaned = name.normalize("NFKD").replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "");
+  return (cleaned || "input-file").slice(0, 120);
+}
 
 /**
- * Durable Android WorkManager bridge. Input files must first be copied into
- * Capacitor's private data directory; arbitrary content:// and temporary
- * WebView paths are intentionally rejected by the native side.
+ * Durable Android WorkManager bridge.
+ * Selected files are copied into app-private storage before a job is enqueued.
+ * Staging is intentionally capped because Capacitor's JS bridge transports a
+ * base64 payload; large media needs a streaming native picker/import path.
  */
 export const backgroundOperations = {
   isAvailable: () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android",
+
+  stageFile: async (file: File): Promise<StagedBackgroundFile> => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
+      throw new Error("انتقال پایدار فایل به فضای خصوصی در نسخه اندروید در دسترس است.");
+    }
+    if (!(file instanceof File) || file.size <= 0 || file.size > MAX_STAGE_BYTES) {
+      throw new Error("حجم فایل باید بیشتر از صفر و حداکثر ۲۵ مگابایت باشد.");
+    }
+    const base64 = await readAsDataUrl(file);
+    return NativeBackground.stageFile({ base64, fileName: safeFileName(file.name) });
+  },
+
   enqueuePrivateFileCopy: (sourcePath: string, outputName: string) => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
       throw new Error("عملیات پس‌زمینه پایدار در نسخه اندروید در دسترس است.");
     }
-    return NativeBackground.enqueueCopy({ sourcePath, outputName });
+    return NativeBackground.enqueueCopy({ sourcePath, outputName: safeFileName(outputName) });
   },
+
   get: (id: string) => NativeBackground.getOperation({ id }),
   list: () => NativeBackground.listOperations(),
   cancel: (id: string) => NativeBackground.cancelOperation({ id })
