@@ -149,15 +149,18 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(file.size>25*1024*1024){setError("برای اجرای پس‌زمینه در این نسخه، حجم PDF باید حداکثر ۲۵ مگابایت باشد.");return;}
   if(to-from+1>500){setError("در هر عملیات پس‌زمینه حداکثر ۵۰۰ صفحه قابل استخراج است.");return;}
   setBusy(true);setError("");setMessage("در حال انتقال امن فایل به فضای خصوصی برنامه…");
+  let stagedPath="";
   try{
    const staged=await backgroundOperations.stageFile(file);
+   stagedPath=staged.sourcePath;
    const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}]);
-   if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));
+   if(!quota.allowed){await backgroundOperations.deleteStagedFile(stagedPath);stagedPath="";throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));}
    const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"document")).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,70)||"document";
-   const operation=await backgroundOperations.enqueuePdfSplit(staged.sourcePath,base+"-pages-"+from+"-"+to+".pdf",from,to);
+   const operation=await backgroundOperations.enqueuePdfSplit(stagedPath,base+"-pages-"+from+"-"+to+".pdf",from,to);
+   stagedPath="";
    setMessage("عملیات تقسیم PDF در صف پایدار اندروید ثبت شد. حتی با خروج از این صفحه، سیستم‌عامل اجرای آن را مدیریت می‌کند.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
-  }catch(cause){setError(cause instanceof Error?cause.message:"ثبت عملیات پس‌زمینه PDF ناموفق بود.");setMessage("");}
+  }catch(cause){if(stagedPath)await backgroundOperations.deleteStagedFile(stagedPath).catch(()=>{});setError(cause instanceof Error?cause.message:"ثبت عملیات پس‌زمینه PDF ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
 
@@ -167,16 +170,19 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(file.size>25*1024*1024){setError("برای فشرده‌سازی پس‌زمینه، حجم فایل باید حداکثر ۲۵ مگابایت باشد.");return;}
   const selectedPreset=preset==="strong"||preset==="light"?preset:"balanced";
   setBusy(true);setError("");setMessage("در حال انتقال PDF به فضای خصوصی برنامه…");
+  let stagedPath="";
   try{
    const staged=await backgroundOperations.stageFile(file);
+   stagedPath=staged.sourcePath;
    const quota=await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:1}]);
-   if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"فشرده‌سازی PDF"));
+   if(!quota.allowed){await backgroundOperations.deleteStagedFile(stagedPath);stagedPath="";throw new Error(quotaErrorMessage(quota,"فشرده‌سازی PDF"));}
    const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"")||"document").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,65)||"document";
    const outputName=base+"-compressed-"+Date.now()+".pdf";
-   const operation=await backgroundOperations.enqueuePdfCompress(staged.sourcePath,outputName,selectedPreset);
+   const operation=await backgroundOperations.enqueuePdfCompress(stagedPath,outputName,selectedPreset);
+   stagedPath="";
    setMessage("فشرده‌سازی تصویری PDF در صف پایدار اندروید ثبت شد. متن قابل انتخاب، لینک‌ها و فرم‌های PDF در این روش حفظ نمی‌شوند.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
-  }catch(cause){setError(cause instanceof Error?cause.message:"ثبت فشرده‌سازی پس‌زمینه ناموفق بود.");setMessage("");}
+  }catch(cause){if(stagedPath)await backgroundOperations.deleteStagedFile(stagedPath).catch(()=>{});setError(cause instanceof Error?cause.message:"ثبت فشرده‌سازی پس‌زمینه ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
 
@@ -186,20 +192,21 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   const totalBytes=files.reduce((sum,entry)=>sum+entry.file.size,0);
   if(totalBytes>25*1024*1024){setError("برای ادغام پس‌زمینه، حجم مجموع فایل‌ها باید حداکثر ۲۵ مگابایت باشد.");return;}
   setBusy(true);setError("");setMessage("در حال انتقال فایل‌ها به فضای خصوصی برنامه…");
+  const stagedPaths:string[]=[];
   try{
-   const stagedPaths:string[]=[];
    for(let index=0;index<files.length;index++){
     setMessage("انتقال فایل "+fa(index+1)+" از "+fa(files.length)+" به فضای امن برنامه…");
     const staged=await backgroundOperations.stageFile(files[index].file);
     stagedPaths.push(staged.sourcePath);
    }
    const quota=await consumeToolUsageBundle("pdf-merge",[{metricCode:"operations",units:1}]);
-   if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"ادغام PDF"));
+   if(!quota.allowed){await Promise.all(stagedPaths.map(path=>backgroundOperations.deleteStagedFile(path).catch(()=>{})));stagedPaths.length=0;throw new Error(quotaErrorMessage(quota,"ادغام PDF"));}
    const base=(fileName.trim()||"tusan-merged").replace(/\.pdf$/i,"").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,70)||"tusan-merged";
    const operation=await backgroundOperations.enqueuePdfMerge(stagedPaths,base+"-merged.pdf");
+   stagedPaths.length=0;
    setMessage("ادغام PDF در صف پایدار اندروید ثبت شد. ترتیب فایل‌ها مطابق فهرست انتخاب‌شده حفظ می‌شود.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
-  }catch(cause){setError(cause instanceof Error?cause.message:"ثبت عملیات ادغام پس‌زمینه ناموفق بود.");setMessage("");}
+  }catch(cause){await Promise.all(stagedPaths.map(path=>backgroundOperations.deleteStagedFile(path).catch(()=>{})));setError(cause instanceof Error?cause.message:"ثبت عملیات ادغام پس‌زمینه ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
 
