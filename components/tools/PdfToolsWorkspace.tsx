@@ -153,7 +153,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    const staged=await backgroundOperations.stageFile(file);
    const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}]);
    if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));
-   const base=(fileName.trim()||file.name.replace(/\\.pdf$/i,"document")).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,70)||"document";
+   const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"document")).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,70)||"document";
    const operation=await backgroundOperations.enqueuePdfSplit(staged.sourcePath,base+"-pages-"+from+"-"+to+".pdf",from,to);
    setMessage("عملیات تقسیم PDF در صف پایدار اندروید ثبت شد. حتی با خروج از این صفحه، سیستم‌عامل اجرای آن را مدیریت می‌کند.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
