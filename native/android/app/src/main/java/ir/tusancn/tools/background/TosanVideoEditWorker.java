@@ -162,7 +162,7 @@ public class TosanVideoEditWorker extends Worker {
             TosanOperationStore.save(getApplicationContext(), id, "SUCCEEDED", 100, null,
                 output.getAbsolutePath(), outputName, "ویرایش ویدیو");
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
-                .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو").build());
+                .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")\n                .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             return fail("عملیات ویرایش ویدیو متوقف شد.", id, sourcePath, partial);
