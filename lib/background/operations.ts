@@ -29,6 +29,7 @@ type TosanBackgroundPlugin = {
   enqueuePdfToImages(options: { sourcePath: string; outputName: string; fromPage: number; toPage: number; format: "png" | "jpeg"; scale: number }): Promise<BackgroundOperation>;
   enqueueOcr(options: { sourcePath: string; outputName: string; language: "fas+eng" | "eng" }): Promise<BackgroundOperation>;
   enqueuePdfToWord(options: { sourcePath: string; outputName: string; font: string; pageBreaks: boolean; preserveTables: boolean }): Promise<BackgroundOperation>;
+  enqueueWordToPdf(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
   enqueueImageEdit(options: { sourcePaths: string[]; outputName: string; format: "jpg" | "png" | "webp"; filter: string; watermark: string; watermarkColor: string; rotation: number; outputWidth: number; quality: number; cropX: number; cropY: number; cropW: number; cropH: number; textX: number; textY: number; textSize: number; flipH: boolean; flipV: boolean }): Promise<BackgroundOperation>;
   enqueueVideoEdit(options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean; watermark?: string; watermarkColor?: string; watermarkX: number; watermarkY: number; watermarkScale: number }): Promise<BackgroundOperation>;
   exportOutputFile(options: { path: string }): Promise<{ fileName: string; size: number }>;
@@ -132,6 +133,11 @@ export const backgroundOperations = {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("ویرایش پایدار عکس فقط در نسخه اندروید در دسترس است.");
     if (options.sourcePaths.length < 1 || options.sourcePaths.length > 20) throw new Error("برای ویرایش گروهی ۱ تا ۲۰ تصویر انتخاب کنید.");
     return NativeBackground.enqueueImageEdit({ ...options, outputName: safeFileName(options.outputName) });
+  },
+
+  enqueueWordToPdf: (options: { sourcePath: string; outputName: string }) => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("تبدیل پایدار Word به PDF فقط در نسخه اندروید در دسترس است.");
+    return NativeBackground.enqueueWordToPdf({ ...options, outputName: safeFileName(options.outputName) });
   },
 
   enqueuePdfToWord: (options: { sourcePath: string; outputName: string; font: string; pageBreaks: boolean; preserveTables: boolean }) => {
