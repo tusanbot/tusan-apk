@@ -26,6 +26,8 @@ type TosanBackgroundPlugin = {
   enqueuePdfCompress(options: { sourcePath: string; outputName: string; preset: "strong" | "balanced" | "light" }): Promise<BackgroundOperation>;
   enqueuePdfToImages(options: { sourcePath: string; outputName: string; fromPage: number; toPage: number; format: "png" | "jpeg"; scale: number }): Promise<BackgroundOperation>;
   enqueueOcr(options: { sourcePath: string; outputName: string; language: "fas+eng" | "eng" }): Promise<BackgroundOperation>;
+  enqueueVideoEdit(options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean }): Promise<BackgroundOperation>;
+  exportOutputFile(options: { path: string }): Promise<{ fileName: string; size: number }>;
   enqueueImagesToPdf(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
@@ -114,6 +116,13 @@ export const backgroundOperations = {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("تقسیم PDF در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
     return NativeBackground.enqueuePdfSplit({ sourcePath, outputName: safeFileName(outputName), fromPage, toPage });
   },
+
+  enqueueVideoEdit: (options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean }) => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("پردازش پایدار ویدیو فقط در نسخه اندروید در دسترس است.");
+    return NativeBackground.enqueueVideoEdit({ ...options, outputName: safeFileName(options.outputName) });
+  },
+
+  exportOutputFile: (path: string) => NativeBackground.exportOutputFile({ path }),
 
   enqueueOcr: (sourcePath: string, outputName: string, language: "fas+eng" | "eng") => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
