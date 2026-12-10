@@ -14,8 +14,12 @@ let gradle = await readFile(gradlePath, "utf8");
 const dependency = '    implementation "androidx.work:work-runtime:2.10.1"';
 if (!gradle.includes("androidx.work:work-runtime")) {
   const marker = /dependencies\s*\{/;
-  if (!marker.test(gradle)) throw new Error("Could not locate app Gradle dependencies block");
-  gradle = gradle.replace(marker, (match) => match + "\n" + dependency);
+  if (marker.test(gradle)) {
+    gradle = gradle.replace(marker, (match) => match + "\n" + dependency);
+  } else {
+    // Capacitor templates can omit an app-level dependency block; Gradle accepts one at EOF.
+    gradle += "\n\ndependencies {\n" + dependency + "\n}\n";
+  }
   await writeFile(gradlePath, gradle);
 }
 
