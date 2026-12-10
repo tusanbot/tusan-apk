@@ -10,8 +10,11 @@ import { getAppSupabase } from "@/lib/supabase/client";
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
 function getAuthRedirectUrl() {
+ if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+  return "ir.tusancn.tools://auth/callback";
+ }
  const configuredSite = process.env.NEXT_PUBLIC_SITE_URL;
- const base = configuredSite || (Capacitor.isNativePlatform() ? "https://preview.tusan-tools-preview.pages.dev" : window.location.origin);
+ const base = configuredSite || window.location.origin;
  return new URL("/tools/ai-profile", base).toString();
 }
 
