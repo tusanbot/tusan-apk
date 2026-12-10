@@ -100,7 +100,7 @@ const foregroundPermissions = [
 ];
 for (const permission of foregroundPermissions) {
   if (!manifest.includes(permission)) {
-    manifest = manifest.replace("    <application", permission + "\\n    <application", 1);
+    manifest = manifest.replace("    <application", permission + "\n    <application", 1);
   }
 }
 const foregroundService = `        <service
@@ -108,7 +108,7 @@ const foregroundService = `        <service
             android:foregroundServiceType="dataSync"
             tools:node="merge" />`;
 if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService")) {
-  manifest = manifest.replace("    </application>", foregroundService + "\\n    </application>");
+  manifest = manifest.replace("    </application>", foregroundService + "\n    </application>");
 }
 await writeFile(manifestPath, manifest);
 
