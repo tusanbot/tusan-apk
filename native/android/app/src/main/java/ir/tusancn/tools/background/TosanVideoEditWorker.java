@@ -1,6 +1,9 @@
 package ir.tusancn.tools.background;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.annotation.NonNull;
@@ -10,6 +13,9 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.effect.Crop;
 import androidx.media3.effect.Effects;
 import androidx.media3.effect.Presentation;
+import androidx.media3.effect.OverlayEffect;
+import androidx.media3.effect.StaticOverlaySettings;
+import androidx.media3.effect.TextOverlay;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.DefaultEncoderFactory;
 import androidx.media3.transformer.EditedMediaItem;
@@ -73,6 +79,11 @@ public class TosanVideoEditWorker extends Worker {
             int longSide = getInputData().getInt("outputLongSide", 1280);
             int bitrate = getInputData().getInt("bitrate", 2500000);
             boolean mute = getInputData().getBoolean("mute", false);
+            String watermark = getInputData().getString("watermark");
+            String watermarkColor = getInputData().getString("watermarkColor");
+            float watermarkX = clamp(getInputData().getFloat("watermarkX", 0.78f), 0f, 1f);
+            float watermarkY = clamp(getInputData().getFloat("watermarkY", 0.88f), 0f, 1f);
+            float watermarkScale = clamp(getInputData().getFloat("watermarkScale", 0.5f), 0.15f, 1f);
             if (startMs < 0 || endMs <= startMs || endMs - startMs > 6L * 60 * 60 * 1000 ||
                 right - left < .05f || top - bottom < .05f || longSide < 320 || longSide > 3840 ||
                 bitrate < 250000 || bitrate > 12000000) {
@@ -87,6 +98,20 @@ public class TosanVideoEditWorker extends Worker {
                 effects.add(new Crop(left, right, bottom, top));
             }
             effects.add(Presentation.createForHeight(longSide));
+            if (watermark != null && !watermark.trim().isEmpty()) {
+                String text = watermark.trim();
+                SpannableString styled = new SpannableString(text.substring(0, Math.min(80, text.length())));
+                int color = Color.WHITE;
+                try { if (watermarkColor != null) color = Color.parseColor(watermarkColor); }
+                catch (IllegalArgumentException ignored) {}
+                styled.setSpan(new ForegroundColorSpan(color), 0, styled.length(), SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+                StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(watermarkX * 2f - 1f, 1f - watermarkY * 2f)
+                    .setOverlayFrameAnchor(0f, 0f)
+                    .setScale(watermarkScale, watermarkScale)
+                    .build();
+                effects.add(new OverlayEffect(Collections.singletonList(TextOverlay.createStaticTextOverlay(styled, settings))));
+            }
             EditedMediaItem edited = new EditedMediaItem.Builder(item)
                 .setRemoveAudio(mute)
                 .setEffects(new Effects(Collections.emptyList(), effects)).build();
