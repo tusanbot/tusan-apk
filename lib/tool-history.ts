@@ -287,7 +287,7 @@ export async function saveOutputFile(input: SaveHistoryInput) {
       directory: Directory.Documents,
       recursive: true,
     });
-    if (input.openAfterSave !== false) {
+    if (input.openAfterSave === true) {
       try {
         const { Share } = await import("@capacitor/share");
         await Share.share({
