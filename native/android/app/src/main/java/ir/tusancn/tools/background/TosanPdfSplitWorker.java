@@ -42,6 +42,8 @@ public class TosanPdfSplitWorker extends Worker {
             if(output.exists()){partial.delete();return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");}
             if(!partial.renameTo(output))return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress",100).build());
+            TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "تقسیم PDF");
+            source.delete();
             return Result.success(new Data.Builder().putString("outputPath",output.getAbsolutePath()).putString("operationId",operationId).putString("outputName",outputName).putString("operationType","تقسیم PDF").build());
         } catch(IOException error) {
             if(partial!=null)partial.delete(); return failure("خواندن یا ذخیره PDF ناموفق بود؛ فایل ممکن است خراب یا رمزگذاری‌شده باشد.");
@@ -49,5 +51,11 @@ public class TosanPdfSplitWorker extends Worker {
             if(partial!=null)partial.delete(); return failure("پردازش PDF با خطا مواجه شد.");
         }
     }
-    private Result failure(String message){return Result.failure(new Data.Builder().putString("error",message).build());}
+    private Result failure(String message){
+        String id=getInputData().getString("operationId");
+        String sourcePath=getInputData().getString("sourcePath");
+        TosanOperationStore.save(getApplicationContext(),id,isStopped()?"CANCELLED":"FAILED",0,message,null,null,"تقسیم PDF");
+        if(sourcePath!=null)new File(sourcePath).delete();
+        return Result.failure(new Data.Builder().putString("error",message).build());
+    }
 }
