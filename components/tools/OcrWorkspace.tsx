@@ -131,9 +131,6 @@ export default function OcrWorkspace() {
     let pdf: Awaited<ReturnType<typeof import("pdfjs-dist/legacy/build/pdf.mjs").getDocument>["promise"]> | undefined = undefined;
     try {
       worker=await createWorker(language,1,{
-        workerPath:"/ocr/worker.min.js",
-        corePath:"/ocr",
-        workerBlobURL:false,
         langPath:"https://tessdata.projectnaptha.com/4.0.0",
         cachePath:"tusan-ocr-v6-4.0.0",
         cacheMethod:"write",
