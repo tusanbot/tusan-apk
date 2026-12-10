@@ -7,8 +7,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let client: SupabaseClient | null = null;
 let nativeLifecycleBound = false;
+let nativeAuthCallbackBound = false;
 
 const AUTH_STORAGE_KEY = "sb-jpetkaqdiqczhflzdmsj-auth-token";
+const NATIVE_AUTH_CALLBACK = "ir.tusancn.tools://auth/callback";
 
 const nativeAuthStorage = {
   async getItem(key: string): Promise<string | null> {
@@ -37,6 +39,26 @@ const nativeAuthStorage = {
   },
 };
 
+async function handleNativeAuthCallback(current: SupabaseClient, url: string) {
+  try {
+    const callback = new URL(url);
+    if (
+      callback.protocol !== "ir.tusancn.tools:" ||
+      callback.hostname !== "auth" ||
+      callback.pathname !== "/callback" ||
+      !callback.searchParams.has("code")
+    ) return;
+
+    const { error } = await current.auth.exchangeCodeForSession(url);
+    if (error) {
+      // Keep any existing local session intact if a callback is stale or invalid.
+      console.warn("Native authentication callback could not be exchanged.", error.message);
+    }
+  } catch {
+    // Ignore unrelated app URLs and malformed callback payloads.
+  }
+}
+
 export function getAppSupabase(): SupabaseClient | null {
   // Client Components are also rendered on the server for static generation.
   // Do not create a browser-backed Supabase client during that render.
@@ -59,6 +81,21 @@ export function getAppSupabase(): SupabaseClient | null {
         detectSessionInUrl: true,
         flowType: "pkce",
       },
+    });
+  }
+
+  // Capacitor custom-scheme callbacks must be exchanged inside the app so
+  // the PKCE verifier stored in native Preferences remains available.
+  if (!nativeAuthCallbackBound && Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+    nativeAuthCallbackBound = true;
+    const current = client;
+    void App.addListener("appUrlOpen", ({ url: callbackUrl }) => {
+      void handleNativeAuthCallback(current, callbackUrl);
+    });
+    void App.getLaunchUrl().then((launch) => {
+      if (launch?.url) void handleNativeAuthCallback(current, launch.url);
+    }).catch(() => {
+      // No launch URL is normal when the app is opened from its launcher icon.
     });
   }
 
