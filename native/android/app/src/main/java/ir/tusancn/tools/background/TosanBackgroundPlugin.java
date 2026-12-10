@@ -673,6 +673,8 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("id", id);
         result.put("state", info.getState().name());
         result.put("progress", info.getProgress().getInt("progress", 0));
+        int processedPages = info.getOutputData().getInt("processedPages", 0);
+        if (processedPages > 0) result.put("processedPages", processedPages);
         if (info.getState().isFinished()) {
             TosanOperationStore.cleanupInputs(context, id);
             if (info.getState() == WorkInfo.State.CANCELLED || info.getState() == WorkInfo.State.FAILED) {
