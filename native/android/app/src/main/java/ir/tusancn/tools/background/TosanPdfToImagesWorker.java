@@ -20,7 +20,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 public class TosanPdfToImagesWorker extends Worker {
-    private static final long MAX_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_INPUT_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_OUTPUT_BYTES = 25L * 1024 * 1024;
     private static final long MAX_PIXELS = 8000000L;
 
     public TosanPdfToImagesWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -48,7 +49,7 @@ public class TosanPdfToImagesWorker extends Worker {
             File inputDir = new File(root, "background-inputs").getCanonicalFile();
             File source = new File(sourcePath).getCanonicalFile();
             if (!source.getPath().startsWith(inputDir.getPath() + File.separator) ||
-                !source.isFile() || source.length() <= 0 || source.length() > MAX_BYTES) {
+                !source.isFile() || source.length() <= 0 || source.length() > MAX_INPUT_BYTES) {
                 return failure("فایل PDF ورودی معتبر نیست یا از سقف یک گیگابایت بیشتر است.");
             }
             File outputDir = new File(root, "background-results");
@@ -100,7 +101,7 @@ public class TosanPdfToImagesWorker extends Worker {
             }
             if (isStopped()) return failure("عملیات لغو شد.");
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت فایل ZIP خروجی ناموفق بود.");
-            if (partial.length() > MAX_BYTES) return failure("حجم فایل ZIP خروجی از سقف ۲۵ مگابایت بیشتر شد.");
+            if (partial.length() > MAX_OUTPUT_BYTES) return failure("حجم فایل ZIP خروجی از سقف ۲۵ مگابایت بیشتر شد.");
             if (!partial.renameTo(output)) return failure("ثبت فایل ZIP خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
