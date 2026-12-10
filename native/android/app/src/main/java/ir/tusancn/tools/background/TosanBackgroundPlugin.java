@@ -16,6 +16,8 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -113,6 +115,57 @@ public class TosanBackgroundPlugin extends Plugin {
         } catch (Exception error) {
             call.reject("ثبت عملیات پس‌زمینه ناموفق بود.", error);
         }
+    }
+
+
+    @PluginMethod
+    public void enqueuePdfSplit(PluginCall call) {
+        String source = call.getString("sourcePath");
+        String outputName = call.getString("outputName");
+        Integer from = call.getInt("fromPage");
+        Integer to = call.getInt("toPage");
+        if (source == null || outputName == null || from == null || to == null ||
+            !outputName.matches("[A-Za-z0-9._-]{1,120}") || from < 1 || to < from || to - from > 499) {
+            call.reject("تنظیمات تقسیم PDF معتبر نیست."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File input = new File(source).getCanonicalFile();
+            if (!input.getPath().startsWith(root.getPath() + File.separator) || !input.isFile() ||
+                input.length() <= 0 || input.length() > MAX_INPUT_BYTES) {
+                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر ۲۵ مگابایت باشد."); return;
+            }
+            String id = UUID.randomUUID().toString();
+            Data data = new Data.Builder().putString("operationId", id).putString("sourcePath", input.getAbsolutePath())
+                .putString("outputName", outputName).putInt("fromPage", from).putInt("toPage", to).build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfSplitWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+        } catch (Exception error) { call.reject("ثبت عملیات تقسیم PDF ناموفق بود.", error); }
+    }
+
+    @PluginMethod
+    public void readOutputFile(PluginCall call) {
+        String requested = call.getString("path");
+        if (requested == null) { call.reject("مسیر فایل خروجی مشخص نیست."); return; }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File outputDir = new File(root, "background-results").getCanonicalFile();
+            File output = new File(requested).getCanonicalFile();
+            if (!output.getPath().startsWith(outputDir.getPath() + File.separator) || !output.isFile() ||
+                output.length() <= 0 || output.length() > MAX_INPUT_BYTES) {
+                call.reject("فایل خروجی موجود نیست یا از سقف ۲۵ مگابایت بیشتر است."); return;
+            }
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            try (FileInputStream input = new FileInputStream(output)) {
+                byte[] buffer = new byte[48 * 1024]; int count;
+                while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
+            }
+            JSObject result = new JSObject();
+            result.put("base64", Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP));
+            result.put("fileName", output.getName()); result.put("size", output.length()); call.resolve(result);
+        } catch (Exception error) { call.reject("خواندن فایل خروجی ناموفق بود.", error); }
     }
 
     @PluginMethod
