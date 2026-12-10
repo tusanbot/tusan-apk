@@ -19,7 +19,7 @@ import java.io.File;
 import java.io.IOException;
 
 public class TosanPdfCompressWorker extends Worker {
-    private static final long MAX_BYTES = 25L * 1024 * 1024;
+    private static final long MAX_BYTES = 1024L * 1024 * 1024;
     private static final long MAX_PIXELS = 8000000L;
 
     public TosanPdfCompressWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -43,7 +43,7 @@ public class TosanPdfCompressWorker extends Worker {
             File inputDir = new File(root, "background-inputs").getCanonicalFile();
             if (!source.getPath().startsWith(inputDir.getPath() + File.separator) ||
                 !source.isFile() || source.length() <= 0 || source.length() > MAX_BYTES) {
-                return failure("فایل ورودی باید در فضای خصوصی برنامه و حداکثر ۲۵ مگابایت باشد.");
+                return failure("فایل ورودی باید در فضای خصوصی برنامه و حداکثر یک گیگابایت باشد.");
             }
             File outputDir = new File(root, "background-results");
             if (!outputDir.exists() && !outputDir.mkdirs()) return failure("ساخت پوشه خروجی ناموفق بود.");
