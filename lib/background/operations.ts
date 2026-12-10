@@ -24,6 +24,7 @@ type TosanBackgroundPlugin = {
   enqueuePdfMerge(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   enqueuePdfCompress(options: { sourcePath: string; outputName: string; preset: "strong" | "balanced" | "light" }): Promise<BackgroundOperation>;
   enqueuePdfToImages(options: { sourcePath: string; outputName: string; fromPage: number; toPage: number; format: "png" | "jpeg"; scale: number }): Promise<BackgroundOperation>;
+  enqueueImagesToPdf(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
   deleteStagedFile(options: { sourcePath: string }): Promise<void>;
@@ -81,6 +82,12 @@ export const backgroundOperations = {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("ادغام PDF در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
     if (sourcePaths.length < 2 || sourcePaths.length > 5) throw new Error("برای ادغام پس‌زمینه ۲ تا ۵ فایل انتخاب کنید.");
     return NativeBackground.enqueuePdfMerge({ sourcePaths, outputName: safeFileName(outputName) });
+  },
+
+  enqueueImagesToPdf: (sourcePaths: string[], outputName: string) => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("تبدیل تصاویر به PDF در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
+    if (sourcePaths.length < 1 || sourcePaths.length > 30) throw new Error("برای تبدیل پس‌زمینه ۱ تا ۳۰ تصویر انتخاب کنید.");
+    return NativeBackground.enqueueImagesToPdf({ sourcePaths, outputName: safeFileName(outputName) });
   },
 
   enqueuePdfToImages: (sourcePath: string, outputName: string, fromPage: number, toPage: number, format: "png" | "jpeg", scale: number) => {
