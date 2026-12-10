@@ -69,6 +69,17 @@ public class TosanBackgroundPlugin extends Plugin {
                         old.lastModified() > 0 && old.lastModified() < staleBefore) old.delete();
                 }
             }
+            File resultsDir = new File(root, "background-results");
+            if (resultsDir.isDirectory()) {
+                File[] oldResults = resultsDir.listFiles();
+                if (oldResults != null) {
+                    for (File old : oldResults) {
+                        if (old.isFile() && old.getName().startsWith(".") &&
+                            old.getName().endsWith(".partial") && old.lastModified() > 0 &&
+                            old.lastModified() < staleBefore) old.delete();
+                    }
+                }
+            }
             File destination = new File(directory, UUID.randomUUID() + "-" + fileName).getCanonicalFile();
             if (!destination.getPath().startsWith(directory.getPath() + File.separator)) {
                 call.reject("مسیر فایل ورودی معتبر نیست.");
