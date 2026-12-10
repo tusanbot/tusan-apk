@@ -127,6 +127,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "انتقال فایل");
             JSObject result = new JSObject();
             result.put("id", id);
             result.put("state", "ENQUEUED");
@@ -165,6 +166,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "فشرده‌سازی PDF (تصویری)");
             JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
         } catch (Exception error) { call.reject("ثبت عملیات فشرده‌سازی PDF ناموفق بود.", error); }
     }
@@ -193,6 +195,7 @@ public class TosanBackgroundPlugin extends Plugin {
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfSplitWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "تقسیم PDF");
             JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
         } catch (Exception error) { call.reject("ثبت عملیات تقسیم PDF ناموفق بود.", error); }
     }
@@ -232,6 +235,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "ادغام PDF");
             JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
         } catch (Exception error) { call.reject("ثبت عملیات ادغام PDF ناموفق بود.", error); }
     }
@@ -272,7 +276,9 @@ public class TosanBackgroundPlugin extends Plugin {
             try {
                 List<WorkInfo> infos = future.get();
                 if (infos == null || infos.isEmpty()) {
-                    call.reject("عملیات پیدا نشد.");
+                    org.json.JSONObject saved = TosanOperationStore.get(getContext(), id);
+                    if (saved == null) { call.reject("عملیات پیدا نشد."); return; }
+                    call.resolve(fromStored(saved));
                     return;
                 }
                 call.resolve(toJson(id, infos.get(0)));
@@ -290,11 +296,19 @@ public class TosanBackgroundPlugin extends Plugin {
             try {
                 List<WorkInfo> infos = future.get();
                 JSArray items = new JSArray();
+                Set<String> seen = new java.util.HashSet<>();
                 if (infos != null) {
                     for (WorkInfo info : infos) {
                         String id = operationIdFromTags(info.getTags());
-                        if (id != null) items.put(toJson(id, info));
+                        if (id != null) {
+                            items.put(toJson(id, info));
+                            seen.add(id);
+                        }
                     }
+                }
+                for (org.json.JSONObject saved : TosanOperationStore.list(getContext())) {
+                    String id = saved.optString("id", "");
+                    if (!id.isEmpty() && !seen.contains(id)) items.put(fromStored(saved));
                 }
                 JSObject result = new JSObject();
                 result.put("items", items);
@@ -313,6 +327,7 @@ public class TosanBackgroundPlugin extends Plugin {
             return;
         }
         WorkManager.getInstance(getContext()).cancelUniqueWork(OPERATION_TAG_PREFIX + id);
+        TosanOperationStore.save(getContext(), id, "CANCEL_REQUESTED", 0, null, null, null, null);
         JSObject result = new JSObject();
         result.put("id", id);
         result.put("state", "CANCEL_REQUESTED");
@@ -331,6 +346,22 @@ public class TosanBackgroundPlugin extends Plugin {
 
     private static boolean isValidId(String id) {
         return id != null && id.matches("[A-Fa-f0-9-]{36}");
+    }
+
+    private static JSObject fromStored(org.json.JSONObject saved) {
+        JSObject result = new JSObject();
+        result.put("id", saved.optString("id"));
+        result.put("state", saved.optString("state", "FAILED"));
+        result.put("progress", saved.optInt("progress", 0));
+        putIfPresent(result, saved, "error");
+        putIfPresent(result, saved, "outputPath");
+        putIfPresent(result, saved, "outputName");
+        putIfPresent(result, saved, "operationType");
+        return result;
+    }
+
+    private static void putIfPresent(JSObject target, org.json.JSONObject source, String key) {
+        if (source.has(key) && !source.isNull(key)) target.put(key, source.optString(key));
     }
 
     private static JSObject toJson(String id, WorkInfo info) {
