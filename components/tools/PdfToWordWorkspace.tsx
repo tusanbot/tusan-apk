@@ -317,7 +317,7 @@ export default function PdfToWordWorkspace() {
           const baseName = file.name.replace(/\.pdf$/i, "") || "document";
           await backgroundOperations.enqueuePdfToWord({
             sourcePath: staged.sourcePath,
-            outputName: baseName + ".docx",
+            outputName: baseName + "-" + Date.now() + ".docx",
             font,
             pageBreaks: includePageBreaks,
             preserveTables
