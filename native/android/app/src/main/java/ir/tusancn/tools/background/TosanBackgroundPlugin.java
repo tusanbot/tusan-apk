@@ -1,22 +1,28 @@
 package ir.tusancn.tools.background;
 
 import android.content.Context;
-import androidx.work.Constraints;
 import androidx.work.Data;
 import androidx.work.ExistingWorkPolicy;
-import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 
 @CapacitorPlugin(name = "TosanBackground")
 public class TosanBackgroundPlugin extends Plugin {
+    private static final String TAG = "tusan-background-operation";
+    private static final Executor DIRECT_EXECUTOR = Runnable::run;
+
     @PluginMethod
     public void enqueueCopy(PluginCall call) {
         String source = call.getString("sourcePath");
@@ -25,9 +31,8 @@ public class TosanBackgroundPlugin extends Plugin {
             call.reject("مسیر ورودی یا نام خروجی معتبر نیست.");
             return;
         }
-        Context context = getContext();
         try {
-            File root = context.getFilesDir().getCanonicalFile();
+            File root = getContext().getFilesDir().getCanonicalFile();
             File input = new File(source).getCanonicalFile();
             if (!input.getPath().startsWith(root.getPath() + File.separator) || !input.isFile()) {
                 call.reject("فایل ورودی باید در فضای خصوصی برنامه باشد.");
@@ -37,12 +42,12 @@ public class TosanBackgroundPlugin extends Plugin {
             Data data = new Data.Builder().putString("operationId", id)
                 .putString("sourcePath", input.getAbsolutePath()).putString("outputName", outputName).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanFileCopyWorker.class)
-                .setInputData(data).build();
-            WorkManager.getInstance(context).enqueueUniqueWork("tusan-op-" + id,
-                ExistingWorkPolicy.KEEP, request);
+                .addTag(TAG).setInputData(data).build();
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                "tusan-op-" + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject();
             result.put("id", id);
-            result.put("state", "QUEUED");
+            result.put("state", "ENQUEUED");
             call.resolve(result);
         } catch (Exception error) {
             call.reject("ثبت عملیات پس‌زمینه ناموفق بود.", error);
@@ -52,30 +57,53 @@ public class TosanBackgroundPlugin extends Plugin {
     @PluginMethod
     public void getOperation(PluginCall call) {
         String id = call.getString("id");
-        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) {
+        if (!isValidId(id)) {
             call.reject("شناسه عملیات معتبر نیست.");
             return;
         }
-        WorkManager.getInstance(getContext()).getWorkInfosForUniqueWorkLiveData("tusan-op-" + id)
-            .observe(getActivity(), infos -> {
-                if (infos == null || infos.isEmpty()) return;
-                androidx.work.WorkInfo info = infos.get(0);
+        ListenableFuture<List<WorkInfo>> future =
+            WorkManager.getInstance(getContext()).getWorkInfosForUniqueWork("tusan-op-" + id);
+        future.addListener(() -> {
+            try {
+                List<WorkInfo> infos = future.get();
+                if (infos == null || infos.isEmpty()) {
+                    call.reject("عملیات پیدا نشد.");
+                    return;
+                }
+                call.resolve(toJson(id, infos.get(0)));
+            } catch (Exception error) {
+                call.reject("دریافت وضعیت عملیات ناموفق بود.", error);
+            }
+        }, DIRECT_EXECUTOR);
+    }
+
+    @PluginMethod
+    public void listOperations(PluginCall call) {
+        ListenableFuture<List<WorkInfo>> future =
+            WorkManager.getInstance(getContext()).getWorkInfosByTag(TAG);
+        future.addListener(() -> {
+            try {
+                List<WorkInfo> infos = future.get();
+                JSArray items = new JSArray();
+                if (infos != null) {
+                    for (WorkInfo info : infos) {
+                        String id = info.getInputData().getString("operationId");
+                        if (id != null) items.put(toJson(id, info));
+                    }
+                }
                 JSObject result = new JSObject();
-                result.put("id", id);
-                result.put("state", info.getState().name());
-                result.put("progress", info.getProgress().getInt("progress", 0));
-                String output = info.getOutputData().getString("outputPath");
-                if (output != null) result.put("outputPath", output);
-                String error = info.getOutputData().getString("error");
-                if (error != null) result.put("error", error);
+                result.put("items", items);
                 call.resolve(result);
-            });
+            } catch (Exception error) {
+                call.reject("دریافت فهرست عملیات ناموفق بود.", error);
+            }
+        }, DIRECT_EXECUTOR);
     }
 
     @PluginMethod
     public void cancelOperation(PluginCall call) {
         String id = call.getString("id");
-        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) {
+        if (!isValidId(id)) {
             call.reject("شناسه عملیات معتبر نیست.");
             return;
         }
@@ -84,5 +112,21 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("id", id);
         result.put("state", "CANCEL_REQUESTED");
         call.resolve(result);
+    }
+
+    private static boolean isValidId(String id) {
+        return id != null && id.matches("[A-Fa-f0-9-]{36}");
+    }
+
+    private static JSObject toJson(String id, WorkInfo info) {
+        JSObject result = new JSObject();
+        result.put("id", id);
+        result.put("state", info.getState().name());
+        result.put("progress", info.getProgress().getInt("progress", 0));
+        String output = info.getOutputData().getString("outputPath");
+        if (output != null) result.put("outputPath", output);
+        String error = info.getOutputData().getString("error");
+        if (error != null) result.put("error", error);
+        return result;
     }
 }
