@@ -267,6 +267,7 @@ public class TosanBackgroundPlugin extends Plugin {
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanFileCopyWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "انتقال فایل");
+            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject();
@@ -307,6 +308,7 @@ public class TosanBackgroundPlugin extends Plugin {
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfCompressWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "فشرده‌سازی PDF (تصویری)");
+            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
@@ -338,6 +340,7 @@ public class TosanBackgroundPlugin extends Plugin {
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfSplitWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "تقسیم PDF");
+            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
             WorkManager.getInstance(getContext()).enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
         } catch (Exception error) { call.reject("ثبت عملیات تقسیم PDF ناموفق بود.", error); }
@@ -379,6 +382,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null,
                 outputName, "تبدیل تصاویر به PDF");
+            TosanOperationStore.saveInputs(getContext(), id, paths);
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject();
@@ -422,6 +426,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null,
                 outputName, "تبدیل PDF به تصاویر");
+            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject();
@@ -465,6 +470,7 @@ public class TosanBackgroundPlugin extends Plugin {
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfMergeWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "ادغام PDF");
+            TosanOperationStore.saveInputs(getContext(), id, paths);
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
                 OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
@@ -566,6 +572,8 @@ public class TosanBackgroundPlugin extends Plugin {
                     .getWorkInfosForUniqueWork(OPERATION_TAG_PREFIX + id).get();
                 if (infos == null || infos.isEmpty()) {
                     TosanOperationStore.save(getContext(), id, "CANCELLED", 0, null, null, null, null);
+                    TosanOperationStore.cleanupInputs(getContext(), id);
+                    TosanOperationStore.cleanupPartial(getContext(), id);
                     return;
                 }
                 WorkInfo info = infos.get(0);
@@ -577,6 +585,10 @@ public class TosanBackgroundPlugin extends Plugin {
                     String type = info.getOutputData().getString("operationType");
                     TosanOperationStore.save(getContext(), id, state,
                         info.getProgress().getInt("progress", 0), error, output, name, type);
+                    TosanOperationStore.cleanupInputs(getContext(), id);
+                    if ("CANCELLED".equals(state) || "FAILED".equals(state)) {
+                        TosanOperationStore.cleanupPartial(getContext(), id);
+                    }
                 }
             } catch (Exception ignored) {}
         }, DIRECT_EXECUTOR);
