@@ -14,6 +14,7 @@ export type BackgroundOperation = {
 type TosanBackgroundPlugin = {
   enqueueCopy(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
   getOperation(options: { id: string }): Promise<BackgroundOperation>;
+  listOperations(): Promise<{ items: BackgroundOperation[] }>;
   cancelOperation(options: { id: string }): Promise<BackgroundOperation>;
 };
 
@@ -33,5 +34,6 @@ export const backgroundOperations = {
     return NativeBackground.enqueueCopy({ sourcePath, outputName });
   },
   get: (id: string) => NativeBackground.getOperation({ id }),
+  list: () => NativeBackground.listOperations(),
   cancel: (id: string) => NativeBackground.cancelOperation({ id })
 };
