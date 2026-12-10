@@ -770,6 +770,8 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("id", saved.optString("id"));
         result.put("state", saved.optString("state", "FAILED"));
         result.put("progress", saved.optInt("progress", 0));
+        int processedMinutes = saved.optInt("processedMinutes", 0);
+        if (processedMinutes > 0) result.put("processedMinutes", processedMinutes);
         putIfPresent(result, saved, "error");
         putIfPresent(result, saved, "outputPath");
         putIfPresent(result, saved, "outputName");
