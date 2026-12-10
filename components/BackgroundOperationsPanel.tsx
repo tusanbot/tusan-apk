@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, CheckCircle2, CircleAlert, Clock3, Download, LoaderCircle, RefreshCw, XCircle } from "lucide-react";
 import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
 import { saveOutputFile } from "@/lib/tool-history";
+import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 const labels: Record<string, string> = {
   ENQUEUED: "در صف اجرا",
@@ -30,6 +31,7 @@ export default function BackgroundOperationsPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
+  const chargingVideoIds = useRef(new Set<string>());
 
   const refresh = useCallback(async (quiet = false) => {
     if (!backgroundOperations.isAvailable()) {
@@ -42,6 +44,28 @@ export default function BackgroundOperationsPanel() {
     else setLoading(true);
     try {
       const result = await backgroundOperations.list();
+      // Charge successful native video jobs once, even if the user left the editor while they ran.
+      for (const item of result.items) {
+        if (item.operationType !== "ویرایش ویدیو" || item.state !== "SUCCEEDED" || chargingVideoIds.current.has(item.id)) continue;
+        const key = "tusan-video-quota:" + item.id;
+        try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
+        chargingVideoIds.current.add(item.id);
+        try {
+          const quota = await consumeToolUsageBundle("video-manager", [
+            { metricCode: "files", units: 1 },
+            { metricCode: "minutes", units: Math.max(1, item.processedMinutes ?? 1) },
+          ]);
+          if (quota.allowed) {
+            try { window.localStorage.setItem(key, "1"); } catch {}
+          } else {
+            setError(quotaErrorMessage(quota, "ویرایش ویدیو"));
+          }
+        } catch {
+          // A transient network failure is retried on the next status refresh.
+        } finally {
+          chargingVideoIds.current.delete(item.id);
+        }
+      }
       // Native bridge returns active WorkManager items first, then durable history by last update.
       setItems(result.items);
       setError("");
