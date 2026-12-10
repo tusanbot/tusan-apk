@@ -27,7 +27,7 @@ type TosanBackgroundPlugin = {
   enqueueImagesToPdf(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
-  pickAndStageFile(): Promise<StagedBackgroundFile>;
+  pickAndStageFile(options: { mimeType: string }): Promise<StagedBackgroundFile>;
   deleteStagedFile(options: { sourcePath: string }): Promise<void>;
   enqueueCopy(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
   getOperation(options: { id: string }): Promise<BackgroundOperation>;
@@ -72,7 +72,10 @@ export const backgroundOperations = {
     }
     if (file.size > MAX_STAGE_BYTES) {
       // Large files are streamed by Android from the system document provider.
-      return NativeBackground.pickAndStageFile();
+      const extension = file.name.split(".").pop()?.toLowerCase();
+      const mimeType = file.type || (extension === "pdf" ? "application/pdf"
+        : ["jpg", "jpeg", "png", "webp"].includes(extension || "") ? "image/*" : "*/*");
+      return NativeBackground.pickAndStageFile({ mimeType });
     }
     const base64 = await readAsDataUrl(file);
     return NativeBackground.stageFile({ base64, fileName: safeFileName(file.name) });
