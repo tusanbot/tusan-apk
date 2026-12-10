@@ -25,6 +25,8 @@ export default function VideoManagerWorkspace(){
  if(backgroundOperations.isAvailable()){
   setBusy(true);setError("");setMessage("در حال انتقال ویدیو به فضای امن برنامه و ثبت عملیات پس‌زمینه...");
   try{
+   const access=width!==1280||Math.abs(bitrate-2.5)>.001?await checkToolFeatureAccess("video.advanced_profiles"):null;
+   if(access&&!access.allowed)throw new Error(quotaErrorMessage(access,"تنظیمات حرفه‌ای ویدیو"));
    const staged=await backgroundOperations.stageFile(file);
    await backgroundOperations.enqueueVideoEdit({
     sourcePath:staged.sourcePath,outputName:"tusan-video-"+Math.round(Date.now()/1000)+".mp4",
