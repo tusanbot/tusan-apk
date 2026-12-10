@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.os.Handler;
+import android.media.MediaMetadataRetriever;
 import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.media3.common.MediaItem;
@@ -97,7 +98,28 @@ public class TosanVideoEditWorker extends Worker {
             if (left > -.999f || right < .999f || bottom > -.999f || top < .999f) {
                 effects.add(new Crop(left, right, bottom, top));
             }
-            effects.add(Presentation.createForHeight(longSide));
+            MediaMetadataRetriever metadata = new MediaMetadataRetriever();
+            int sourceWidth;
+            int sourceHeight;
+            try {
+                metadata.setDataSource(source.getAbsolutePath());
+                sourceWidth = Integer.parseInt(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
+                sourceHeight = Integer.parseInt(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
+                int rotation = Integer.parseInt(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
+                if (rotation == 90 || rotation == 270) {
+                    int swap = sourceWidth; sourceWidth = sourceHeight; sourceHeight = swap;
+                }
+            } finally { metadata.release(); }
+            double croppedWidth = sourceWidth * ((right - left) / 2.0);
+            double croppedHeight = sourceHeight * ((top - bottom) / 2.0);
+            if (croppedWidth <= 0 || croppedHeight <= 0) {
+                return fail("ابعاد ویدیوی ورودی قابل تشخیص نیست.", id, sourcePath, partial);
+            }
+            double targetHeight = longSide * croppedHeight / croppedWidth;
+            double scale = Math.min(1.0, Math.sqrt(16000000.0 / (longSide * targetHeight)));
+            int outputWidth = Math.max(2, ((int)Math.floor(longSide * scale / 2.0)) * 2);
+            int outputHeight = Math.max(2, ((int)Math.floor(targetHeight * scale / 2.0)) * 2);
+            effects.add(Presentation.createForWidthAndHeight(outputWidth, outputHeight, Presentation.LAYOUT_STRETCH_TO_FIT));
             if (watermark != null && !watermark.trim().isEmpty()) {
                 String text = watermark.trim();
                 SpannableString styled = new SpannableString(text.substring(0, Math.min(80, text.length())));
@@ -162,7 +184,8 @@ public class TosanVideoEditWorker extends Worker {
             TosanOperationStore.save(getApplicationContext(), id, "SUCCEEDED", 100, null,
                 output.getAbsolutePath(), outputName, "ویرایش ویدیو");
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
-                .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")\n                .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
+                .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
+                .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             return fail("عملیات ویرایش ویدیو متوقف شد.", id, sourcePath, partial);
