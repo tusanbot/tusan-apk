@@ -30,12 +30,21 @@ await writeFile(gradlePath, gradle);
 const settingsPath = path.join(androidRoot, "settings.gradle");
 let settings = await readFile(settingsPath, "utf8");
 if (!settings.includes("https://jitpack.io")) {
-  const repositoriesBlock = /(dependencyResolutionManagement\s*\{[\s\S]*?repositories\s*\{)/;
-  if (!repositoriesBlock.test(settings)) {
-    throw new Error("Android dependencyResolutionManagement repositories block was not found");
+  const settingsRepositories = /(dependencyResolutionManagement\s*\{[\s\S]*?repositories\s*\{)/;
+  if (settingsRepositories.test(settings)) {
+    settings = settings.replace(settingsRepositories, '$1\n        maven { url "https://jitpack.io" }');
+    await writeFile(settingsPath, settings);
+  } else {
+    const rootGradlePath = path.join(androidRoot, "build.gradle");
+    let rootGradle = await readFile(rootGradlePath, "utf8");
+    const allProjectsRepositories = /(allprojects\s*\{\s*repositories\s*\{)/;
+    if (allProjectsRepositories.test(rootGradle)) {
+      rootGradle = rootGradle.replace(allProjectsRepositories, '$1\n        maven { url "https://jitpack.io" }');
+      await writeFile(rootGradlePath, rootGradle);
+    } else {
+      throw new Error("Could not locate Android dependency repositories for JitPack");
+    }
   }
-  settings = settings.replace(repositoriesBlock, '$1\n        maven { url "https://jitpack.io" }');
-  await writeFile(settingsPath, settings);
 }
 
 async function findMainActivity(dir) {
