@@ -145,6 +145,44 @@ public class TosanBackgroundPlugin extends Plugin {
         } catch (Exception error) { call.reject("ثبت عملیات تقسیم PDF ناموفق بود.", error); }
     }
 
+
+    @PluginMethod
+    public void enqueuePdfMerge(PluginCall call) {
+        JSArray sourceArray = call.getArray("sourcePaths");
+        String outputName = call.getString("outputName");
+        if (sourceArray == null || sourceArray.length() < 2 || sourceArray.length() > 5 ||
+            outputName == null || !outputName.matches("[A-Za-z0-9._-]{1,120}")) {
+            call.reject("برای ادغام پس‌زمینه، ۲ تا ۵ فایل و نام خروجی معتبر لازم است."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            String[] paths = new String[sourceArray.length()];
+            long totalBytes = 0;
+            for (int i = 0; i < sourceArray.length(); i++) {
+                String requested = sourceArray.getString(i);
+                if (requested == null) { call.reject("مسیر یکی از فایل‌های ورودی معتبر نیست."); return; }
+                File input = new File(requested).getCanonicalFile();
+                if (!input.getPath().startsWith(root.getPath() + File.separator) ||
+                    !input.isFile() || input.length() <= 0) {
+                    call.reject("فایل‌های ورودی باید در فضای خصوصی برنامه باشند."); return;
+                }
+                totalBytes += input.length();
+                if (totalBytes > MAX_INPUT_BYTES) {
+                    call.reject("حجم مجموع فایل‌ها نباید از ۲۵ مگابایت بیشتر باشد."); return;
+                }
+                paths[i] = input.getAbsolutePath();
+            }
+            String id = UUID.randomUUID().toString();
+            Data data = new Data.Builder().putString("operationId", id)
+                .putStringArray("sourcePaths", paths).putString("outputName", outputName).build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfMergeWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+        } catch (Exception error) { call.reject("ثبت عملیات ادغام PDF ناموفق بود.", error); }
+    }
+
     @PluginMethod
     public void readOutputFile(PluginCall call) {
         String requested = call.getString("path");
@@ -251,6 +289,10 @@ public class TosanBackgroundPlugin extends Plugin {
         if (output != null) result.put("outputPath", output);
         String error = info.getOutputData().getString("error");
         if (error != null) result.put("error", error);
+        String outputName = info.getOutputData().getString("outputName");
+        if (outputName != null) result.put("outputName", outputName);
+        String operationType = info.getOutputData().getString("operationType");
+        if (operationType != null) result.put("operationType", operationType);
         return result;
     }
 }
