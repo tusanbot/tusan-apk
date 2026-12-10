@@ -118,6 +118,37 @@ public class TosanBackgroundPlugin extends Plugin {
     }
 
 
+
+    @PluginMethod
+    public void enqueuePdfCompress(PluginCall call) {
+        String sourcePath = call.getString("sourcePath");
+        String outputName = call.getString("outputName");
+        String preset = call.getString("preset", "balanced");
+        if (sourcePath == null || outputName == null ||
+            !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
+            !("strong".equals(preset) || "balanced".equals(preset) || "light".equals(preset))) {
+            call.reject("تنظیمات فشرده‌سازی PDF معتبر نیست."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
+            File input = new File(sourcePath).getCanonicalFile();
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
+                !input.isFile() || input.length() <= 0 || input.length() > MAX_INPUT_BYTES) {
+                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر ۲۵ مگابایت باشد."); return;
+            }
+            String id = UUID.randomUUID().toString();
+            Data data = new Data.Builder().putString("operationId", id)
+                .putString("sourcePath", input.getAbsolutePath())
+                .putString("outputName", outputName).putString("preset", preset).build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfCompressWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+        } catch (Exception error) { call.reject("ثبت عملیات فشرده‌سازی PDF ناموفق بود.", error); }
+    }
+
     @PluginMethod
     public void enqueuePdfSplit(PluginCall call) {
         String source = call.getString("sourcePath");
