@@ -82,4 +82,25 @@ if (!manifest.includes('android:scheme="ir.tusancn.tools"')) {
   await writeFile(manifestPath, manifest);
 }
 
+if (!manifest.includes('xmlns:tools="http://schemas.android.com/tools"')) {
+  manifest = manifest.replace("<manifest", '<manifest xmlns:tools="http://schemas.android.com/tools"');
+}
+const foregroundPermissions = [
+  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />'
+];
+for (const permission of foregroundPermissions) {
+  if (!manifest.includes(permission)) {
+    manifest = manifest.replace("    <application", permission + "\\n    <application", 1);
+  }
+}
+const foregroundService = `        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />`;
+if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService")) {
+  manifest = manifest.replace("    </application>", foregroundService + "\\n    </application>");
+}
+await writeFile(manifestPath, manifest);
+
 console.log("Installed Tosan WorkManager plugin, registered its bridge, and configured the Android auth callback.");
