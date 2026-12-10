@@ -67,7 +67,7 @@ public class TosanPdfToImagesWorker extends Worker {
                 try (FileOutputStream fileOutput = new FileOutputStream(partial);
                      ZipOutputStream zip = new ZipOutputStream(new BufferedOutputStream(fileOutput))) {
                     for (int pageNumber = from; pageNumber <= to; pageNumber++) {
-                        if (isStopped()) return failure("عملیات لغو شد.");
+                        if (isStopped()) throw new IOException("Operation cancelled");
                         int index = pageNumber - 1;
                         float scale = requestedScale;
                         com.tom_roush.pdfbox.pdmodel.common.PDRectangle crop =
@@ -94,6 +94,7 @@ public class TosanPdfToImagesWorker extends Worker {
                             (pageNumber - from + 1) * 95 / (to - from + 1)).build());
                     }
                     zip.finish();
+                    zip.flush();
                     fileOutput.getFD().sync();
                 }
             }
@@ -112,6 +113,7 @@ public class TosanPdfToImagesWorker extends Worker {
                 .putString("operationId", operationId)
                 .build());
         } catch (IOException error) {
+            if (isStopped()) return failure("عملیات لغو شد.");
             return failure("خواندن PDF یا ساخت تصاویر خروجی ناموفق بود؛ ممکن است فایل خراب یا رمزگذاری‌شده باشد.");
         } catch (Exception error) {
             return failure("تبدیل PDF به تصاویر با خطا مواجه شد.");
