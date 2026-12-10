@@ -72,6 +72,9 @@ public class TosanPdfToWordWorker extends Worker {
                     setProgressAsync(new Data.Builder().putInt("progress", Math.min(95, page * 95 / count)).build());
                 }
             }
+            boolean hasText = false;
+            for (String pageText : pages) if (pageText != null && !pageText.trim().isEmpty()) { hasText = true; break; }
+            if (!hasText) return failure("این PDF متن قابل استخراج ندارد؛ برای فایل اسکن‌شده ابتدا ابزار OCR را اجرا کنید.");
             if (isStopped()) return failure("عملیات لغو شد.");
             writeDocx(partial, pages, font, pageBreaks, preserveTables);
             if (!partial.isFile() || partial.length() <= 0 || partial.length() > MAX_OUTPUT)
