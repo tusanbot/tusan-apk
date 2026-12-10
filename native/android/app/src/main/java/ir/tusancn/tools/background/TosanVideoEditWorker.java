@@ -71,6 +71,9 @@ public class TosanVideoEditWorker extends Worker {
                 return fail("مسیر خروجی نامعتبر است یا فایل هم‌نام وجود دارد.", id, sourcePath, null);
             }
             partial = new File(resultDir, "." + id + ".partial.mp4");
+            if (partial.exists() && !partial.delete()) {
+                return fail("پاک‌سازی خروجی موقت اجرای قبلی ناموفق بود.", id, sourcePath, partial);
+            }
 
             long startMs = getInputData().getLong("startMs", 0L);
             long endMs = getInputData().getLong("endMs", 0L);
