@@ -136,7 +136,9 @@ public final class TosanOperationStore {
         try {
             File dir = new File(context.getApplicationContext().getFilesDir(), "background-results").getCanonicalFile();
             File partial = new File(dir, "." + id + ".partial").getCanonicalFile();
+            File partialMp4 = new File(dir, "." + id + ".partial.mp4").getCanonicalFile();
             if (partial.getPath().startsWith(dir.getPath() + File.separator)) partial.delete();
+            if (partialMp4.getPath().startsWith(dir.getPath() + File.separator)) partialMp4.delete();
         } catch (Exception ignored) {}
     }
 
