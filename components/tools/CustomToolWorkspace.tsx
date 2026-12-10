@@ -21,10 +21,17 @@ const Select = ({ label, value, onChange, options }: { label: string; value: str
 function Section({ title, children, onOpen, onClose, direct = false }: { title: string; children: React.ReactNode; onOpen?: () => void; onClose?: (commit: boolean) => void; direct?: boolean }) {
  const [open,setOpen]=useState(false);
  const close=(commit:boolean)=>{setOpen(false);onClose?.(commit)};
- useEffect(()=>{if(!open)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";const key=(e:KeyboardEvent)=>{if(e.key==="Escape")close(false)};window.addEventListener("keydown",key);return()=>{document.body.style.overflow=old;window.removeEventListener("keydown",key)}},[open]);
  if(direct) return <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"><h2 className="mb-4 text-base font-black">{title}</h2>{children}</section>;
- return <><button type="button" onClick={()=>{onOpen?.();setOpen(true)}} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:-translate-y-0.5 hover:border-[var(--primary)] hover:shadow-md"><span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><SlidersHorizontal size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">برای ویرایش و مشاهده، باز کنید</small></span></span><span className="text-xl text-[var(--text-muted)]">‹</span></button>
- {open&&<div className="workspace-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)close(false)}}><section className="workspace-modal-panel" role="dialog" aria-modal="true" aria-label={title}><header><strong className="flex items-center gap-2"><FileText size={18}/>{title}</strong><button type="button" aria-label="بستن" onClick={()=>close(false)}><X size={19}/></button></header><div className="workspace-modal-content">{children}</div><footer><button type="button" className="workspace-modal-cancel" onClick={()=>close(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>close(true)}>تأیید و بازگشت</button></footer></section></div>}</>;
+ return <section className="workspace-section-shell">
+  <button type="button" aria-expanded={open} onClick={()=>{if(!open)onOpen?.();setOpen(v=>!v)}} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:border-[var(--primary)] hover:shadow-md">
+   <span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><SlidersHorizontal size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">{open?"برای بستن پنل انتخاب‌شده بزنید":"برای ویرایش، پنل را در همین محیط باز کنید"}</small></span></span><span className="text-xl text-[var(--text-muted)]">{open?"⌄":"‹"}</span>
+  </button>
+  {open&&<section className="workspace-inline-panel mt-2" role="region" aria-label={title}>
+   <header className="workspace-inline-panel-head"><strong className="flex items-center gap-2"><FileText size={18}/>{title}</strong><button type="button" aria-label="بستن پنل" onClick={()=>close(false)}><X size={19}/></button></header>
+   <div className="workspace-inline-panel-content">{children}</div>
+   <footer className="workspace-inline-panel-foot"><button type="button" className="workspace-modal-cancel" onClick={()=>close(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>close(true)}>تأیید و بستن</button></footer>
+  </section>}
+ </section>;
 }
 const print = () => window.print();
 
