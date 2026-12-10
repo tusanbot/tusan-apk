@@ -314,7 +314,7 @@ export default function PdfToWordWorkspace() {
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
         const staged = await backgroundOperations.stageFile(file);
         try {
-          const baseName = file.name.replace(/\\.pdf$/i, "") || "document";
+          const baseName = file.name.replace(/\.pdf$/i, "") || "document";
           await backgroundOperations.enqueuePdfToWord({
             sourcePath: staged.sourcePath,
             outputName: baseName + ".docx",
