@@ -8,6 +8,7 @@ import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 import ToolHistoryPanel from "@/components/ToolHistoryPanel";
+import BackgroundOperationsPanel from "@/components/BackgroundOperationsPanel";
 
 const items = [
   { href: "/", label: "خانه", icon: Home, exact: true },
@@ -64,7 +65,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
       </div>
     </div>
-    <div className="app-content">{children}{activeTool && activeTool.id !== "ai-profile" && <ToolHistoryPanel toolId={activeTool.id} toolTitle={activeTool.title}/>}</div>
+    <div className="app-content">{children}<BackgroundOperationsPanel/>{activeTool && activeTool.id !== "ai-profile" && <ToolHistoryPanel toolId={activeTool.id} toolTitle={activeTool.title}/>}</div>
     {fileToast && <div role="status" className="file-saved-toast"><div><strong>{fileToast.message}</strong><small>{fileToast.fileName ? fileToast.fileName + " · " : ""}{fileToast.location}</small></div><button type="button" onClick={()=>setFileToast(null)} aria-label="بستن پیام">×</button></div>}
     <nav className="bottom-nav" aria-label="ناوبری اصلی">
       {items.map(({href,label,icon:Icon,exact}) => {
