@@ -3,6 +3,7 @@ package ir.tusancn.tools.background;
 import android.content.Context;
 import android.content.SharedPreferences;
 import androidx.work.Data;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -62,6 +63,30 @@ public final class TosanOperationStore {
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREFIX + id, null);
         if (value == null) return null;
         try { return new JSONObject(value); } catch (Exception ignored) { return null; }
+    }
+
+    public static void cleanupPartial(Context context, String id) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return;
+        try {
+            File dir = new File(context.getApplicationContext().getFilesDir(), "background-results").getCanonicalFile();
+            File partial = new File(dir, "." + id + ".partial").getCanonicalFile();
+            if (partial.getPath().startsWith(dir.getPath() + File.separator)) partial.delete();
+        } catch (Exception ignored) {}
+    }
+
+    public static void deleteStagedInput(Context context, String path) {
+        if (path == null) return;
+        try {
+            File root = context.getApplicationContext().getFilesDir().getCanonicalFile();
+            File dir = new File(root, "background-inputs").getCanonicalFile();
+            File input = new File(path).getCanonicalFile();
+            if (input.getPath().startsWith(dir.getPath() + File.separator)) input.delete();
+        } catch (Exception ignored) {}
+    }
+
+    public static void deleteStagedInputs(Context context, String[] paths) {
+        if (paths == null) return;
+        for (String path : paths) deleteStagedInput(context, path);
     }
 
     private static void trim(SharedPreferences prefs) {
