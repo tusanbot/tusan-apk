@@ -17,7 +17,7 @@ export function getAppSupabase(): SupabaseClient | null {
       auth: {
         // Keep this key stable across app releases. Capacitor's WebView storage
         // survives navigation, Activity recreation and ordinary app restarts.
-        storageKey: "tusan-app-auth-v1",
+        storageKey: "sb-jpetkaqdiqczhflzdmsj-auth-token",
         storage: typeof window === "undefined" ? undefined : window.localStorage,
         persistSession: true,
         autoRefreshToken: true,
