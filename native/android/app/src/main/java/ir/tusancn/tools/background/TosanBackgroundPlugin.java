@@ -446,6 +446,70 @@ public class TosanBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void enqueueImageEdit(PluginCall call) {
+        JSArray sourceArray = call.getArray("sourcePaths");
+        String outputName = call.getString("outputName");
+        String format = call.getString("format");
+        String filter = call.getString("filter", "none");
+        String watermark = call.getString("watermark", "");
+        String watermarkColor = call.getString("watermarkColor", "#ffffff");
+        Integer rotation = call.getInt("rotation", 0), outputWidth = call.getInt("outputWidth", 1600);
+        Integer quality = call.getInt("quality", 88);
+        Float cropX = call.getFloat("cropX", 0f), cropY = call.getFloat("cropY", 0f);
+        Float cropW = call.getFloat("cropW", 1f), cropH = call.getFloat("cropH", 1f);
+        Float textX = call.getFloat("textX", .5f), textY = call.getFloat("textY", .5f);
+        Float textSize = call.getFloat("textSize", 4f);
+        Boolean flipH = call.getBoolean("flipH", false), flipV = call.getBoolean("flipV", false);
+        if (sourceArray == null || sourceArray.length() < 1 || sourceArray.length() > 20 ||
+            outputName == null || !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
+            !("jpg".equals(format) || "png".equals(format) || "webp".equals(format)) ||
+            rotation == null || rotation % 90 != 0 || outputWidth == null || outputWidth < 320 || outputWidth > 3840 ||
+            quality == null || quality < 10 || quality > 100 || cropX == null || cropY == null ||
+            cropW == null || cropH == null || cropX < 0 || cropY < 0 || cropW <= 0 || cropH <= 0 ||
+            cropX + cropW > 1.001f || cropY + cropH > 1.001f) {
+            call.reject("تنظیمات ویرایش عکس معتبر نیست."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
+            String[] paths = new String[sourceArray.length()];
+            long total = 0;
+            for (int i = 0; i < sourceArray.length(); i++) {
+                String requested = sourceArray.getString(i);
+                if (requested == null) { call.reject("مسیر یکی از تصاویر معتبر نیست."); return; }
+                File input = new File(requested).getCanonicalFile();
+                if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
+                    !input.isFile() || input.length() <= 0) {
+                    call.reject("تصاویر باید در فضای خصوصی برنامه باشند."); return;
+                }
+                total += input.length();
+                if (total > MAX_PICKED_INPUT_BYTES) { call.reject("حجم مجموع تصاویر نباید از یک گیگابایت بیشتر باشد."); return; }
+                paths[i] = input.getAbsolutePath();
+            }
+            String id = UUID.randomUUID().toString();
+            String operationType = "ویرایش عکس";
+            Data data = new Data.Builder().putString("operationId", id)
+                .putStringArray("sourcePaths", paths).putString("outputName", outputName)
+                .putString("format", format).putString("filter", filter)
+                .putString("watermark", watermark).putString("watermarkColor", watermarkColor)
+                .putInt("rotation", rotation).putInt("outputWidth", outputWidth).putInt("quality", quality)
+                .putFloat("cropX", cropX).putFloat("cropY", cropY).putFloat("cropW", cropW).putFloat("cropH", cropH)
+                .putFloat("textX", textX == null ? .5f : textX).putFloat("textY", textY == null ? .5f : textY)
+                .putFloat("textSize", textSize == null ? 4f : textSize)
+                .putBoolean("flipH", flipH != null && flipH).putBoolean("flipV", flipV != null && flipV)
+                .putString("operationType", operationType).build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanImageEditWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, operationType);
+            TosanOperationStore.saveInputs(getContext(), id, paths);
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
+            call.resolve(result);
+        } catch (Exception error) { call.reject("ثبت ویرایش عکس در صف پس‌زمینه ناموفق بود.", error); }
+    }
+
+    @PluginMethod
     public void enqueueOcr(PluginCall call) {
         String sourcePath = call.getString("sourcePath");
         String outputName = call.getString("outputName");
