@@ -38,6 +38,7 @@ public class TosanPdfToImagesWorker extends Worker {
         float requestedScale = getInputData().getFloat("scale", 1.6f);
         File partial = null;
         try {
+            TosanForeground.start(this, getApplicationContext(), operationId, "تبدیل PDF به تصاویر");
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
                 !("png".equals(format) || "jpeg".equals(format)) ||
