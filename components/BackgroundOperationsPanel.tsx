@@ -83,7 +83,8 @@ export default function BackgroundOperationsPanel() {
       const file = await backgroundOperations.readOutputFile(item.outputPath);
       const binary = atob(file.base64);
       const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-      const blob = new Blob([bytes], { type: "application/pdf" });
+      const isZip = (file.fileName || item.outputName || "").toLowerCase().endsWith(".zip");
+      const blob = new Blob([bytes], { type: isZip ? "application/zip" : "application/pdf" });
       await saveOutputFile({
         toolId: "pdf-manager",
         toolTitle: item.operationType || "پردازش PDF",
@@ -128,7 +129,7 @@ export default function BackgroundOperationsPanel() {
               {(active || item.state === "SUCCEEDED") && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }}/></div>}
               {item.error && <p className="mt-2 text-xs leading-6 text-red-700">{item.error}</p>}
               {item.outputPath && <p className="mt-2 text-[11px] text-[var(--text-muted)]">فایل خروجی آماده دریافت است.</p>}
-              {item.state === "SUCCEEDED" && item.outputPath && <button type="button" disabled={busyId === "download-" + item.id} onClick={() => void downloadOutput(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{busyId === "download-" + item.id ? "در حال دریافت…" : "دریافت فایل PDF"}</button>}
+              {item.state === "SUCCEEDED" && item.outputPath && <button type="button" disabled={busyId === "download-" + item.id} onClick={() => void downloadOutput(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{busyId === "download-" + item.id ? "در حال دریافت…" : item.outputName?.toLowerCase().endsWith(".zip") ? "دریافت تصاویر (ZIP)" : "دریافت فایل PDF"}</button>}
             </div>
             {active && <button type="button" disabled={busyId === item.id} onClick={() => void cancel(item.id)} className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">{busyId === item.id ? "در حال لغو…" : "لغو"}</button>}
           </div>
