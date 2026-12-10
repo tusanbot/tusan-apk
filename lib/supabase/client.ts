@@ -22,7 +22,11 @@ const nativeAuthStorage = {
       const legacy = window.localStorage.getItem(key);
       if (legacy !== null) {
         await Preferences.set({ key, value: legacy });
-        window.localStorage.removeItem(key);
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          // A stale legacy copy is harmless if WebView storage is unavailable.
+        }
         return legacy;
       }
     } catch {
