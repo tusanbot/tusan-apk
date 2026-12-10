@@ -84,7 +84,7 @@ export default function BackgroundOperationsPanel() {
       const blob = new Blob([bytes], { type: "application/pdf" });
       await saveOutputFile({
         toolId: "pdf-manager",
-        toolTitle: "تقسیم PDF",
+        toolTitle: item.operationType || "پردازش PDF",
         fileName: file.fileName || "tusan-output.pdf",
         blob,
         openAfterSave: true,
