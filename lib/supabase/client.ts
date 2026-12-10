@@ -67,7 +67,7 @@ async function handleNativeAuthCallback(current: SupabaseClient, url: string) {
       await existing;
       return;
     }
-    const task = current.auth.exchangeCodeForSession(url).then(({ error }) => {
+    const task = current.auth.exchangeCodeForSession(code).then(({ error }) => {
       if (error) {
         // Keep any existing local session intact if a callback is stale or invalid.
         console.warn("Native authentication callback could not be exchanged.", error.message);
