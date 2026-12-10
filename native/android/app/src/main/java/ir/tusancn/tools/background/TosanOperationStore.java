@@ -1,0 +1,82 @@
+package ir.tusancn.tools.background;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import androidx.work.Data;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import org.json.JSONObject;
+
+/** Small durable index for operation history; WorkManager remains the execution authority. */
+public final class TosanOperationStore {
+    private static final String PREFS = "tusan_background_operation_history";
+    private static final String PREFIX = "op:";
+    private static final int MAX_RECORDS = 100;
+
+    private TosanOperationStore() {}
+
+    public static synchronized void save(Context context, String id, String state, int progress,
+            String error, String outputPath, String outputName, String operationType) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return;
+        SharedPreferences prefs = context.getApplicationContext()
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String key = PREFIX + id;
+        JSONObject record;
+        try {
+            String previous = prefs.getString(key, null);
+            record = previous == null ? new JSONObject() : new JSONObject(previous);
+            record.put("id", id);
+            record.put("state", state);
+            record.put("progress", Math.max(0, Math.min(100, progress)));
+            record.put("updatedAt", System.currentTimeMillis());
+            if (error != null) record.put("error", error); else record.remove("error");
+            if (outputPath != null) record.put("outputPath", outputPath);
+            if (outputName != null) record.put("outputName", outputName);
+            if (operationType != null) record.put("operationType", operationType);
+            prefs.edit().putString(key, record.toString()).apply();
+            trim(prefs);
+        } catch (Exception ignored) {
+            // History persistence must never crash or fail the actual background operation.
+        }
+    }
+
+    public static synchronized List<JSONObject> list(Context context) {
+        SharedPreferences prefs = context.getApplicationContext()
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        List<JSONObject> records = new ArrayList<>();
+        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (!entry.getKey().startsWith(PREFIX) || !(entry.getValue() instanceof String)) continue;
+            try { records.add(new JSONObject((String) entry.getValue())); }
+            catch (Exception ignored) {}
+        }
+        Collections.sort(records, (a, b) -> Long.compare(
+            b.optLong("updatedAt", 0), a.optLong("updatedAt", 0)));
+        return records;
+    }
+
+    public static synchronized JSONObject get(Context context, String id) {
+        String value = context.getApplicationContext()
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(PREFIX + id, null);
+        if (value == null) return null;
+        try { return new JSONObject(value); } catch (Exception ignored) { return null; }
+    }
+
+    private static void trim(SharedPreferences prefs) {
+        List<JSONObject> records = new ArrayList<>();
+        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (!entry.getKey().startsWith(PREFIX) || !(entry.getValue() instanceof String)) continue;
+            try { records.add(new JSONObject((String) entry.getValue())); }
+            catch (Exception ignored) {}
+        }
+        if (records.size() <= MAX_RECORDS) return;
+        Collections.sort(records, Comparator.comparingLong(a -> a.optLong("updatedAt", 0)));
+        SharedPreferences.Editor editor = prefs.edit();
+        for (int i = 0; i < records.size() - MAX_RECORDS; i++) {
+            editor.remove(PREFIX + records.get(i).optString("id"));
+        }
+        editor.apply();
+    }
+}
