@@ -132,7 +132,8 @@ public class TosanBackgroundPlugin extends Plugin {
             }
             String id = UUID.randomUUID().toString();
             Data data = new Data.Builder().putString("operationId", id)
-                .putString("sourcePath", input.getAbsolutePath()).putString("outputName", outputName).build();
+                .putString("sourcePath", input.getAbsolutePath()).putString("outputName", outputName)
+                .putString("operationType", "انتقال فایل").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanFileCopyWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
@@ -171,7 +172,8 @@ public class TosanBackgroundPlugin extends Plugin {
             String id = UUID.randomUUID().toString();
             Data data = new Data.Builder().putString("operationId", id)
                 .putString("sourcePath", input.getAbsolutePath())
-                .putString("outputName", outputName).putString("preset", preset).build();
+                .putString("outputName", outputName).putString("preset", preset)
+                .putString("operationType", "فشرده‌سازی PDF (تصویری)").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfCompressWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
@@ -201,7 +203,8 @@ public class TosanBackgroundPlugin extends Plugin {
             }
             String id = UUID.randomUUID().toString();
             Data data = new Data.Builder().putString("operationId", id).putString("sourcePath", input.getAbsolutePath())
-                .putString("outputName", outputName).putInt("fromPage", from).putInt("toPage", to).build();
+                .putString("outputName", outputName).putInt("fromPage", from).putInt("toPage", to)
+                .putString("operationType", "تقسیم PDF").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfSplitWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
@@ -240,7 +243,8 @@ public class TosanBackgroundPlugin extends Plugin {
             }
             String id = UUID.randomUUID().toString();
             Data data = new Data.Builder().putString("operationId", id)
-                .putStringArray("sourcePaths", paths).putString("outputName", outputName).build();
+                .putStringArray("sourcePaths", paths).putString("outputName", outputName)
+                .putString("operationType", "ادغام PDF").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfMergeWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
@@ -405,8 +409,10 @@ public class TosanBackgroundPlugin extends Plugin {
         String error = info.getOutputData().getString("error");
         if (error != null) result.put("error", error);
         String outputName = info.getOutputData().getString("outputName");
+        if (outputName == null) outputName = info.getInputData().getString("outputName");
         if (outputName != null) result.put("outputName", outputName);
         String operationType = info.getOutputData().getString("operationType");
+        if (operationType == null) operationType = info.getInputData().getString("operationType");
         if (operationType != null) result.put("operationType", operationType);
         return result;
     }
