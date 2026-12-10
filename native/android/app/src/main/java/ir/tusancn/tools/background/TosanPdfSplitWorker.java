@@ -55,7 +55,8 @@ public class TosanPdfSplitWorker extends Worker {
         String id=getInputData().getString("operationId");
         String sourcePath=getInputData().getString("sourcePath");
         TosanOperationStore.save(getApplicationContext(),id,isStopped()?"CANCELLED":"FAILED",0,message,null,null,"تقسیم PDF");
-        if(sourcePath!=null)new File(sourcePath).delete();
+        TosanOperationStore.cleanupPartial(getApplicationContext(),id);
+        TosanOperationStore.deleteStagedInput(getApplicationContext(),sourcePath);
         return Result.failure(new Data.Builder().putString("error",message).build());
     }
 }
