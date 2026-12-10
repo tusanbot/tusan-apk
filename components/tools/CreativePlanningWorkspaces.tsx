@@ -48,7 +48,7 @@ export function ElectionPosterWorkspace(){
  function printPoster(){const c=draw();if(!c)return;const w=window.open("","_blank");if(!w){setNotice("پنجره چاپ مسدود شد؛ اجازه بازشدن پنجره را بدهید.");return;}w.document.write("<!doctype html><html dir=\"rtl\"><head><title>پوستر انتخاباتی</title><style>@page{size:A4;margin:0}body{margin:0}img{width:210mm;height:297mm;object-fit:contain}</style></head><body><img src=\""+c.toDataURL("image/png")+"\" onload=\"window.print()\"></body></html>");w.document.close()}
  return <main dir="rtl" className="tool-editor-screen">
   <header className="tool-workspace-hero tool-editor-header rounded-3xl bg-[#082337] text-white">
-   <div className="flex items-center justify-between gap-3"><span className="tool-back-link">محیط طراحی</span><span className="text-[10px] text-slate-300">ذخیره خودکار پیش‌نویس · ۲۴ ساعت</span></div>
+   <div className="flex items-center justify-between gap-3"><Link href="/tools" className="tool-back-link">← بازگشت</Link><span className="text-[10px] text-slate-300">ذخیره خودکار پیش‌نویس · ۲۴ ساعت</span></div>
    <div className="mt-2 flex items-center gap-3"><span className="rounded-xl bg-white/10 p-2">🖼️</span><div><h1 className="text-lg font-black">پوستر‌ساز</h1><p className="text-[11px] text-slate-300">پیش‌نمایش ثابت · ابزارهای طراحی در پنل پایین</p></div></div>
   </header>
   <section className="tool-editor-preview-pane rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-2">
