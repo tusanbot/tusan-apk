@@ -28,8 +28,9 @@ public class TosanFileCopyWorker extends Worker {
         File partial = null;
         try {
             File root = getApplicationContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, "background-inputs").getCanonicalFile();
             File source = new File(sourcePath).getCanonicalFile();
-            if (!source.getPath().startsWith(root.getPath() + File.separator) || !source.isFile()) {
+            if (!source.getPath().startsWith(inputDir.getPath() + File.separator) || !source.isFile()) {
                 return failure("فایل ورودی در فضای خصوصی برنامه موجود نیست.");
             }
 
@@ -67,8 +68,9 @@ public class TosanFileCopyWorker extends Worker {
                 partial.delete();
                 return failure("عملیات لغو شد.");
             }
-            if (output.exists() && !output.delete()) {
-                return failure("جایگزینی فایل خروجی ناموفق بود.");
+            if (output.exists()) {
+                partial.delete();
+                return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");
             }
             if (!partial.renameTo(output)) {
                 return failure("ثبت نهایی فایل خروجی ناموفق بود.");
