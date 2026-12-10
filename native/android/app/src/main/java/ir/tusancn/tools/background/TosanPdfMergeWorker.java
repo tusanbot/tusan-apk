@@ -93,7 +93,8 @@ public class TosanPdfMergeWorker extends Worker {
         String id = getInputData().getString("operationId");
         TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED", 0, message, null, null, "ادغام PDF");
         String[] paths = getInputData().getStringArray("sourcePaths");
-        if (paths != null) for (String path : paths) if (path != null) new File(path).delete();
+        TosanOperationStore.cleanupPartial(getApplicationContext(), id);
+        TosanOperationStore.deleteStagedInputs(getApplicationContext(), paths);
         return Result.failure(new Data.Builder().putString("error", message).build());
     }
 }
