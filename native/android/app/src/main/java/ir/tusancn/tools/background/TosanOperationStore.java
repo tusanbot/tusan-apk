@@ -37,7 +37,12 @@ public final class TosanOperationStore {
             if (outputPath != null) record.put("outputPath", outputPath);
             if (outputName != null) record.put("outputName", outputName);
             if (operationType != null) record.put("operationType", operationType);
-            prefs.edit().putString(key, record.toString()).apply();
+            SharedPreferences.Editor editor = prefs.edit().putString(key, record.toString());
+            if ("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state)) {
+                editor.commit();
+            } else {
+                editor.apply();
+            }
             trim(prefs);
         } catch (Exception ignored) {
             // History persistence must never crash or fail the actual background operation.
