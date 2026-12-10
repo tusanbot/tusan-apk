@@ -48,6 +48,19 @@ public final class TosanOperationStore {
         }
     }
 
+    public static synchronized void saveProcessedPages(Context context, String id, int pages) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}") || pages < 1) return;
+        try {
+            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String key = PREFIX + id;
+            String value = prefs.getString(key, null);
+            if (value == null) return;
+            JSONObject record = new JSONObject(value);
+            record.put("processedPages", pages);
+            prefs.edit().putString(key, record.toString()).commit();
+        } catch (Exception ignored) {}
+    }
+
     public static synchronized void saveProcessedImages(Context context, String id, int images) {
         if (id == null || !id.matches("[A-Fa-f0-9-]{36}") || images < 1) return;
         try {
