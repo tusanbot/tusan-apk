@@ -583,13 +583,13 @@ main:has(.tool-workspace-hero) { max-width:860px!important; }
  box-shadow:inset 0 1px #ffffff20,0 8px 22px #00131d30;
 }
 .tool-back-link { position:relative; z-index:2; display:inline-flex; align-items:center; gap:7px; min-height:36px; margin-bottom:13px; padding:6px 11px; border:1px solid #ffffff2a; border-radius:11px; color:#e4f2f3; background:#ffffff0d; font-size:12px; font-weight:850; }
-main:has(.tool-workspace-hero)>section {
+.app-shell-tool .app-content > main > section {
  position:relative; overflow:hidden; padding:clamp(16px,3vw,25px)!important;
  border:1px solid var(--border)!important; border-radius:23px!important;
  background:var(--surface)!important;
  box-shadow:0 10px 32px color-mix(in srgb,var(--text) 6%,transparent)!important;
 }
-main:has(.tool-workspace-hero)>section+section { margin-top:15px; }
+.app-shell-tool .app-content > main > section+section { margin-top:15px; }
 main:has(.tool-workspace-hero) section>h2 {
  display:flex; align-items:center; gap:9px; margin-bottom:15px;
  color:var(--text); font-size:15px; font-weight:950;
@@ -648,7 +648,7 @@ main:has(.tool-workspace-hero) .workspace-modal-content>section { background:var
 main:has(.tool-workspace-hero) .workspace-modal-content input,
 main:has(.tool-workspace-hero) .workspace-modal-content textarea,
 main:has(.tool-workspace-hero) .workspace-modal-content select { background:var(--surface); }
-:root[data-theme="dark"] main:has(.tool-workspace-hero)>section { box-shadow:0 12px 34px #00000024!important; }
+:root[data-theme="dark"] .app-shell-tool .app-content > main > section { box-shadow:0 12px 34px #00000024!important; }
 :root[data-theme="dark"] main:has(.tool-workspace-hero) [aria-live="polite"] { color:var(--text); background:color-mix(in srgb,var(--primary) 10%,var(--surface)); }
 :root[data-theme="dark"] main:has(.tool-workspace-hero) .bg-amber-50 { color:#f6dfa9; background:#3a301d; }
 :root[data-theme="dark"] main:has(.tool-workspace-hero) .text-amber-950 { color:#f6dfa9; }
@@ -659,7 +659,7 @@ main:has(.tool-workspace-hero) .workspace-modal-content select { background:var(
  main:has(.tool-workspace-hero) { padding-top:9px!important; }
  .tool-workspace-hero { min-height:unset; padding:17px!important; border-radius:21px!important; }
  .workspace-hero-icon.tool-glyph { width:46px; height:46px; flex-basis:46px; border-radius:14px; }
- main:has(.tool-workspace-hero)>section { padding:15px!important; border-radius:19px!important; }
+ .app-shell-tool .app-content > main > section { padding:15px!important; border-radius:19px!important; }
  main:has(.tool-workspace-hero) input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
  main:has(.tool-workspace-hero) select { min-height:45px; }
  main:has(.tool-workspace-hero) textarea { min-height:100px; }
@@ -667,7 +667,7 @@ main:has(.tool-workspace-hero) .workspace-modal-content select { background:var(
  main:has(.tool-workspace-hero) .grid.grid-cols-3>*:first-child { grid-column:1/-1; }
 }
 @media(prefers-reduced-motion:reduce) {
- main:has(.tool-workspace-hero)>section,main:has(.tool-workspace-hero) button { transition:none!important; }
+ .app-shell-tool .app-content > main > section,main:has(.tool-workspace-hero) button { transition:none!important; }
 }
 
 /* Tool-specific workspaces: image editor, video timeline, OCR desk and AI response. */
@@ -1183,25 +1183,25 @@ main:has(.video-timeline-panel) video { display:block; }
 .file-saved-toast>div { display:grid;gap:4px;min-width:0;flex:1; }.file-saved-toast strong { font-size:12px;font-weight:950; }.file-saved-toast small { color:var(--text-muted);font-size:10px;overflow-wrap:anywhere;line-height:1.7; }.file-saved-toast>button { display:grid;place-items:center;width:27px;height:27px;border-radius:8px;color:var(--text-muted);background:var(--surface-muted);font-size:19px; }
 
 /* Keep every tool inside the application viewport; tool controls scroll internally, never the whole app page. */
-.app-shell:has(.tool-workspace-hero) {
+.app-shell-tool {
   height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   min-height:0; overflow:hidden; display:flex; flex-direction:column; padding-bottom:0;
 }
-.app-shell:has(.tool-workspace-hero) .app-topbar { flex:0 0 var(--tool-topbar-height,68px); }
-.app-shell:has(.tool-workspace-hero) .app-content {
+.app-shell-tool .app-topbar { flex:0 0 var(--tool-topbar-height,68px); }
+.app-shell-tool .app-content {
   flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column;
   position:relative; padding-bottom:var(--tool-bottom-nav-height,76px);
 }
-.app-shell:has(.tool-workspace-hero) .app-content > section { display:none!important; }
-.app-shell:has(.tool-workspace-hero) main:has(.tool-workspace-hero) {
+.app-shell-tool .app-content > section { display:none!important; }
+.app-shell-tool main:has(.tool-workspace-hero) {
   height:100%; min-height:0!important; max-height:100%; overflow:hidden;
   display:flex; flex-direction:column;
 }
-main:has(.tool-workspace-hero)>header { flex:0 0 auto; }
-main:has(.tool-workspace-hero):not(.tool-editor-screen)>:not(header):not(style):not(canvas) {
+.app-shell-tool .app-content > main > header { flex:0 0 auto; }
+.app-shell-tool:not(.app-shell-tool-editor) .app-content > main > :not(header):not(style):not(canvas) {
   flex:1 1 auto; min-height:0; max-height:100%; overflow:auto; overscroll-behavior:contain;
 }
-main:has(.tool-workspace-hero)>section {
+.app-shell-tool .app-content > main > section {
   flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
 }
 /* Fixed editor workspaces: the preview remains stationary while only the tool panel scrolls. */
@@ -1209,14 +1209,14 @@ main:has(.tool-workspace-hero)>section {
 @media(max-width:760px) {
   :root { --tool-topbar-height:60px; --tool-bottom-nav-height:64px; }
 }
-.app-shell:has(.tool-editor-screen) {
+.app-shell-tool-editor {
   height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height:0; overflow:hidden; display:flex; flex-direction:column; padding-bottom:0;
 }
-.app-shell:has(.tool-editor-screen) .app-topbar { flex:0 0 var(--tool-topbar-height); }
-.app-shell:has(.tool-editor-screen) .app-content {
+.app-shell-tool-editor .app-topbar { flex:0 0 var(--tool-topbar-height); }
+.app-shell-tool-editor .app-content {
   flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; position:relative; padding-bottom:var(--tool-bottom-nav-height);
 }
-.app-shell:has(.tool-editor-screen) .app-content > section { display:none!important; }
+.app-shell-tool-editor .app-content > section { display:none!important; }
 .tool-editor-screen {
   width:100%; max-width:900px; height:100%; min-height:0; max-height:100%;
   margin:0 auto; padding:8px 14px 10px; overflow:hidden;
@@ -1268,3 +1268,20 @@ main:has(.tool-workspace-hero)>section {
 
 .poster-preview { flex:0 0 auto; height:100%; max-height:100%; aspect-ratio:3/4; width:auto; }
 .planner-preview-scroll { min-height:0; overscroll-behavior:contain; scrollbar-width:thin; }
+
+.app-shell-tool .app-content > main {
+  flex:1 1 auto; height:100%; min-height:0!important; max-height:100%; overflow:hidden;
+  display:flex; flex-direction:column;
+}
+.app-shell-tool:not(.app-shell-tool-editor) .app-content > div {
+  flex:1 1 auto; min-height:0; max-height:100%; overflow-y:auto; overscroll-behavior:contain;
+}
+.app-shell-tool-editor .app-content > main.tool-editor-screen {
+  flex:1 1 auto; height:100%; min-height:0; max-height:100%; overflow:hidden;
+}
+.app-shell-tool-editor .app-content > main.tool-editor-screen > .tool-editor-preview-pane {
+  flex:1 1 auto; min-height:0; overflow:hidden;
+}
+.app-shell-tool-editor .app-content > main.tool-editor-screen > .tool-editor-panel {
+  flex:0 1 34%; max-height:38%; min-height:0; overflow-y:auto; padding:12px!important;
+}
