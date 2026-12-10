@@ -97,6 +97,8 @@ public class TosanPdfCompressWorker extends Worker {
             if (partial.length() >= source.length()) { partial.delete(); return failure("این PDF با تنظیم انتخاب‌شده کوچک‌تر نشد؛ نسخه اصلی را نگه دارید یا شدت دیگری انتخاب کنید."); }
             if (!partial.renameTo(output)) { partial.delete(); return failure("ثبت فایل خروجی ناموفق بود."); }
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
+            TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "فشرده‌سازی PDF (تصویری)");
+            source.delete();
             return Result.success(new Data.Builder()
                 .putString("outputPath", output.getAbsolutePath())
                 .putString("operationId", operationId)
@@ -113,6 +115,10 @@ public class TosanPdfCompressWorker extends Worker {
     }
 
     private Result failure(String message) {
+        String id = getInputData().getString("operationId");
+        TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED", 0, message, null, null, "فشرده‌سازی PDF (تصویری)");
+        String sourcePath = getInputData().getString("sourcePath");
+        if (sourcePath != null) new File(sourcePath).delete();
         return Result.failure(new Data.Builder().putString("error", message).build());
     }
 }
