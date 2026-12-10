@@ -49,7 +49,11 @@ public class TosanBackgroundPlugin extends Plugin {
     public void pickAndStageFile(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
+        String requestedMime = call.getString("mimeType", "*/*");
+        if (requestedMime == null || !requestedMime.matches("[A-Za-z0-9.+-]+/[A-Za-z0-9.+*-]+")) {
+            requestedMime = "*/*";
+        }
+        intent.setType(requestedMime);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivityForResult(call, intent, "handlePickedFile");
     }
