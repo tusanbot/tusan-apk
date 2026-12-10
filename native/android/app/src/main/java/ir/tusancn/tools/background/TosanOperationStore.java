@@ -100,11 +100,19 @@ public final class TosanOperationStore {
             catch (Exception ignored) {}
         }
         if (records.size() <= MAX_RECORDS) return;
-        Collections.sort(records, (a, b) -> Long.compare(
+        List<JSONObject> removable = new ArrayList<>();
+        for (JSONObject record : records) {
+            String state = record.optString("state", "");
+            if ("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state)) {
+                removable.add(record);
+            }
+        }
+        Collections.sort(removable, (a, b) -> Long.compare(
             a.optLong("updatedAt", 0), b.optLong("updatedAt", 0)));
+        int excess = records.size() - MAX_RECORDS;
         SharedPreferences.Editor editor = prefs.edit();
-        for (int i = 0; i < records.size() - MAX_RECORDS; i++) {
-            editor.remove(PREFIX + records.get(i).optString("id"));
+        for (int i = 0; i < Math.min(excess, removable.size()); i++) {
+            editor.remove(PREFIX + removable.get(i).optString("id"));
         }
         editor.apply();
     }
