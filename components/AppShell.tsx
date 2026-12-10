@@ -24,7 +24,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const dark = resolvedMode === "dark";
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const activeTool = getToolByPath(normalizedPath);
-  const isEditorTool = !!activeTool && ["image-manager","video-manager","student-council-poster","weekly-study-plan"].includes(activeTool.id) || activeTool.href.endsWith("/highlight-pdf");
+  const isEditorTool = !!activeTool && (["image-manager","video-manager","student-council-poster","weekly-study-plan"].includes(activeTool.id) || activeTool.href.endsWith("/highlight-pdf"));
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
   // Initialize the single Supabase client at the application shell, not only
   // when the account page is opened. This restores the persisted session and
