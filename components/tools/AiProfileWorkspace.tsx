@@ -174,7 +174,7 @@ export default function AiProfileWorkspace() {
     setBusy(true); setNotice("");
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/tools/ai-profile`,
+        redirectTo: getAuthRedirectUrl(),
       });
       if (error) throw error;
       setNotice("لینک بازیابی رمز عبور ارسال شد. صندوق ورودی و پوشه هرزنامه را بررسی کنید.");
@@ -278,7 +278,7 @@ export default function AiProfileWorkspace() {
     const supabase=getAppSupabase();
     if(!supabase||!email.trim())return;
     setBusy(true);setNotice("");
-    try { const {error}=await supabase.auth.resend({type:"signup",email:email.trim(),options:{emailRedirectTo:`${window.location.origin}/tools/ai-profile`}});if(error)throw error;setNotice("لینک تأیید دوباره ارسال شد؛ صندوق ورودی و پوشه هرزنامه را بررسی کنید."); }
+    try { const {error}=await supabase.auth.resend({type:"signup",email:email.trim(),options:{emailRedirectTo:getAuthRedirectUrl()}});if(error)throw error;setNotice("لینک تأیید دوباره ارسال شد؛ صندوق ورودی و پوشه هرزنامه را بررسی کنید."); }
     catch(error){setNotice(error instanceof Error?error.message:"ارسال مجدد لینک تأیید انجام نشد.");}
     finally{setBusy(false);}
   }
