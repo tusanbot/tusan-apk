@@ -42,7 +42,8 @@ export default function BackgroundOperationsPanel() {
     else setLoading(true);
     try {
       const result = await backgroundOperations.list();
-      setItems(result.items.slice().sort((a, b) => b.id.localeCompare(a.id)));
+      // Native bridge returns active WorkManager items first, then durable history by last update.
+      setItems(result.items);
       setError("");
     } catch {
       setError("خواندن وضعیت عملیات پس‌زمینه ناموفق بود. اتصال اپلیکیشن را بررسی کنید.");
