@@ -22,6 +22,7 @@ export type StagedBackgroundFile = {
 type TosanBackgroundPlugin = {
   enqueuePdfSplit(options: { sourcePath: string; outputName: string; fromPage: number; toPage: number }): Promise<BackgroundOperation>;
   enqueuePdfMerge(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
+  enqueuePdfCompress(options: { sourcePath: string; outputName: string; preset: "strong" | "balanced" | "light" }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
   enqueueCopy(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
@@ -67,6 +68,11 @@ export const backgroundOperations = {
     }
     const base64 = await readAsDataUrl(file);
     return NativeBackground.stageFile({ base64, fileName: safeFileName(file.name) });
+  },
+
+  enqueuePdfCompress: (sourcePath: string, outputName: string, preset: "strong" | "balanced" | "light") => {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("فشرده‌سازی PDF در پس‌زمینه فقط در نسخه اندروید در دسترس است.");
+    return NativeBackground.enqueuePdfCompress({ sourcePath, outputName: safeFileName(outputName), preset });
   },
 
   enqueuePdfMerge: (sourcePaths: string[], outputName: string) => {
