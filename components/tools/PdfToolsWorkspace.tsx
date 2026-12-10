@@ -225,7 +225,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    stagedPath=staged.sourcePath;
    const quota=await consumeToolUsageBundle("pdf-to-image",[{metricCode:"files",units:1}]);
    if(!quota.allowed){await backgroundOperations.deleteStagedFile(stagedPath);stagedPath="";throw new Error(quotaErrorMessage(quota,"تبدیل PDF به تصویر"));}
-   const base=(fileName.trim()||file.name.replace(/\\.pdf$/i,"")||"document").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,65)||"document";
+   const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"")||"document").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,65)||"document";
    const outputName=base+"-images-"+Date.now()+".zip";
    const operation=await backgroundOperations.enqueuePdfToImages(stagedPath,outputName,from,to,format,scale);
    stagedPath="";
