@@ -33,7 +33,7 @@ export default function WordToPdfWorkspace(){
     if(!file.name.toLowerCase().endsWith(".docx"))throw new Error("این نسخه فقط از فایل DOCX پشتیبانی می‌کند.");
     const staged=await backgroundOperations.stageFile(file);
     try{
-     const base=file.name.replace(/\\.docx$/i,"").trim()||"document";
+     const base=file.name.replace(/\.docx$/i,"").trim()||"document";
      await backgroundOperations.enqueueWordToPdf({sourcePath:staged.sourcePath,outputName:base+"-"+Date.now()+".pdf"});
     }catch(cause){
      await backgroundOperations.deleteStagedFile(staged.sourcePath).catch(()=>undefined);
