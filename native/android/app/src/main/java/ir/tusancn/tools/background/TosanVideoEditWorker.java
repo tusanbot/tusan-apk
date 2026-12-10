@@ -161,7 +161,7 @@ public class TosanVideoEditWorker extends Worker {
                     .setOverlayFrameAnchor(0f, 0f)
                     .setScale(watermarkScale, watermarkScale)
                     .build();
-                effects.add(new OverlayEffect(Collections.singletonList(TextOverlay.createStaticTextOverlay(styled, settings))));
+                effects.add(new OverlayEffect(Collections.<androidx.media3.effect.TextureOverlay>singletonList(TextOverlay.createStaticTextOverlay(styled, settings))));
             }
             EditedMediaItem edited = new EditedMediaItem.Builder(item)
                 .setRemoveAudio(mute)
