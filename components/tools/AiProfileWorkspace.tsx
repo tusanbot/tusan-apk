@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
@@ -60,6 +60,8 @@ export default function AiProfileWorkspace() {
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
 
+  const authEventObserved = useRef(false);
+
   useEffect(() => {
     const supabase = getAppSupabase();
     if (!supabase) {
@@ -67,17 +69,37 @@ export default function AiProfileWorkspace() {
       setLoading(false);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
-      setLoading(false);
-    }).catch(() => {
-      setNotice("بررسی نشست کاربری انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
-      setLoading(false);
-    });
+
+    // Subscribe before reading the initial session. This prevents a slower
+    // getSession() result from overwriting a newer sign-in/refresh event.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      authEventObserved.current = true;
       setUser(session?.user ?? null);
       if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
+      if (event === "SIGNED_OUT") {
+        setModels([]);
+        setFingerprint("");
+        setDitfaFingerprint("");
+        setAnswer("");
+      }
     });
+
+    void supabase.auth.getSession().then(({ data: sessionData, error }) => {
+      if (!authEventObserved.current) {
+        setUser(sessionData.session?.user ?? null);
+      }
+      if (error) {
+        // A temporary/offline error is not proof that the user signed out.
+        setNotice("بازیابی نشست کامل نشد؛ با اتصال اینترنت دوباره تلاش می‌کنیم.");
+      }
+      setLoading(false);
+    }).catch(() => {
+      if (!authEventObserved.current) {
+        setNotice("بازیابی نشست انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
+      }
+      setLoading(false);
+    });
+
     return () => data.subscription.unsubscribe();
   }, []);
 
