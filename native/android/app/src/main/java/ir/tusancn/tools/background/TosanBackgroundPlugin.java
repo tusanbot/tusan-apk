@@ -787,6 +787,8 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("state", info.getState().name());
         result.put("progress", info.getProgress().getInt("progress", 0));
         int processedPages = info.getOutputData().getInt("processedPages", 0);
+        int processedMinutes = info.getOutputData().getInt("processedMinutes", 0);
+        if (processedMinutes > 0) result.put("processedMinutes", processedMinutes);
         if (processedPages > 0) result.put("processedPages", processedPages);
         if (info.getState().isFinished()) {
             TosanOperationStore.cleanupInputs(context, id);
