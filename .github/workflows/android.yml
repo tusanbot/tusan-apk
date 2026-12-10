@@ -66,6 +66,9 @@ jobs:
           manifest.write_text(content)
           PY
 
+      - name: Install native background operation engine
+        run: node scripts/install-android-background.mjs
+
       - name: Sync bundled web assets
         run: npx cap sync android
 
