@@ -49,4 +49,22 @@ if (!source.includes("TosanBackgroundPlugin")) {
   }
   await writeFile(main, source);
 }
-console.log("Installed Tosan WorkManager plugin sources and registered the Capacitor bridge.");
+const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
+let manifest = await readFile(manifestPath, "utf8");
+const authFilter = `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ir.tusancn.tools" android:host="auth" android:path="/callback" />
+            </intent-filter>`;
+if (!manifest.includes('android:scheme="ir.tusancn.tools"')) {
+  const activityPattern = /(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>[\\s\\S]*?)(\\s*<\\/activity>)/;
+  if (!activityPattern.test(manifest)) {
+    throw new Error("Capacitor MainActivity manifest entry was not found");
+  }
+  manifest = manifest.replace(activityPattern, `$1${authFilter}$2`);
+  await writeFile(manifestPath, manifest);
+}
+
+console.log("Installed Tosan WorkManager plugin, registered its bridge, and configured the Android auth callback.");
