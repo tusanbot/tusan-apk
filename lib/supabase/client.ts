@@ -10,7 +10,6 @@ let nativeLifecycleBound = false;
 let nativeAuthCallbackBound = false;
 
 const AUTH_STORAGE_KEY = "sb-jpetkaqdiqczhflzdmsj-auth-token";
-const NATIVE_AUTH_CALLBACK = "ir.tusancn.tools://auth/callback";
 
 const nativeAuthStorage = {
   async getItem(key: string): Promise<string | null> {
