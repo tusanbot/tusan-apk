@@ -61,11 +61,12 @@ public class TosanBackgroundPlugin extends Plugin {
                 return;
             }
             directory = directory.getCanonicalFile();
-            long staleBefore = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000;
+            long staleBefore = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
             File[] oldInputs = directory.listFiles();
             if (oldInputs != null) {
                 for (File old : oldInputs) {
-                    if (old.isFile() && old.lastModified() > 0 && old.lastModified() < staleBefore) old.delete();
+                    if (old.isFile() && old.getName().endsWith(".partial") &&
+                        old.lastModified() > 0 && old.lastModified() < staleBefore) old.delete();
                 }
             }
             File destination = new File(directory, UUID.randomUUID() + "-" + fileName).getCanonicalFile();
