@@ -291,8 +291,8 @@ public class TosanBackgroundPlugin extends Plugin {
             File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
             File input = new File(sourcePath).getCanonicalFile();
             if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
-                !input.isFile() || input.length() <= 0 || input.length() > MAX_INPUT_BYTES) {
-                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر ۲۵ مگابایت باشد."); return;
+                !input.isFile() || input.length() <= 0 || input.length() > MAX_PICKED_INPUT_BYTES) {
+                call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر یک گیگابایت باشد."); return;
             }
             String id = UUID.randomUUID().toString();
             Data data = new Data.Builder().putString("operationId", id)
@@ -361,8 +361,8 @@ public class TosanBackgroundPlugin extends Plugin {
                     call.reject("تصاویر باید در فضای خصوصی برنامه باشند."); return;
                 }
                 totalBytes += input.length();
-                if (totalBytes > MAX_INPUT_BYTES) {
-                    call.reject("حجم مجموع تصاویر نباید از ۲۵ مگابایت بیشتر باشد."); return;
+                if (totalBytes > MAX_PICKED_INPUT_BYTES) {
+                    call.reject("حجم مجموع تصاویر نباید از یک گیگابایت بیشتر باشد."); return;
                 }
                 paths[i] = input.getAbsolutePath();
             }
@@ -448,8 +448,8 @@ public class TosanBackgroundPlugin extends Plugin {
                     call.reject("فایل‌های ورودی باید در فضای خصوصی برنامه باشند."); return;
                 }
                 totalBytes += input.length();
-                if (totalBytes > MAX_INPUT_BYTES) {
-                    call.reject("حجم مجموع فایل‌ها نباید از ۲۵ مگابایت بیشتر باشد."); return;
+                if (totalBytes > MAX_PICKED_INPUT_BYTES) {
+                    call.reject("حجم مجموع فایل‌ها نباید از یک گیگابایت بیشتر باشد."); return;
                 }
                 paths[i] = input.getAbsolutePath();
             }
