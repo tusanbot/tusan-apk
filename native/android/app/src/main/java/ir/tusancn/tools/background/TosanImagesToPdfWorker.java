@@ -19,7 +19,8 @@ import java.io.File;
 import java.io.IOException;
 
 public class TosanImagesToPdfWorker extends Worker {
-    private static final long MAX_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_INPUT_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_OUTPUT_BYTES = 25L * 1024 * 1024;
     private static final long MAX_PIXELS = 8000000L;
     private static final float MARGIN = 24f;
 
@@ -49,7 +50,7 @@ public class TosanImagesToPdfWorker extends Worker {
                     return failure("یکی از تصاویر ورودی معتبر نیست.");
                 }
                 totalBytes += source.length();
-                if (totalBytes > MAX_BYTES) return failure("حجم مجموع تصاویر نباید از یک گیگابایت بیشتر باشد.");
+                if (totalBytes > MAX_INPUT_BYTES) return failure("حجم مجموع تصاویر نباید از یک گیگابایت بیشتر باشد.");
                 sources[i] = source;
             }
             File outputDir = new File(root, "background-results");
@@ -110,7 +111,7 @@ public class TosanImagesToPdfWorker extends Worker {
             }
             if (isStopped()) return failure("عملیات لغو شد.");
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت PDF خروجی ناموفق بود.");
-            if (partial.length() > MAX_BYTES) return failure("حجم PDF خروجی از سقف ۲۵ مگابایت بیشتر شد.");
+            if (partial.length() > MAX_OUTPUT_BYTES) return failure("حجم PDF خروجی از سقف ۲۵ مگابایت بیشتر شد.");
             if (!partial.renameTo(output)) return failure("ثبت PDF خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
