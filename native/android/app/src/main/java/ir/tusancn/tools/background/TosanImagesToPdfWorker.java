@@ -34,6 +34,7 @@ public class TosanImagesToPdfWorker extends Worker {
         String operationId = getInputData().getString("operationId");
         File partial = null;
         try {
+            TosanForeground.start(this, getApplicationContext(), operationId, "تبدیل تصاویر به PDF");
             if (sourcePaths == null || sourcePaths.length < 1 || sourcePaths.length > 30 ||
                 outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}")) {
