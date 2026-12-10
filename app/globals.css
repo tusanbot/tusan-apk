@@ -1193,12 +1193,9 @@ main:has(.video-timeline-panel) video { display:block; }
   position:relative; padding-bottom:var(--tool-bottom-nav-height,76px);
 }
 .app-shell-tool .app-content > section { display:none!important; }
-.app-shell-tool .app-content > main > header { flex:0 0 auto; }
-.app-shell-tool:not(.app-shell-tool-editor) .app-content > main > :not(header):not(style):not(canvas) {
-  flex:1 1 auto; min-height:0; max-height:100%; overflow:auto; overscroll-behavior:contain;
-}
-.app-shell-tool .app-content > main > section {
-  flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+.app-shell-tool .app-content > main > header,
+.app-shell-tool .app-content > main > .tool-workspace-hero {
+  position:sticky; top:0; z-index:12;
 }
 /* Fixed editor workspaces: the preview remains stationary while only the tool panel scrolls. */
 :root { --tool-topbar-height:68px; --tool-bottom-nav-height:76px; }
@@ -1266,8 +1263,12 @@ main:has(.video-timeline-panel) video { display:block; }
 .planner-preview-scroll { min-height:0; overscroll-behavior:contain; scrollbar-width:thin; }
 
 .app-shell-tool .app-content > main {
-  flex:1 1 auto; height:100%; min-height:0!important; max-height:100%; overflow:hidden;
-  display:flex; flex-direction:column;
+  flex:1 1 auto; height:100%; min-height:0!important; max-height:100%;
+  overflow-y:auto; overscroll-behavior:contain; display:block;
+}
+.app-shell-tool .app-content > main > div > header,
+.app-shell-tool .app-content > main > div > .tool-workspace-hero {
+  position:sticky; top:0; z-index:12;
 }
 .app-shell-tool:not(.app-shell-tool-editor) .app-content > div {
   flex:1 1 auto; min-height:0; max-height:100%; overflow-y:auto; overscroll-behavior:contain;
