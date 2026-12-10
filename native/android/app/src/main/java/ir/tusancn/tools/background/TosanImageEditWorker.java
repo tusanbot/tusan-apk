@@ -25,7 +25,7 @@ import java.util.zip.ZipOutputStream;
 
 public class TosanImageEditWorker extends Worker {
     private static final long MAX_INPUT_BYTES = 1024L * 1024 * 1024;
-    private static final long MAX_PIXELS = 20_000_000L;
+    private static final long MAX_PIXELS = 8_000_000L;
     private static final long MAX_ZIP_BYTES = 250L * 1024 * 1024;
 
     public TosanImageEditWorker(@NonNull Context context, @NonNull WorkerParameters params) { super(context, params); }
@@ -85,6 +85,12 @@ public class TosanImageEditWorker extends Worker {
                     if (isStopped()) throw new IOException("cancelled");
                     Bitmap bitmap = edit(inputs[i], rotation, flipH, flipV, cropX, cropY, cropW, cropH,
                         outputWidth, filter, watermark, watermarkColor, textX, textY, textSize);
+                    if ("jpg".equals(format) && bitmap.hasAlpha()) {
+                        Bitmap opaque = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+                        Canvas background = new Canvas(opaque); background.drawColor(Color.WHITE);
+                        background.drawBitmap(bitmap, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+                        bitmap.recycle(); bitmap = opaque;
+                    }
                     try {
                         String base = inputs[i].getName();
                         int dot = base.lastIndexOf('.');
