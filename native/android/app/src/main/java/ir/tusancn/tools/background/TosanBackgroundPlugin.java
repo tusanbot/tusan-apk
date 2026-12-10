@@ -87,6 +87,24 @@ public class TosanBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void deleteStagedFile(PluginCall call) {
+        String requested = call.getString("sourcePath");
+        if (requested == null) { call.reject("مسیر فایل ورودی مشخص نیست."); return; }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
+            File input = new File(requested).getCanonicalFile();
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator)) {
+                call.reject("حذف فقط برای فایل‌های موقت ورودی مجاز است."); return;
+            }
+            if (input.exists() && !input.delete()) {
+                call.reject("پاک‌سازی فایل موقت ناموفق بود."); return;
+            }
+            call.resolve();
+        } catch (Exception error) { call.reject("پاک‌سازی فایل موقت ناموفق بود.", error); }
+    }
+
+    @PluginMethod
     public void enqueueCopy(PluginCall call) {
         String source = call.getString("sourcePath");
         String outputName = call.getString("outputName");
@@ -96,8 +114,9 @@ public class TosanBackgroundPlugin extends Plugin {
         }
         try {
             File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
             File input = new File(source).getCanonicalFile();
-            if (!input.getPath().startsWith(root.getPath() + File.separator) || !input.isFile()) {
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) || !input.isFile()) {
                 call.reject("فایل ورودی باید در فضای خصوصی برنامه باشد.");
                 return;
             }
@@ -162,8 +181,9 @@ public class TosanBackgroundPlugin extends Plugin {
         }
         try {
             File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
             File input = new File(source).getCanonicalFile();
-            if (!input.getPath().startsWith(root.getPath() + File.separator) || !input.isFile() ||
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) || !input.isFile() ||
                 input.length() <= 0 || input.length() > MAX_INPUT_BYTES) {
                 call.reject("فایل PDF باید در فضای خصوصی برنامه و حداکثر ۲۵ مگابایت باشد."); return;
             }
@@ -188,13 +208,14 @@ public class TosanBackgroundPlugin extends Plugin {
         }
         try {
             File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
             String[] paths = new String[sourceArray.length()];
             long totalBytes = 0;
             for (int i = 0; i < sourceArray.length(); i++) {
                 String requested = sourceArray.getString(i);
                 if (requested == null) { call.reject("مسیر یکی از فایل‌های ورودی معتبر نیست."); return; }
                 File input = new File(requested).getCanonicalFile();
-                if (!input.getPath().startsWith(root.getPath() + File.separator) ||
+                if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
                     !input.isFile() || input.length() <= 0) {
                     call.reject("فایل‌های ورودی باید در فضای خصوصی برنامه باشند."); return;
                 }
