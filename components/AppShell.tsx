@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
+import { getAppSupabase } from "@/lib/supabase/client";
 import ToolHistoryPanel from "@/components/ToolHistoryPanel";
 
 const items = [
@@ -23,6 +24,23 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const activeTool = getToolByPath(normalizedPath);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
+  // Initialize the single Supabase client at the application shell, not only
+  // when the account page is opened. This restores the persisted session and
+  // binds Capacitor foreground/background refresh handling on every app launch.
+  useEffect(() => {
+    const supabase = getAppSupabase();
+    if (!supabase) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ error }) => {
+      if (active && error) {
+        // A transient startup/network error must not sign the user out.
+      }
+    }).catch(() => {
+      // Preserve the locally persisted session while the device is offline.
+    });
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     const onSaved = (event: Event) => {
       const detail = (event as CustomEvent<{message?:string;location?:string;fileName?:string}>).detail;
