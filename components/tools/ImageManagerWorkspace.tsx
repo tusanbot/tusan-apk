@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
 import { backgroundOperations } from "@/lib/background/operations";
-import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, FlipHorizontal, FlipVertical, X, Type, Palette, SlidersHorizontal } from "lucide-react";
+import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, FlipHorizontal, FlipVertical, X, Type, Palette } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 type ImageItem={id:string;file:File;url:string};
