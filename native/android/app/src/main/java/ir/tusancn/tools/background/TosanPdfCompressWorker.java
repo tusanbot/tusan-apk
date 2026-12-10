@@ -118,7 +118,8 @@ public class TosanPdfCompressWorker extends Worker {
         String id = getInputData().getString("operationId");
         TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED", 0, message, null, null, "فشرده‌سازی PDF (تصویری)");
         String sourcePath = getInputData().getString("sourcePath");
-        if (sourcePath != null) new File(sourcePath).delete();
+        TosanOperationStore.cleanupPartial(getApplicationContext(), id);
+        TosanOperationStore.deleteStagedInput(getApplicationContext(), sourcePath);
         return Result.failure(new Data.Builder().putString("error", message).build());
     }
 }
