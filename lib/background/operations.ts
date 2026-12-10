@@ -73,9 +73,14 @@ export const backgroundOperations = {
     if (file.size > MAX_STAGE_BYTES) {
       // Large files are streamed by Android from the system document provider.
       const extension = file.name.split(".").pop()?.toLowerCase();
-      const mimeType = file.type || (extension === "pdf" ? "application/pdf"
-        : ["jpg", "jpeg", "png", "webp"].includes(extension || "") ? "image/*" : "*/*");
-      return NativeBackground.pickAndStageFile({ mimeType });
+      const mimeType = extension === "pdf" ? "application/pdf"
+        : ["jpg", "jpeg", "png", "webp"].includes(extension || "") ? "image/*" : (file.type || "*/*");
+      const staged = await NativeBackground.pickAndStageFile({ mimeType });
+      if (staged.size !== file.size || staged.fileName !== safeFileName(file.name)) {
+        await NativeBackground.deleteStagedFile({ sourcePath: staged.sourcePath }).catch(() => undefined);
+        throw new Error("فایل انتخاب‌شده در پنجره اندروید با فایل اولیه مطابقت ندارد؛ همان فایل را انتخاب کنید.");
+      }
+      return staged;
     }
     const base64 = await readAsDataUrl(file);
     return NativeBackground.stageFile({ base64, fileName: safeFileName(file.name) });
