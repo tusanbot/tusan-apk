@@ -30,6 +30,16 @@ for (const [coordinate, declaration] of dependencies) {
 }
 await writeFile(gradlePath, gradle);
 
+// Ship Android phone ABIs only. Tesseract and media processing currently pull
+// native binaries for x86/x86_64 as well, which are not needed in phone APKs.
+if (!/abiFilters\s+["']arm64-v8a["']/.test(gradle)) {
+  const defaultConfig = /defaultConfig\s*\{/;
+  if (!defaultConfig.test(gradle)) throw new Error("Android defaultConfig block was not found");
+  gradle = gradle.replace(defaultConfig, match =>
+    match + '\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
+  await writeFile(gradlePath, gradle);
+}
+
 const settingsPath = path.join(androidRoot, "settings.gradle");
 let settings = await readFile(settingsPath, "utf8");
 if (!settings.includes("https://jitpack.io")) {
