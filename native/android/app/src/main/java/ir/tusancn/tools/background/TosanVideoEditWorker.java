@@ -106,7 +106,9 @@ public class TosanVideoEditWorker extends Worker {
                 metadata.setDataSource(source.getAbsolutePath());
                 sourceWidth = Integer.parseInt(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
                 sourceHeight = Integer.parseInt(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
-                int rotation = Integer.parseInt(metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
+                String rotationValue = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                int rotation = rotationValue == null ? 0 : Integer.parseInt(rotationValue);
+                if (sourceWidth <= 0 || sourceHeight <= 0) throw new IllegalArgumentException("Invalid video dimensions");
                 if (rotation == 90 || rotation == 270) {
                     int swap = sourceWidth; sourceWidth = sourceHeight; sourceHeight = swap;
                 }
