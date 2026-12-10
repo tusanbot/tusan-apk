@@ -2,11 +2,9 @@ package ir.tusancn.tools.background;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import androidx.work.Data;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
@@ -102,7 +100,8 @@ public final class TosanOperationStore {
             catch (Exception ignored) {}
         }
         if (records.size() <= MAX_RECORDS) return;
-        Collections.sort(records, Comparator.comparingLong(a -> a.optLong("updatedAt", 0)));
+        Collections.sort(records, (a, b) -> Long.compare(
+            a.optLong("updatedAt", 0), b.optLong("updatedAt", 0)));
         SharedPreferences.Editor editor = prefs.edit();
         for (int i = 0; i < records.size() - MAX_RECORDS; i++) {
             editor.remove(PREFIX + records.get(i).optString("id"));
