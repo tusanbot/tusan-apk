@@ -4,6 +4,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
 import androidx.work.Data;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
@@ -49,11 +50,11 @@ public class TosanPdfMergeWorker extends Worker {
             }
             partial = new File(outputDir, "." + operationId + ".partial");
             PDFBoxResourceLoader.init(getApplicationContext());
-            try (PDDocument merged = new PDDocument()) {
+            try (PDDocument merged = new PDDocument(MemoryUsageSetting.setupTempFileOnly())) {
                 int totalPages = 0;
                 for (int i = 0; i < sources.length; i++) {
                     if (isStopped()) { partial.delete(); return failure("عملیات لغو شد."); }
-                    try (PDDocument source = PDDocument.load(sources[i])) {
+                    try (PDDocument source = PDDocument.load(sources[i], MemoryUsageSetting.setupTempFileOnly())) {
                         totalPages += source.getNumberOfPages();
                         if (totalPages > 1000) return failure("مجموع صفحات فایل‌ها نباید از ۱۰۰۰ صفحه بیشتر باشد.");
                         for (int page = 0; page < source.getNumberOfPages(); page++) {
