@@ -38,6 +38,10 @@ const nativeAuthStorage = {
 };
 
 export function getAppSupabase(): SupabaseClient | null {
+  // Client Components are also rendered on the server for static generation.
+  // Do not create a browser-backed Supabase client during that render.
+  if (typeof window === "undefined") return null;
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://jpetkaqdiqczhflzdmsj.supabase.co";
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sb_publishable_g4ERHsD21O1sFufDJqaruQ_o9LpVQI-";
   if (!url || !key) return null;
