@@ -563,6 +563,66 @@ public class TosanBackgroundPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void exportOutputFile(PluginCall call) {
+        String requested = call.getString("path");
+        if (requested == null) { call.reject("مسیر فایل خروجی مشخص نیست."); return; }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File outputDir = new File(root, "background-results").getCanonicalFile();
+            File output = new File(requested).getCanonicalFile();
+            if (!output.getPath().startsWith(outputDir.getPath() + File.separator) ||
+                !output.isFile() || output.length() <= 0) {
+                call.reject("فایل خروجی معتبر یا موجود نیست."); return;
+            }
+            String name = output.getName();
+            String mime = "application/octet-stream";
+            if (name.endsWith(".mp4")) mime = "video/mp4";
+            else if (name.endsWith(".pdf")) mime = "application/pdf";
+            else if (name.endsWith(".txt")) mime = "text/plain";
+            else if (name.endsWith(".zip")) mime = "application/zip";
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(mime);
+            intent.putExtra(Intent.EXTRA_TITLE, name);
+            startActivityForResult(call, intent, "handleExportOutput");
+        } catch (Exception error) { call.reject("آماده‌سازی ذخیره فایل خروجی ناموفق بود.", error); }
+    }
+
+    @ActivityCallback
+    private void handleExportOutput(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK ||
+            result.getData() == null || result.getData().getData() == null) {
+            call.reject("ذخیره فایل خروجی لغو شد."); return;
+        }
+        String requested = call.getString("path");
+        Uri destination = result.getData().getData();
+        FILE_IO_EXECUTOR.execute(() -> {
+            try {
+                File root = getContext().getFilesDir().getCanonicalFile();
+                File outputDir = new File(root, "background-results").getCanonicalFile();
+                File output = new File(requested).getCanonicalFile();
+                if (!output.getPath().startsWith(outputDir.getPath() + File.separator) || !output.isFile()) {
+                    call.reject("فایل خروجی دیگر در دسترس نیست."); return;
+                }
+                long copied = 0;
+                byte[] buffer = new byte[256 * 1024];
+                try (FileInputStream input = new FileInputStream(output);
+                     java.io.OutputStream stream = getContext().getContentResolver().openOutputStream(destination, "w")) {
+                    if (stream == null) throw new IOException("Unable to open destination document");
+                    int count;
+                    while ((count = input.read(buffer)) != -1) { stream.write(buffer, 0, count); copied += count; }
+                    stream.flush();
+                }
+                JSObject response = new JSObject();
+                response.put("fileName", output.getName());
+                response.put("size", copied);
+                call.resolve(response);
+            } catch (Exception error) { call.reject("انتقال فایل به محل ذخیره انتخاب‌شده ناموفق بود.", error); }
+        });
+    }
+
+    @PluginMethod
     public void readOutputFile(PluginCall call) {
         String requested = call.getString("path");
         if (requested == null) { call.reject("مسیر فایل خروجی مشخص نیست."); return; }
