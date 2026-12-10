@@ -20,6 +20,7 @@ public class TosanPdfMergeWorker extends Worker {
         String operationId = getInputData().getString("operationId");
         File partial = null;
         try {
+            TosanForeground.start(this, getApplicationContext(), operationId, "ادغام PDF");
             if (sourcePaths == null || sourcePaths.length < 2 || sourcePaths.length > 5 ||
                 outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}")) {
