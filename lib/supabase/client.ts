@@ -22,6 +22,7 @@ const nativeAuthStorage = {
       const legacy = window.localStorage.getItem(key);
       if (legacy !== null) {
         await Preferences.set({ key, value: legacy });
+        window.localStorage.removeItem(key);
         return legacy;
       }
     } catch {
@@ -107,10 +108,9 @@ export function getAppSupabase(): SupabaseClient | null {
       const current = client;
       if (!current) return;
       if (isActive) {
+        // Resume the refresh scheduler without forcing a token rotation on
+        // every foreground transition. Supabase handles expiry and retries.
         void current.auth.startAutoRefresh();
-        void current.auth.refreshSession().catch(() => {
-          // A temporary network error is not a logout. Keep persisted auth data.
-        });
       } else {
         void current.auth.stopAutoRefresh();
       }
