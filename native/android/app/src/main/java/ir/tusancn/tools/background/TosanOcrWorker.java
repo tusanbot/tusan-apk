@@ -1,10 +1,16 @@
 package ir.tusancn.tools.background;
 
 import android.content.Context;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import androidx.annotation.NonNull;
 import androidx.work.Data;
+import androidx.work.ForegroundInfo;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import com.googlecode.tesseract.android.TessBaseAPI;
@@ -23,6 +29,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 public class TosanOcrWorker extends Worker {
     private static final long MAX_INPUT_BYTES = 1024L * 1024 * 1024;
@@ -47,6 +54,7 @@ public class TosanOcrWorker extends Worker {
         int processedPages = 1;
         boolean modelsReady = false;
         try {
+            enterForeground(operationId);
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
                 !("fas+eng".equals(language) || "eng".equals(language))) {
@@ -169,6 +177,34 @@ public class TosanOcrWorker extends Worker {
         } finally {
             if (engine != null) engine.recycle();
         }
+    }
+
+    private void enterForeground(String operationId) throws Exception {
+        Context context = getApplicationContext();
+        String channelId = "tusan-ocr-background";
+        NotificationManager manager = (NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(channelId, "پردازش OCR",
+                NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("نمایش وضعیت استخراج متن در پس‌زمینه");
+            manager.createNotificationChannel(channel);
+        }
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            ? new Notification.Builder(context, channelId)
+            : new Notification.Builder(context);
+        Notification notification = builder
+            .setSmallIcon(android.R.drawable.ic_menu_search)
+            .setContentTitle("استخراج متن در حال اجراست")
+            .setContentText("پردازش فایل در پس‌زمینه ادامه دارد.")
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build();
+        int notificationId = operationId == null ? 7142 : (operationId.hashCode() & 0x7fffffff);
+        ForegroundInfo foreground = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            ? new ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            : new ForegroundInfo(notificationId, notification);
+        setForegroundAsync(foreground).get(15, TimeUnit.SECONDS);
     }
 
     private void updateProgress(int progress) {
