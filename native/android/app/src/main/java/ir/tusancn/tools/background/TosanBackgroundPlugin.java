@@ -836,6 +836,8 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("progress", saved.optInt("progress", 0));
         int processedMinutes = saved.optInt("processedMinutes", 0);
         if (processedMinutes > 0) result.put("processedMinutes", processedMinutes);
+        int processedImages = saved.optInt("processedImages", 0);
+        if (processedImages > 0) result.put("processedImages", processedImages);
         putIfPresent(result, saved, "error");
         putIfPresent(result, saved, "outputPath");
         putIfPresent(result, saved, "outputName");
@@ -854,8 +856,11 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("progress", info.getProgress().getInt("progress", 0));
         int processedPages = info.getOutputData().getInt("processedPages", 0);
         int processedMinutes = info.getOutputData().getInt("processedMinutes", 0);
+        int processedImages = info.getOutputData().getInt("processedImages", 0);
         if (processedMinutes > 0) result.put("processedMinutes", processedMinutes);
         if (processedPages > 0) result.put("processedPages", processedPages);
+        if (processedImages <= 0) { org.json.JSONObject imageRecord = TosanOperationStore.get(context, id); if (imageRecord != null) processedImages = imageRecord.optInt("processedImages", 0); }
+        if (processedImages > 0) result.put("processedImages", processedImages);
         if (info.getState().isFinished()) {
             TosanOperationStore.cleanupInputs(context, id);
             if (info.getState() == WorkInfo.State.CANCELLED || info.getState() == WorkInfo.State.FAILED) {
