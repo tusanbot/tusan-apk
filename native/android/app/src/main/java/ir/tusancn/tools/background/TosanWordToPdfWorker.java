@@ -215,7 +215,14 @@ public class TosanWordToPdfWorker extends Worker {
             String file=archivePath.substring(0,split), entryName=archivePath.substring(split+1);
             try(ZipFile zip=new ZipFile(file)) {
                 ZipEntry entry=zip.getEntry(entryName); if(entry==null||entry.getSize()>20L*1024*1024)return null;
-                try(InputStream in=zip.getInputStream(entry)){return BitmapFactory.decodeStream(in);}
+                BitmapFactory.Options bounds=new BitmapFactory.Options(); bounds.inJustDecodeBounds=true;
+                try(InputStream in=zip.getInputStream(entry)){BitmapFactory.decodeStream(in,null,bounds);}
+                if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+                int sample=1;
+                while(((long)bounds.outWidth/sample)*((long)bounds.outHeight/sample)>8_000_000L)sample*=2;
+                BitmapFactory.Options options=new BitmapFactory.Options(); options.inSampleSize=sample;
+                options.inPreferredConfig=Bitmap.Config.RGB_565;
+                try(InputStream in=zip.getInputStream(entry)){return BitmapFactory.decodeStream(in,null,options);}
             }
         } catch(Exception ignored){return null;}
     }
