@@ -45,6 +45,7 @@ public class TosanOcrWorker extends Worker {
         File partial = null;
         TessBaseAPI engine = null;
         int processedPages = 1;
+        boolean modelsReady = false;
         try {
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
@@ -75,6 +76,7 @@ public class TosanOcrWorker extends Worker {
             } else {
                 ensureModel(new File(tessdata, "eng.traineddata"), ENG_URL, ENG_SHA512);
             }
+            modelsReady = true;
             if (isStopped()) return failure("عملیات OCR لغو شد.");
 
             engine = new TessBaseAPI();
@@ -158,7 +160,12 @@ public class TosanOcrWorker extends Worker {
                 .putInt("processedPages", processedPages).build());
         } catch (Exception error) {
             if (isStopped()) return failure("عملیات OCR لغو شد.");
-            return failure("پردازش OCR ناموفق بود؛ سلامت فایل و اتصال اینترنت برای دریافت مدل زبان را بررسی کنید.");
+            if (!modelsReady) {
+                TosanOperationStore.save(getApplicationContext(), operationId, "ENQUEUED", 0,
+                    "در انتظار اتصال برای دریافت مدل زبان OCR", null, outputName, OPERATION_TYPE);
+                return Result.retry();
+            }
+            return failure("پردازش OCR ناموفق بود؛ سلامت فایل ورودی را بررسی کنید.");
         } finally {
             if (engine != null) engine.recycle();
         }
