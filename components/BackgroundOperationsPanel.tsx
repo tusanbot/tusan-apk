@@ -185,7 +185,7 @@ export default function BackgroundOperationsPanel() {
         toolTitle: item.operationType || "پردازش فایل",
         fileName: file.fileName || "tusan-output.pdf",
         blob,
-        openAfterSave: true,
+        openAfterSave: false,
       });
     } catch {
       setError("دریافت فایل خروجی ناموفق بود. فضای ذخیره‌سازی دستگاه را بررسی کنید.");
