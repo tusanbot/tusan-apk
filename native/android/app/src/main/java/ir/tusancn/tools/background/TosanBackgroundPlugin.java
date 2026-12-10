@@ -61,6 +61,13 @@ public class TosanBackgroundPlugin extends Plugin {
                 return;
             }
             directory = directory.getCanonicalFile();
+            long staleBefore = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000;
+            File[] oldInputs = directory.listFiles();
+            if (oldInputs != null) {
+                for (File old : oldInputs) {
+                    if (old.isFile() && old.lastModified() > 0 && old.lastModified() < staleBefore) old.delete();
+                }
+            }
             File destination = new File(directory, UUID.randomUUID() + "-" + fileName).getCanonicalFile();
             if (!destination.getPath().startsWith(directory.getPath() + File.separator)) {
                 call.reject("مسیر فایل ورودی معتبر نیست.");
@@ -116,7 +123,8 @@ public class TosanBackgroundPlugin extends Plugin {
             File root = getContext().getFilesDir().getCanonicalFile();
             File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
             File input = new File(source).getCanonicalFile();
-            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) || !input.isFile()) {
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) || !input.isFile() ||
+                input.length() <= 0 || input.length() > MAX_INPUT_BYTES) {
                 call.reject("فایل ورودی باید در فضای خصوصی برنامه باشد.");
                 return;
             }
