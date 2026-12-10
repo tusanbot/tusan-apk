@@ -44,6 +44,7 @@ export default function BackgroundOperationsPanel() {
     else setLoading(true);
     try {
       const result = await backgroundOperations.list();
+      setError("");
       // Charge successful native video jobs once, even if the user left the editor while they ran.
       for (const item of result.items) {
         if (item.operationType !== "ویرایش ویدیو" || item.state !== "SUCCEEDED" || chargingVideoIds.current.has(item.id)) continue;
@@ -68,7 +69,6 @@ export default function BackgroundOperationsPanel() {
       }
       // Native bridge returns active WorkManager items first, then durable history by last update.
       setItems(result.items);
-      setError("");
     } catch {
       setError("خواندن وضعیت عملیات پس‌زمینه ناموفق بود. اتصال اپلیکیشن را بررسی کنید.");
     } finally {
