@@ -44,6 +44,7 @@ public class TosanOcrWorker extends Worker {
         String language = getInputData().getString("language");
         File partial = null;
         TessBaseAPI engine = null;
+        int processedPages = 1;
         try {
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
@@ -87,6 +88,7 @@ public class TosanOcrWorker extends Worker {
                 try (PDDocument document = PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly())) {
                     int pages = document.getNumberOfPages();
                     if (pages < 1 || pages > MAX_PDF_PAGES) return failure("این نسخه حداکثر ۳۰ صفحه PDF را در هر نوبت OCR می‌کند.");
+                    processedPages = pages;
                     PDFRenderer renderer = new PDFRenderer(document);
                     for (int index = 0; index < pages; index++) {
                         if (isStopped()) return failure("عملیات OCR لغو شد.");
@@ -152,7 +154,8 @@ public class TosanOcrWorker extends Worker {
             TosanOperationStore.deleteStagedInput(getApplicationContext(), sourcePath);
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName).putString("operationType", OPERATION_TYPE)
-                .putString("operationId", operationId).build());
+                .putString("operationId", operationId)
+                .putInt("processedPages", processedPages).build());
         } catch (Exception error) {
             if (isStopped()) return failure("عملیات OCR لغو شد.");
             return failure("پردازش OCR ناموفق بود؛ سلامت فایل و اتصال اینترنت برای دریافت مدل زبان را بررسی کنید.");
