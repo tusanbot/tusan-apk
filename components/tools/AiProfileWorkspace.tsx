@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { getAppSupabase } from "@/lib/supabase/client";
+import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePasswordRecovery } from "@/lib/supabase/client";
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
@@ -75,6 +75,10 @@ export default function AiProfileWorkspace() {
 
     // Subscribe before reading the initial session. This prevents a slower
     // getSession() result from overwriting a newer sign-in/refresh event.
+    void hasPendingNativePasswordRecovery().then((pending) => {
+      if (pending) setRecoveryMode(true);
+    });
+
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       authEventObserved.current = true;
       setUser(session?.user ?? null);
@@ -192,6 +196,7 @@ export default function AiProfileWorkspace() {
     try {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
+      await clearPendingNativePasswordRecovery();
       setNewPassword("");
       setRecoveryMode(false);
       setNotice("رمز عبور با موفقیت تغییر کرد.");
