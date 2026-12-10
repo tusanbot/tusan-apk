@@ -67,8 +67,31 @@ public class TosanVideoEditWorker extends Worker {
             if (!resultDir.exists() && !resultDir.mkdirs()) return fail("ساخت پوشه خروجی ناموفق بود.", id, sourcePath, null);
             resultDir = resultDir.getCanonicalFile();
             File output = new File(resultDir, outputName).getCanonicalFile();
-            if (!output.getPath().startsWith(resultDir.getPath() + File.separator) || output.exists()) {
-                return fail("مسیر خروجی نامعتبر است یا فایل هم‌نام وجود دارد.", id, sourcePath, null);
+            if (!output.getPath().startsWith(resultDir.getPath() + File.separator)) {
+                return fail("مسیر خروجی نامعتبر است.", id, sourcePath, null);
+            }
+            if (output.exists()) {
+                boolean complete = false;
+                MediaMetadataRetriever existingOutput = new MediaMetadataRetriever();
+                try {
+                    existingOutput.setDataSource(output.getAbsolutePath());
+                    String duration = existingOutput.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                    complete = duration != null && Long.parseLong(duration) > 0;
+                } catch (Exception ignored) {
+                    complete = false;
+                } finally { existingOutput.release(); }
+                if (complete) {
+                    long existingStart = getInputData().getLong("startMs", 0L);
+                    long existingEnd = getInputData().getLong("endMs", 0L);
+                    int minutes = Math.max(1, (int)Math.ceil((existingEnd - existingStart) / 60000.0));
+                    TosanOperationStore.save(getApplicationContext(), id, "SUCCEEDED", 100, null,
+                        output.getAbsolutePath(), outputName, "ویرایش ویدیو");
+                    TosanOperationStore.saveProcessedMinutes(getApplicationContext(), id, minutes);
+                    return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
+                        .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
+                        .putInt("processedMinutes", minutes).build());
+                }
+                if (!output.delete()) return fail("پاک‌سازی خروجی ناقص قبلی ناموفق بود.", id, sourcePath, null);
             }
             partial = new File(resultDir, "." + id + ".partial.mp4");
             if (partial.exists() && !partial.delete()) {
