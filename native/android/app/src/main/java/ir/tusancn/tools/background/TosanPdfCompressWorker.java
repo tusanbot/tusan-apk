@@ -8,6 +8,7 @@ import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
 import com.tom_roush.pdfbox.pdmodel.PDPage;
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory;
@@ -19,7 +20,7 @@ import java.io.IOException;
 
 public class TosanPdfCompressWorker extends Worker {
     private static final long MAX_BYTES = 25L * 1024 * 1024;
-    private static final long MAX_PIXELS = 16000000L;
+    private static final long MAX_PIXELS = 8000000L;
 
     public TosanPdfCompressWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -55,7 +56,8 @@ public class TosanPdfCompressWorker extends Worker {
             float scale = "strong".equals(preset) ? 1.0f : ("light".equals(preset) ? 1.6f : 1.3f);
             int quality = "strong".equals(preset) ? 48 : ("light".equals(preset) ? 84 : 68);
             PDFBoxResourceLoader.init(getApplicationContext());
-            try (PDDocument input = PDDocument.load(source); PDDocument result = new PDDocument()) {
+            try (PDDocument input = PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly());
+                 PDDocument result = new PDDocument(MemoryUsageSetting.setupTempFileOnly())) {
                 int pageCount = input.getNumberOfPages();
                 if (pageCount < 1 || pageCount > 100) return failure("هر PDF برای فشرده‌سازی پس‌زمینه باید بین ۱ تا ۱۰۰ صفحه داشته باشد.");
                 PDFRenderer renderer = new PDFRenderer(input);
@@ -76,9 +78,8 @@ public class TosanPdfCompressWorker extends Worker {
                         byte[] imageBytes = jpeg.toByteArray();
                         PDPage page = new PDPage(new PDRectangle(bitmap.getWidth() / pageScale, bitmap.getHeight() / pageScale));
                         result.addPage(page);
-                        result.getDocumentCatalog();
                         com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject image =
-                            JPEGFactory.createFromByteArray(result, imageBytes);
+                            com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(result, imageBytes, "page-" + index + ".jpg");
                         try (com.tom_roush.pdfbox.pdmodel.PDPageContentStream stream =
                             new com.tom_roush.pdfbox.pdmodel.PDPageContentStream(result, page)) {
                             stream.drawImage(image, 0, 0, page.getMediaBox().getWidth(), page.getMediaBox().getHeight());
@@ -92,8 +93,9 @@ public class TosanPdfCompressWorker extends Worker {
             }
             if (isStopped()) { partial.delete(); return failure("عملیات لغو شد."); }
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت PDF فشرده‌شده ناموفق بود.");
-            if (partial.length() > MAX_BYTES) return failure("حجم خروجی از سقف ۲۵ مگابایت بیشتر شد.");
-            if (!partial.renameTo(output)) return failure("ثبت فایل خروجی ناموفق بود.");
+            if (partial.length() > MAX_BYTES) { partial.delete(); return failure("حجم خروجی از سقف ۲۵ مگابایت بیشتر شد."); }
+            if (partial.length() >= source.length()) { partial.delete(); return failure("این PDF با تنظیم انتخاب‌شده کوچک‌تر نشد؛ نسخه اصلی را نگه دارید یا شدت دیگری انتخاب کنید."); }
+            if (!partial.renameTo(output)) { partial.delete(); return failure("ثبت فایل خروجی ناموفق بود."); }
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             return Result.success(new Data.Builder()
                 .putString("outputPath", output.getAbsolutePath())
