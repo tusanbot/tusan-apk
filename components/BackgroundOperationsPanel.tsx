@@ -169,7 +169,7 @@ export default function BackgroundOperationsPanel() {
     if (!item.outputPath) return;
     setBusyId("download-" + item.id);
     try {
-      if (backgroundOperations.isAvailable() && [".mp4", ".zip", ".docx"].some(ext => (item.outputName || "").toLowerCase().endsWith(ext)) || item.operationType === "تبدیل Word به PDF") {
+      if (backgroundOperations.isAvailable() && ([".mp4", ".zip", ".docx"].some(ext => (item.outputName || "").toLowerCase().endsWith(ext)) || item.operationType === "تبدیل Word به PDF")) {
         await backgroundOperations.exportOutputFile(item.outputPath);
         return;
       }
