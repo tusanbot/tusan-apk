@@ -62,9 +62,23 @@ export default function OcrWorkspace() {
         }
         setBusy(false);
         if(operation.state==="SUCCEEDED"&&operation.outputPath&&loadedOutputPath!==operation.outputPath){
-          loadedOutputPath=operation.outputPath;
           const extracted=await backgroundOperations.readTextOutput(operation.outputPath);
+          const usageKey="tusan-ocr-quota:"+operation.id;
+          if(localStorage.getItem(usageKey)!=="consumed"){
+            const quota=await consumeToolUsageBundle("image-pdf-to-text",[
+              {metricCode:"files",units:1},
+              {metricCode:"pages",units:Math.max(1,operation.processedPages??1)},
+            ]);
+            if(!quota.allowed){
+              loadedOutputPath=operation.outputPath;
+              setError(quotaErrorMessage(quota,"استخراج متن OCR"));
+              setMessage("");
+              return;
+            }
+            localStorage.setItem(usageKey,"consumed");
+          }
           if(!active)return;
+          loadedOutputPath=operation.outputPath;
           setText(extracted);
           setProgress(100);
           setMessage("استخراج متن در پس‌زمینه کامل شد. نتیجه از حافظه خصوصی برنامه بازیابی شد.");
