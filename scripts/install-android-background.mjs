@@ -59,7 +59,7 @@ const authFilter = `
                 <data android:scheme="ir.tusancn.tools" android:host="auth" android:path="/callback" />
             </intent-filter>`;
 if (!manifest.includes('android:scheme="ir.tusancn.tools"')) {
-  const activityPattern = /(<activity\\b[^>]*android:name="[^"]*MainActivity"[^>]*>[\\s\\S]*?)(\\s*<\\/activity>)/;
+  const activityPattern = /(<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>[\s\\S]*?)(\s*<\/activity>)/;
   if (!activityPattern.test(manifest)) {
     throw new Error("Capacitor MainActivity manifest entry was not found");
   }
