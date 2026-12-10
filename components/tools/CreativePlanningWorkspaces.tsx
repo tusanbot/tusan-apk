@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Download, Plus, Printer, Trash2, X, Type, Palette, SlidersHorizontal, CalendarDays, Settings2 } from "lucide-react";
+import { Download, Plus, Printer, Trash2, X, Type, Palette, SlidersHorizontal, CalendarDays } from "lucide-react";
 import { saveOutputFile } from "@/lib/tool-history";
 
 const days = ["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
