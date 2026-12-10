@@ -1198,6 +1198,9 @@ main:has(.video-timeline-panel) video { display:block; }
   display:flex; flex-direction:column;
 }
 main:has(.tool-workspace-hero)>header { flex:0 0 auto; }
+main:has(.tool-workspace-hero):not(.tool-editor-screen)>:not(header):not(style):not(canvas) {
+  flex:1 1 auto; min-height:0; max-height:100%; overflow:auto; overscroll-behavior:contain;
+}
 main:has(.tool-workspace-hero)>section {
   flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
 }
