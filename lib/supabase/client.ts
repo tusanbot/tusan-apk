@@ -8,6 +8,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 let client: SupabaseClient | null = null;
 let nativeLifecycleBound = false;
 let nativeAuthCallbackBound = false;
+const nativeAuthCallbackTasks = new Map<string, Promise<boolean>>();
+const completedNativeAuthCodes = new Set<string>();
 
 const AUTH_STORAGE_KEY = "sb-jpetkaqdiqczhflzdmsj-auth-token";
 
@@ -49,14 +51,36 @@ async function handleNativeAuthCallback(current: SupabaseClient, url: string) {
     if (
       callback.protocol !== "ir.tusancn.tools:" ||
       callback.hostname !== "auth" ||
-      callback.pathname !== "/callback" ||
-      !callback.searchParams.has("code")
+      callback.pathname !== "/callback"
     ) return;
+    const code = callback.searchParams.get("code");
+    if (!code || completedNativeAuthCodes.has(code)) return;
 
-    const { error } = await current.auth.exchangeCodeForSession(url);
-    if (error) {
-      // Keep any existing local session intact if a callback is stale or invalid.
-      console.warn("Native authentication callback could not be exchanged.", error.message);
+    // appUrlOpen and getLaunchUrl can report the same cold-start callback.
+    // Share one exchange promise so a one-time PKCE code is never consumed twice.
+    const existing = nativeAuthCallbackTasks.get(code);
+    if (existing) {
+      await existing;
+      return;
+    }
+    const task = current.auth.exchangeCodeForSession(url).then(({ error }) => {
+      if (error) {
+        // Keep any existing local session intact if a callback is stale or invalid.
+        console.warn("Native authentication callback could not be exchanged.", error.message);
+        return false;
+      }
+      completedNativeAuthCodes.add(code);
+      if (completedNativeAuthCodes.size > 16) {
+        const oldest = completedNativeAuthCodes.values().next().value;
+        if (oldest) completedNativeAuthCodes.delete(oldest);
+      }
+      return true;
+    });
+    nativeAuthCallbackTasks.set(code, task);
+    try {
+      await task;
+    } finally {
+      nativeAuthCallbackTasks.delete(code);
     }
   } catch {
     // Ignore unrelated app URLs and malformed callback payloads.
