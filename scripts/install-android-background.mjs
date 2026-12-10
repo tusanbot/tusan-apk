@@ -11,14 +11,17 @@ await cp(sourceRoot, targetRoot, { recursive: true });
 
 const gradlePath = path.join(androidRoot, "app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
-const dependency = '    implementation "androidx.work:work-runtime:2.10.1"';
+const dependencies = [
+  '    implementation "androidx.work:work-runtime:2.10.1"',
+  '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'
+];
 if (!gradle.includes("androidx.work:work-runtime")) {
   const marker = /dependencies\s*\{/;
   if (marker.test(gradle)) {
-    gradle = gradle.replace(marker, (match) => match + "\n" + dependency);
+    gradle = gradle.replace(marker, (match) => match + "\n" + dependencies.join("\n"));
   } else {
     // Capacitor templates can omit an app-level dependency block; Gradle accepts one at EOF.
-    gradle += "\n\ndependencies {\n" + dependency + "\n}\n";
+    gradle += "\n\ndependencies {\n" + dependencies.join("\n") + "\n}\n";
   }
   await writeFile(gradlePath, gradle);
 }
