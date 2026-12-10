@@ -13,7 +13,7 @@ const themes = [
 ];
 const slogans=["با هم برای مدرسه‌ای بهتر","صدای شما، انتخاب من","ایده‌های نو؛ مدرسه‌ای پویا","قول نمی‌دهم؛ عمل می‌کنم","یک رأی، یک تغییر مثبت"];
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
-async function persist(toolId:string,title:string,name:string,blob:Blob){return saveOutputFile({toolId,toolTitle:title,fileName:name,blob});}
+async function persist(toolId:string,title:string,name:string,blob:Blob){return saveOutputFile({toolId,toolTitle:title,fileName:name,blob,openAfterSave:false});}
 function useDraft(key:string,value:unknown,setter:(v:any)=>void){
  const setterRef=useRef(setter);setterRef.current=setter;const serialized=JSON.stringify(value);
  useEffect(()=>{try{const raw=localStorage.getItem(key);if(!raw)return;const d=JSON.parse(raw);if(Date.now()-d.savedAt<86400000&&d.value)setterRef.current(d.value);else localStorage.removeItem(key)}catch{}},[key]);
