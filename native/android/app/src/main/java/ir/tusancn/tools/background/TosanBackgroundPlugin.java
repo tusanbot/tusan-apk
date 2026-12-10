@@ -1,6 +1,7 @@
 package ir.tusancn.tools.background;
 
 import android.content.Context;
+import android.util.Base64;
 import androidx.work.Data;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
@@ -14,6 +15,7 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -23,7 +25,64 @@ import java.util.concurrent.Executor;
 public class TosanBackgroundPlugin extends Plugin {
     private static final String TAG = "tusan-background-operation";
     private static final String OPERATION_TAG_PREFIX = "tusan-op-";
+    private static final String INPUT_DIR = "background-inputs";
+    private static final int MAX_INPUT_BYTES = 25 * 1024 * 1024;
     private static final Executor DIRECT_EXECUTOR = Runnable::run;
+
+    @PluginMethod
+    public void stageFile(PluginCall call) {
+        String encoded = call.getString("base64");
+        String fileName = call.getString("fileName");
+        if (encoded == null || fileName == null ||
+            !fileName.matches("[A-Za-z0-9._-]{1,120}")) {
+            call.reject("فایل ورودی یا نام آن معتبر نیست.");
+            return;
+        }
+        File partial = null;
+        try {
+            String payload = encoded.startsWith("data:") && encoded.contains(",")
+                ? encoded.substring(encoded.indexOf(',') + 1) : encoded;
+            long estimatedBytes = (long) payload.length() * 3 / 4;
+            if (estimatedBytes <= 0 || estimatedBytes > MAX_INPUT_BYTES) {
+                call.reject("حجم فایل ورودی باید حداکثر ۲۵ مگابایت باشد.");
+                return;
+            }
+            byte[] bytes = Base64.decode(payload, Base64.DEFAULT);
+            if (bytes.length == 0 || bytes.length > MAX_INPUT_BYTES) {
+                call.reject("حجم فایل ورودی باید حداکثر ۲۵ مگابایت باشد.");
+                return;
+            }
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File directory = new File(root, INPUT_DIR);
+            if (!directory.exists() && !directory.mkdirs()) {
+                call.reject("ساخت فضای خصوصی ورودی ناموفق بود.");
+                return;
+            }
+            directory = directory.getCanonicalFile();
+            File destination = new File(directory, UUID.randomUUID() + "-" + fileName).getCanonicalFile();
+            if (!destination.getPath().startsWith(directory.getPath() + File.separator)) {
+                call.reject("مسیر فایل ورودی معتبر نیست.");
+                return;
+            }
+            partial = new File(directory, "." + UUID.randomUUID() + ".partial");
+            try (FileOutputStream output = new FileOutputStream(partial)) {
+                output.write(bytes);
+                output.getFD().sync();
+            }
+            if (!partial.renameTo(destination)) {
+                call.reject("ذخیره فایل ورودی ناموفق بود.");
+                return;
+            }
+            JSObject result = new JSObject();
+            result.put("sourcePath", destination.getAbsolutePath());
+            result.put("fileName", fileName);
+            result.put("size", bytes.length);
+            call.resolve(result);
+        } catch (Exception error) {
+            if (partial != null) partial.delete();
+            call.reject("انتقال فایل به فضای خصوصی برنامه ناموفق بود.", error);
+        }
+    }
 
     @PluginMethod
     public void enqueueCopy(PluginCall call) {
