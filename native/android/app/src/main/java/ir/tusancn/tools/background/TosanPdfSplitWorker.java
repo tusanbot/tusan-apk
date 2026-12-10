@@ -18,6 +18,7 @@ public class TosanPdfSplitWorker extends Worker {
         int from=getInputData().getInt("fromPage",0), to=getInputData().getInt("toPage",0);
         File partial=null;
         try {
+            TosanForeground.start(this, getApplicationContext(), operationId, "تقسیم PDF");
             if(sourcePath==null||outputName==null||operationId==null||!outputName.matches("[A-Za-z0-9._-]{1,120}")||from<1||to<from||to-from>499) return failure("تنظیمات تقسیم PDF معتبر نیست.");
             File root=getApplicationContext().getFilesDir().getCanonicalFile();
             File inputDir=new File(root,"background-inputs").getCanonicalFile();
