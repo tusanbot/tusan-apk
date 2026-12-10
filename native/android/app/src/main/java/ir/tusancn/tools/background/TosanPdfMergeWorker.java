@@ -25,11 +25,12 @@ public class TosanPdfMergeWorker extends Worker {
                 return failure("تنظیمات ادغام PDF معتبر نیست.");
             }
             File root = getApplicationContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, "background-inputs").getCanonicalFile();
             File[] sources = new File[sourcePaths.length];
             long totalBytes = 0;
             for (int i = 0; i < sourcePaths.length; i++) {
                 File source = new File(sourcePaths[i]).getCanonicalFile();
-                if (!source.getPath().startsWith(root.getPath() + File.separator) ||
+                if (!source.getPath().startsWith(inputDir.getPath() + File.separator) ||
                     !source.isFile() || source.length() <= 0) {
                     return failure("یکی از فایل‌های ورودی معتبر نیست.");
                 }
@@ -68,7 +69,7 @@ public class TosanPdfMergeWorker extends Worker {
             if (isStopped()) { partial.delete(); return failure("عملیات لغو شد."); }
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت فایل PDF خروجی ناموفق بود.");
             if (partial.length() > 25L * 1024 * 1024) return failure("حجم فایل خروجی از سقف ۲۵ مگابایت بیشتر شد.");
-            if (output.exists() && !output.delete()) return failure("جایگزینی فایل خروجی ناموفق بود.");
+            if (output.exists()) { partial.delete(); return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");}
             if (!partial.renameTo(output)) return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             return Result.success(new Data.Builder()
