@@ -696,6 +696,7 @@ public class TosanBackgroundPlugin extends Plugin {
             else if (name.endsWith(".pdf")) mime = "application/pdf";
             else if (name.endsWith(".txt")) mime = "text/plain";
             else if (name.endsWith(".zip")) mime = "application/zip";
+            else if (name.endsWith(".docx")) mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType(mime);
@@ -878,6 +879,8 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("id", saved.optString("id"));
         result.put("state", saved.optString("state", "FAILED"));
         result.put("progress", saved.optInt("progress", 0));
+        int processedPages = saved.optInt("processedPages", 0);
+        if (processedPages > 0) result.put("processedPages", processedPages);
         int processedMinutes = saved.optInt("processedMinutes", 0);
         if (processedMinutes > 0) result.put("processedMinutes", processedMinutes);
         int processedImages = saved.optInt("processedImages", 0);
@@ -899,6 +902,7 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("state", info.getState().name());
         result.put("progress", info.getProgress().getInt("progress", 0));
         int processedPages = info.getOutputData().getInt("processedPages", 0);
+        if (processedPages <= 0) { org.json.JSONObject pageRecord = TosanOperationStore.get(context, id); if (pageRecord != null) processedPages = pageRecord.optInt("processedPages", 0); }
         int processedMinutes = info.getOutputData().getInt("processedMinutes", 0);
         int processedImages = info.getOutputData().getInt("processedImages", 0);
         if (processedMinutes > 0) result.put("processedMinutes", processedMinutes);
