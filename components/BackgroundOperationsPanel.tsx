@@ -32,6 +32,7 @@ export default function BackgroundOperationsPanel() {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const chargingVideoIds = useRef(new Set<string>());
+  const chargingImageIds = useRef(new Set<string>());
 
   const refresh = useCallback(async (quiet = false) => {
     if (!backgroundOperations.isAvailable()) {
@@ -65,6 +66,27 @@ export default function BackgroundOperationsPanel() {
           // A transient network failure is retried on the next status refresh.
         } finally {
           chargingVideoIds.current.delete(item.id);
+        }
+      }
+      // Charge successful native image jobs once; the count survives WorkManager history pruning.
+      for (const item of result.items) {
+        if (item.operationType !== "ویرایش عکس" || item.state !== "SUCCEEDED" || chargingImageIds.current.has(item.id)) continue;
+        const key = "tusan-image-quota:" + item.id;
+        try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
+        chargingImageIds.current.add(item.id);
+        try {
+          const quota = await consumeToolUsageBundle("image-manager", [
+            { metricCode: "images", units: Math.max(1, item.processedImages ?? 1) },
+          ]);
+          if (quota.allowed) {
+            try { window.localStorage.setItem(key, "1"); } catch {}
+          } else {
+            setError(quotaErrorMessage(quota, "ویرایش عکس"));
+          }
+        } catch {
+          // A transient network failure is retried on the next status refresh.
+        } finally {
+          chargingImageIds.current.delete(item.id);
         }
       }
       // Native bridge returns active WorkManager items first, then durable history by last update.
@@ -104,7 +126,7 @@ export default function BackgroundOperationsPanel() {
     if (!item.outputPath) return;
     setBusyId("download-" + item.id);
     try {
-      if (backgroundOperations.isAvailable() && (item.outputName || "").toLowerCase().endsWith(".mp4")) {
+      if (backgroundOperations.isAvailable() && [".mp4", ".zip"].some(ext => (item.outputName || "").toLowerCase().endsWith(ext))) {
         await backgroundOperations.exportOutputFile(item.outputPath);
         return;
       }
@@ -116,7 +138,7 @@ export default function BackgroundOperationsPanel() {
       const isText = outputName.endsWith(".txt");
       const blob = new Blob([bytes], { type: isZip ? "application/zip" : isText ? "text/plain;charset=utf-8" : "application/pdf" });
       await saveOutputFile({
-        toolId: item.operationType === "استخراج متن OCR" ? "image-pdf-to-text" : item.operationType === "ویرایش ویدیو" ? "video-manager" : "pdf-manager",
+        toolId: item.operationType === "استخراج متن OCR" ? "image-pdf-to-text" : item.operationType === "ویرایش ویدیو" ? "video-manager" : item.operationType === "ویرایش عکس" ? "image-manager" : "pdf-manager",
         toolTitle: item.operationType || "پردازش فایل",
         fileName: file.fileName || "tusan-output.pdf",
         blob,
@@ -159,7 +181,7 @@ export default function BackgroundOperationsPanel() {
               {(active || item.state === "SUCCEEDED") && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }}/></div>}
               {item.error && <p className="mt-2 text-xs leading-6 text-red-700">{item.error}</p>}
               {item.outputPath && <p className="mt-2 text-[11px] text-[var(--text-muted)]">فایل خروجی آماده دریافت است.</p>}
-              {item.state === "SUCCEEDED" && item.outputPath && <button type="button" disabled={busyId === "download-" + item.id} onClick={() => void downloadOutput(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{busyId === "download-" + item.id ? "در حال دریافت…" : item.outputName?.toLowerCase().endsWith(".zip") ? "دریافت تصاویر (ZIP)" : item.outputName?.toLowerCase().endsWith(".txt") ? "دریافت متن (TXT)" : item.outputName?.toLowerCase().endsWith(".mp4") ? "ذخیره ویدیو (MP4)" : "دریافت فایل PDF"}</button>}
+              {item.state === "SUCCEEDED" && item.outputPath && <button type="button" disabled={busyId === "download-" + item.id} onClick={() => void downloadOutput(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{busyId === "download-" + item.id ? "در حال دریافت…" : item.outputName?.toLowerCase().endsWith(".zip") ? "دریافت تصاویر (ZIP)" : item.outputName?.toLowerCase().endsWith(".txt") ? "دریافت متن (TXT)" : item.outputName?.toLowerCase().endsWith(".mp4") ? "ذخیره ویدیو (MP4)" : item.operationType === "ویرایش عکس" ? "دریافت تصاویر (ZIP)" : "دریافت فایل PDF"}</button>}
             </div>
             {active && <button type="button" disabled={busyId === item.id} onClick={() => void cancel(item.id)} className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">{busyId === item.id ? "در حال لغو…" : "لغو"}</button>}
           </div>
