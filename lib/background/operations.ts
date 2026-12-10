@@ -13,6 +13,7 @@ export type BackgroundOperation = {
   error?: string;
   processedPages?: number;
   processedMinutes?: number;
+  processedImages?: number;
 };
 
 export type StagedBackgroundFile = {
