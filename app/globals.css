@@ -1193,10 +1193,6 @@ main:has(.video-timeline-panel) video { display:block; }
   position:relative; padding-bottom:var(--tool-bottom-nav-height,76px);
 }
 .app-shell-tool .app-content > section { display:none!important; }
-.app-shell-tool main:has(.tool-workspace-hero) {
-  height:100%; min-height:0!important; max-height:100%; overflow:hidden;
-  display:flex; flex-direction:column;
-}
 .app-shell-tool .app-content > main > header { flex:0 0 auto; }
 .app-shell-tool:not(.app-shell-tool-editor) .app-content > main > :not(header):not(style):not(canvas) {
   flex:1 1 auto; min-height:0; max-height:100%; overflow:auto; overscroll-behavior:contain;
@@ -1284,4 +1280,8 @@ main:has(.video-timeline-panel) video { display:block; }
 }
 .app-shell-tool-editor .app-content > main.tool-editor-screen > .tool-editor-panel {
   flex:0 1 34%; max-height:38%; min-height:0; overflow-y:auto; padding:12px!important;
+}
+
+.app-shell-tool .app-content > main > div > .tool-workspace-hero {
+  position:sticky; top:0; z-index:12;
 }
