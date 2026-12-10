@@ -633,6 +633,12 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("id", id);
         result.put("state", info.getState().name());
         result.put("progress", info.getProgress().getInt("progress", 0));
+        if (info.getState().isFinished()) {
+            TosanOperationStore.cleanupInputs(context, id);
+            if (info.getState() == WorkInfo.State.CANCELLED || info.getState() == WorkInfo.State.FAILED) {
+                TosanOperationStore.cleanupPartial(context, id);
+            }
+        }
         String output = info.getOutputData().getString("outputPath");
         if (output != null) result.put("outputPath", output);
         String error = info.getOutputData().getString("error");
