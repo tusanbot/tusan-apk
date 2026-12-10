@@ -72,6 +72,8 @@ public class TosanPdfMergeWorker extends Worker {
             if (output.exists()) { partial.delete(); return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");}
             if (!partial.renameTo(output)) return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
+            TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "ادغام PDF");
+            for (File source : sources) source.delete();
             return Result.success(new Data.Builder()
                 .putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName)
@@ -88,6 +90,10 @@ public class TosanPdfMergeWorker extends Worker {
     }
 
     private Result failure(String message) {
+        String id = getInputData().getString("operationId");
+        TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED", 0, message, null, null, "ادغام PDF");
+        String[] paths = getInputData().getStringArray("sourcePaths");
+        if (paths != null) for (String path : paths) if (path != null) new File(path).delete();
         return Result.failure(new Data.Builder().putString("error", message).build());
     }
 }
