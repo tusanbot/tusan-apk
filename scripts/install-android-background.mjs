@@ -15,9 +15,9 @@ const dependencies = [
   ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],
   ['com.tom-roush:pdfbox-android', '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'],
   ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"'],
-  ['androidx.media3:media3-transformer', '    implementation "androidx.media3:media3-transformer:1.11.1"'],
-  ['androidx.media3:media3-effect', '    implementation "androidx.media3:media3-effect:1.11.1"'],
-  ['androidx.media3:media3-common', '    implementation "androidx.media3:media3-common:1.11.1"']
+  ['androidx.media3:media3-transformer', '    implementation "androidx.media3:media3-transformer:1.8.1"'],
+  ['androidx.media3:media3-effect', '    implementation "androidx.media3:media3-effect:1.8.1"'],
+  ['androidx.media3:media3-common', '    implementation "androidx.media3:media3-common:1.8.1"']
 ];
 for (const [coordinate, declaration] of dependencies) {
   if (gradle.includes(coordinate)) continue;
