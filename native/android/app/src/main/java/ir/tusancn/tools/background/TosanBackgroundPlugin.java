@@ -326,8 +326,29 @@ public class TosanBackgroundPlugin extends Plugin {
             call.reject("شناسه عملیات معتبر نیست.");
             return;
         }
-        WorkManager.getInstance(getContext()).cancelUniqueWork(OPERATION_TAG_PREFIX + id);
+        androidx.work.Operation cancellation = WorkManager.getInstance(getContext())
+            .cancelUniqueWork(OPERATION_TAG_PREFIX + id);
         TosanOperationStore.save(getContext(), id, "CANCEL_REQUESTED", 0, null, null, null, null);
+        cancellation.getResult().addListener(() -> {
+            try {
+                List<WorkInfo> infos = WorkManager.getInstance(getContext())
+                    .getWorkInfosForUniqueWork(OPERATION_TAG_PREFIX + id).get();
+                if (infos == null || infos.isEmpty()) {
+                    TosanOperationStore.save(getContext(), id, "CANCELLED", 0, null, null, null, null);
+                    return;
+                }
+                WorkInfo info = infos.get(0);
+                String state = info.getState().name();
+                if ("CANCELLED".equals(state) || "SUCCEEDED".equals(state) || "FAILED".equals(state)) {
+                    String error = info.getOutputData().getString("error");
+                    String output = info.getOutputData().getString("outputPath");
+                    String name = info.getOutputData().getString("outputName");
+                    String type = info.getOutputData().getString("operationType");
+                    TosanOperationStore.save(getContext(), id, state,
+                        info.getProgress().getInt("progress", 0), error, output, name, type);
+                }
+            } catch (Exception ignored) {}
+        }, DIRECT_EXECUTOR);
         JSObject result = new JSObject();
         result.put("id", id);
         result.put("state", "CANCEL_REQUESTED");
