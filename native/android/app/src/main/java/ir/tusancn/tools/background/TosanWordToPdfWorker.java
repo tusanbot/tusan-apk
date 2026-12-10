@@ -164,7 +164,7 @@ public class TosanWordToPdfWorker extends Worker {
             ZipEntry document=zip.getEntry("word/document.xml");
             if(document==null) throw new Exception("DOCX document part missing");
             XmlPullParser parser=Xml.newPullParser(); parser.setInput(zip.getInputStream(document),"UTF-8");
-            StringBuilder text=new StringBuilder(); int size=11, align=Layout.Alignment.ALIGN_NORMAL;
+            StringBuilder text=new StringBuilder(); int size=11; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
             boolean bold=false,italic=false,inTable=false; int tableDepth=0;
             for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()) {
                 if(event==XmlPullParser.START_TAG) {
