@@ -67,6 +67,7 @@ public class TosanPdfMergeWorker extends Worker {
             }
             if (isStopped()) { partial.delete(); return failure("عملیات لغو شد."); }
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت فایل PDF خروجی ناموفق بود.");
+            if (partial.length() > 25L * 1024 * 1024) return failure("حجم فایل خروجی از سقف ۲۵ مگابایت بیشتر شد.");
             if (output.exists() && !output.delete()) return failure("جایگزینی فایل خروجی ناموفق بود.");
             if (!partial.renameTo(output)) return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
