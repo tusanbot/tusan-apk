@@ -4,6 +4,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
 import androidx.work.Data;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
@@ -26,7 +27,7 @@ public class TosanPdfSplitWorker extends Worker {
             File output=new File(dir,outputName).getCanonicalFile(); if(!output.getPath().startsWith(dir.getPath()+File.separator)) return failure("مسیر خروجی نامعتبر است.");
             partial=new File(dir,"."+operationId+".partial");
             PDFBoxResourceLoader.init(getApplicationContext());
-            try(PDDocument input=PDDocument.load(source); PDDocument result=new PDDocument()) {
+            try(PDDocument input=PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly()); PDDocument result=new PDDocument(MemoryUsageSetting.setupTempFileOnly())) {
                 int total=input.getNumberOfPages(); if(to>total) { partial.delete(); return failure("بازه صفحات از تعداد صفحات PDF بیشتر است."); }
                 int count=to-from+1;
                 for(int page=from;page<=to;page++) {
