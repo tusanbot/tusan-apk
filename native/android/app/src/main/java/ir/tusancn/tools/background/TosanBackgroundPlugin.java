@@ -15,12 +15,14 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.common.util.concurrent.ListenableFuture;
 import java.io.File;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 
 @CapacitorPlugin(name = "TosanBackground")
 public class TosanBackgroundPlugin extends Plugin {
     private static final String TAG = "tusan-background-operation";
+    private static final String OPERATION_TAG_PREFIX = "tusan-op-";
     private static final Executor DIRECT_EXECUTOR = Runnable::run;
 
     @PluginMethod
@@ -42,9 +44,9 @@ public class TosanBackgroundPlugin extends Plugin {
             Data data = new Data.Builder().putString("operationId", id)
                 .putString("sourcePath", input.getAbsolutePath()).putString("outputName", outputName).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanFileCopyWorker.class)
-                .addTag(TAG).setInputData(data).build();
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
             WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                "tusan-op-" + id, ExistingWorkPolicy.KEEP, request);
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
             JSObject result = new JSObject();
             result.put("id", id);
             result.put("state", "ENQUEUED");
@@ -62,7 +64,7 @@ public class TosanBackgroundPlugin extends Plugin {
             return;
         }
         ListenableFuture<List<WorkInfo>> future =
-            WorkManager.getInstance(getContext()).getWorkInfosForUniqueWork("tusan-op-" + id);
+            WorkManager.getInstance(getContext()).getWorkInfosForUniqueWork(OPERATION_TAG_PREFIX + id);
         future.addListener(() -> {
             try {
                 List<WorkInfo> infos = future.get();
@@ -87,7 +89,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 JSArray items = new JSArray();
                 if (infos != null) {
                     for (WorkInfo info : infos) {
-                        String id = info.getInputData().getString("operationId");
+                        String id = operationIdFromTags(info.getTags());
                         if (id != null) items.put(toJson(id, info));
                     }
                 }
@@ -107,11 +109,21 @@ public class TosanBackgroundPlugin extends Plugin {
             call.reject("شناسه عملیات معتبر نیست.");
             return;
         }
-        WorkManager.getInstance(getContext()).cancelUniqueWork("tusan-op-" + id);
+        WorkManager.getInstance(getContext()).cancelUniqueWork(OPERATION_TAG_PREFIX + id);
         JSObject result = new JSObject();
         result.put("id", id);
         result.put("state", "CANCEL_REQUESTED");
         call.resolve(result);
+    }
+
+    private static String operationIdFromTags(Set<String> tags) {
+        for (String tag : tags) {
+            if (tag.startsWith(OPERATION_TAG_PREFIX)) {
+                String id = tag.substring(OPERATION_TAG_PREFIX.length());
+                if (isValidId(id)) return id;
+            }
+        }
+        return null;
     }
 
     private static boolean isValidId(String id) {
