@@ -44,8 +44,8 @@ public class TosanWordToPdfWorker extends Worker {
     private static final String WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
     private static class Block {
-        String text; String imagePath; int size; boolean bold; boolean italic; int align; boolean pageBreak;
-        Block(String text, int size, boolean bold, boolean italic, int align) {
+        String text; String imagePath; int size; boolean bold; boolean italic; Layout.Alignment align; boolean pageBreak;
+        Block(String text, int size, boolean bold, boolean italic, Layout.Alignment align) {
             this.text=text; this.size=size; this.bold=bold; this.italic=italic; this.align=align;
         }
         Block(String imagePath) { this.imagePath=imagePath; this.size=22; this.align=Layout.Alignment.ALIGN_CENTER; }
