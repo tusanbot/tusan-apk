@@ -107,9 +107,11 @@ public class TosanImageEditWorker extends Worker {
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, "ویرایش عکس");
+            TosanOperationStore.saveProcessedImages(getApplicationContext(), operationId, inputs.length);
             for (File input : inputs) input.delete();
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
-                .putString("outputName", outputName).putString("operationType", "ویرایش عکس").build());
+                .putString("outputName", outputName).putString("operationType", "ویرایش عکس")
+                .putInt("processedImages", inputs.length).build());
         } catch (Exception error) {
             if (isStopped()) return failure("عملیات لغو شد.");
             return failure("پردازش یکی از تصاویر ناموفق بود؛ فرمت یا ابعاد فایل را بررسی کنید.");
