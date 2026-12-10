@@ -80,6 +80,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 output.getFD().sync();
             }
             if (!partial.renameTo(destination)) {
+                partial.delete();
                 call.reject("ذخیره فایل ورودی ناموفق بود.");
                 return;
             }
