@@ -22,7 +22,7 @@ public class TosanPdfSplitWorker extends Worker {
             File root=getApplicationContext().getFilesDir().getCanonicalFile();
             File inputDir=new File(root,"background-inputs").getCanonicalFile();
             File source=new File(sourcePath).getCanonicalFile();
-            if(!source.getPath().startsWith(inputDir.getPath()+File.separator)||!source.isFile()||source.length()<=0||source.length()>25L*1024*1024) return failure("فایل PDF ورودی معتبر نیست یا از سقف ۲۵ مگابایت بیشتر است.");
+            if(!source.getPath().startsWith(inputDir.getPath()+File.separator)||!source.isFile()||source.length()<=0||source.length()>1024L*1024*1024) return failure("فایل PDF ورودی معتبر نیست یا از سقف یک گیگابایت بیشتر است.");
             File dir=new File(root,"background-results"); if(!dir.exists()&&!dir.mkdirs()) return failure("ساخت پوشه خروجی ناموفق بود."); dir=dir.getCanonicalFile();
             File output=new File(dir,outputName).getCanonicalFile(); if(!output.getPath().startsWith(dir.getPath()+File.separator)) return failure("مسیر خروجی نامعتبر است.");
             partial=new File(dir,"."+operationId+".partial");
