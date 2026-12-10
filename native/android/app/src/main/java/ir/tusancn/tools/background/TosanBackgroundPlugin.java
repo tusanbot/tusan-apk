@@ -466,7 +466,12 @@ public class TosanBackgroundPlugin extends Plugin {
             rotation == null || rotation % 90 != 0 || outputWidth == null || outputWidth < 320 || outputWidth > 3840 ||
             quality == null || quality < 10 || quality > 100 || cropX == null || cropY == null ||
             cropW == null || cropH == null || cropX < 0 || cropY < 0 || cropW <= 0 || cropH <= 0 ||
-            cropX + cropW > 1.001f || cropY + cropH > 1.001f) {
+            cropX + cropW > 1.001f || cropY + cropH > 1.001f ||
+            (watermark != null && watermark.length() > 120) || textX == null || textY == null || textSize == null ||
+            textX < 0 || textX > 1 || textY < 0 || textY > 1 || textSize < 2 || textSize > 9 ||
+            !("#[0-9A-Fa-f]{6}".matches(watermarkColor == null ? "" : watermarkColor)) ||
+            !("none".equals(filter) || "sepia".equals(filter) || "contrast".equals(filter) ||
+              "bright".equals(filter) || "vivid".equals(filter) || "warm".equals(filter) || "mono".equals(filter))) {
             call.reject("تنظیمات ویرایش عکس معتبر نیست."); return;
         }
         try {
