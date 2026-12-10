@@ -20,7 +20,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 public class TosanPdfToImagesWorker extends Worker {
-    private static final long MAX_BYTES = 25L * 1024 * 1024;
+    private static final long MAX_BYTES = 1024L * 1024 * 1024;
     private static final long MAX_PIXELS = 8000000L;
 
     public TosanPdfToImagesWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -49,7 +49,7 @@ public class TosanPdfToImagesWorker extends Worker {
             File source = new File(sourcePath).getCanonicalFile();
             if (!source.getPath().startsWith(inputDir.getPath() + File.separator) ||
                 !source.isFile() || source.length() <= 0 || source.length() > MAX_BYTES) {
-                return failure("فایل PDF ورودی معتبر نیست یا از سقف ۲۵ مگابایت بیشتر است.");
+                return failure("فایل PDF ورودی معتبر نیست یا از سقف یک گیگابایت بیشتر است.");
             }
             File outputDir = new File(root, "background-results");
             if (!outputDir.exists() && !outputDir.mkdirs()) return failure("ساخت پوشه خروجی ناموفق بود.");
