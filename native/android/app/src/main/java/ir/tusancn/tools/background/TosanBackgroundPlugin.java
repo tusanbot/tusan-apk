@@ -282,6 +282,51 @@ public class TosanBackgroundPlugin extends Plugin {
 
 
     @PluginMethod
+    public void enqueueVideoEdit(PluginCall call) {
+        String sourcePath = call.getString("sourcePath");
+        String outputName = call.getString("outputName");
+        Long startMs = call.getLong("startMs");
+        Long endMs = call.getLong("endMs");
+        Float left = call.getFloat("cropLeft"), right = call.getFloat("cropRight");
+        Float bottom = call.getFloat("cropBottom"), top = call.getFloat("cropTop");
+        Integer longSide = call.getInt("outputLongSide"), bitrate = call.getInt("bitrate");
+        Boolean mute = call.getBoolean("mute");
+        if (sourcePath == null || outputName == null || startMs == null || endMs == null ||
+            !outputName.matches("[A-Za-z0-9._-]{1,120}") || endMs <= startMs ||
+            left == null || right == null || bottom == null || top == null ||
+            longSide == null || bitrate == null || longSide < 320 || longSide > 3840 ||
+            bitrate < 250000 || bitrate > 12000000) {
+            call.reject("تنظیمات ویرایش ویدیو معتبر نیست."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
+            File input = new File(sourcePath).getCanonicalFile();
+            if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
+                !input.isFile() || input.length() <= 0 || input.length() > MAX_PICKED_INPUT_BYTES) {
+                call.reject("فایل ویدیویی باید در فضای خصوصی برنامه و حداکثر یک گیگابایت باشد."); return;
+            }
+            String id = UUID.randomUUID().toString();
+            Data data = new Data.Builder().putString("operationId", id)
+                .putString("sourcePath", input.getAbsolutePath()).putString("outputName", outputName)
+                .putLong("startMs", startMs).putLong("endMs", endMs)
+                .putFloat("cropLeft", left).putFloat("cropRight", right)
+                .putFloat("cropBottom", bottom).putFloat("cropTop", top)
+                .putInt("outputLongSide", longSide).putInt("bitrate", bitrate)
+                .putBoolean("mute", mute != null && mute)
+                .putString("operationType", "ویرایش ویدیو").build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanVideoEditWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "ویرایش ویدیو");
+            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
+            call.resolve(result);
+        } catch (Exception error) { call.reject("ثبت ویرایش ویدیو در صف پس‌زمینه ناموفق بود.", error); }
+    }
+
+    @PluginMethod
     public void enqueuePdfCompress(PluginCall call) {
         String sourcePath = call.getString("sourcePath");
         String outputName = call.getString("outputName");
