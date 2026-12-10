@@ -36,8 +36,8 @@ public class TosanPdfMergeWorker extends Worker {
                     return failure("یکی از فایل‌های ورودی معتبر نیست.");
                 }
                 totalBytes += source.length();
-                if (totalBytes > 25L * 1024 * 1024) {
-                    return failure("حجم مجموع فایل‌ها نباید از ۲۵ مگابایت بیشتر باشد.");
+                if (totalBytes > 1024L * 1024 * 1024) {
+                    return failure("حجم مجموع فایل‌ها نباید از یک گیگابایت بیشتر باشد.");
                 }
                 sources[i] = source;
             }
