@@ -1188,11 +1188,11 @@ main:has(.video-timeline-panel) video { display:block; }
   :root { --tool-topbar-height:60px; --tool-bottom-nav-height:64px; }
 }
 .app-shell:has(.tool-editor-screen) {
-  height:100dvh; min-height:0; overflow:hidden; display:flex; flex-direction:column; padding-bottom:0;
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height:0; overflow:hidden; display:flex; flex-direction:column; padding-bottom:0;
 }
 .app-shell:has(.tool-editor-screen) .app-topbar { flex:0 0 var(--tool-topbar-height); }
 .app-shell:has(.tool-editor-screen) .app-content {
-  flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; position:relative;
+  flex:1 1 auto; min-height:0; overflow:hidden; display:flex; flex-direction:column; position:relative; padding-bottom:var(--tool-bottom-nav-height);
 }
 .app-shell:has(.tool-editor-screen) .app-content > section[aria-label="عملیات پس‌زمینه"],
 .app-shell:has(.tool-editor-screen) .app-content > section[aria-label^="سوابق "] { display:none!important; }
@@ -1243,3 +1243,6 @@ main:has(.video-timeline-panel) video { display:block; }
  .tool-editor-panel { flex-basis:38%; max-height:42%; padding:10px; }
  .tool-editor-panel-head { top:-10px; margin:-10px -10px 10px; padding:9px 10px; }
 }
+
+.poster-preview { flex:0 0 auto; height:100%; max-height:100%; aspect-ratio:3/4; width:auto; }
+.planner-preview-scroll { min-height:0; overscroll-behavior:contain; scrollbar-width:thin; }
