@@ -152,6 +152,7 @@ public class TosanVideoEditWorker extends Worker {
                         .setRequestedVideoEncoderSettings(new VideoEncoderSettings.Builder().setBitrate(bitrate).build()).build();
                     transformerRef[0] = new Transformer.Builder(getApplicationContext())
                         .setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .setPortraitEncodingEnabled(true)
                         .setEncoderFactory(encoder).addListener(listener).build();
                     transformerRef[0].start(edited, finalPartial.getAbsolutePath());
                 } catch (Throwable error) { failure.set(error); finished.countDown(); }
