@@ -84,7 +84,7 @@ public class TosanWordToPdfWorker extends Worker {
                 int y=MARGIN, completed=0, total=Math.max(1,blocks.size());
                 canvas.drawColor(Color.WHITE);
                 for(Block block:blocks) {
-                    if(isStopped()) { page.recycle(); return failure("عملیات لغو شد."); }
+                    if(isStopped()) { if(!page.isRecycled())page.recycle(); return failure("عملیات لغو شد."); }
                     if(block.pageBreak) {
                         addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
                         canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; continue;
@@ -120,7 +120,7 @@ public class TosanWordToPdfWorker extends Worker {
                     completed++;
                     if(completed%5==0||completed==total) setProgressAsync(new Data.Builder().putInt("progress",Math.min(95,completed*95/total)).build());
                 }
-                addPage(pdf,page); page.recycle();
+                addPage(pdf,page);
                 if(pdf.getNumberOfPages()<1||pdf.getNumberOfPages()>100) return failure("تعداد صفحات خروجی باید حداکثر ۱۰۰ صفحه باشد.");
                 pdf.save(partial);
             }
@@ -189,7 +189,7 @@ public class TosanWordToPdfWorker extends Worker {
                     } else if("blip".equals(name)) {
                         String rid=parser.getAttributeValue(REL_NS,"embed");
                         String target=relations.get(rid);
-                        if(target!=null&&zip.getEntry(target)!=null) blocks.add(new Block(target));
+                        if(target!=null) { if(target.startsWith("/")) target=target.substring(1); else if(!target.startsWith("word/")) target="word/"+target; if(zip.getEntry(target)!=null) blocks.add(new Block(target)); }
                     } else if("pageBreakBefore".equals(name)) blocks.add(Block.pageBreak());
                 } else if(event==XmlPullParser.END_TAG) {
                     String name=parser.getName();
@@ -222,12 +222,13 @@ public class TosanWordToPdfWorker extends Worker {
 
     private void addPage(PDDocument pdf,Bitmap bitmap) throws Exception {
         if(bitmap==null)return;
+        if(pdf.getNumberOfPages()>=100) { bitmap.recycle(); throw new Exception("PDF page limit exceeded"); }
         try(ByteArrayOutputStream bytes=new ByteArrayOutputStream()) {
             if(!bitmap.compress(Bitmap.CompressFormat.JPEG,88,bytes))throw new Exception("Page image encoding failed");
             PDPage page=new PDPage(PDRectangle.A4);pdf.addPage(page);
             PDImageXObject image=PDImageXObject.createFromByteArray(pdf,bytes.toByteArray(),"docx-page-"+pdf.getNumberOfPages()+".jpg");
             try(PDPageContentStream stream=new PDPageContentStream(pdf,page)){stream.drawImage(image,0,0,page.getMediaBox().getWidth(),page.getMediaBox().getHeight());}
-        }
+        } finally { if(!bitmap.isRecycled()) bitmap.recycle(); }
     }
 
     private Result failure(String message) {
