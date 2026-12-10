@@ -120,10 +120,11 @@ export default function BackgroundOperationsPanel() {
             <span className="mt-0.5">{stateIcon(item.state)}</span>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <strong className="text-sm">{labels[item.state] ?? item.state}</strong>
+                <strong className="text-sm">{item.operationType || "عملیات پس‌زمینه"}</strong>
+                <span className="text-xs text-[var(--text-muted)]">{labels[item.state] ?? item.state}</span>
                 <span className="text-xs tabular-nums text-[var(--text-muted)]">{progress}٪</span>
               </div>
-              <p className="mt-1 break-all text-[11px] text-[var(--text-muted)]" dir="ltr">{item.id}</p>
+              {item.outputName && <p className="mt-1 break-all text-[11px] text-[var(--text-muted)]">{item.outputName}</p>}
               {(active || item.state === "SUCCEEDED") && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }}/></div>}
               {item.error && <p className="mt-2 text-xs leading-6 text-red-700">{item.error}</p>}
               {item.outputPath && <p className="mt-2 text-[11px] text-[var(--text-muted)]">فایل خروجی آماده دریافت است.</p>}
