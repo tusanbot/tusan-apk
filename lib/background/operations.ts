@@ -25,6 +25,7 @@ type TosanBackgroundPlugin = {
   enqueuePdfCompress(options: { sourcePath: string; outputName: string; preset: "strong" | "balanced" | "light" }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
   stageFile(options: { base64: string; fileName: string }): Promise<StagedBackgroundFile>;
+  deleteStagedFile(options: { sourcePath: string }): Promise<void>;
   enqueueCopy(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
   getOperation(options: { id: string }): Promise<BackgroundOperation>;
   listOperations(): Promise<{ items: BackgroundOperation[] }>;
@@ -87,6 +88,8 @@ export const backgroundOperations = {
   },
 
   readOutputFile: (path: string) => NativeBackground.readOutputFile({ path }),
+
+  deleteStagedFile: (sourcePath: string) => NativeBackground.deleteStagedFile({ sourcePath }),
 
   enqueuePrivateFileCopy: (sourcePath: string, outputName: string) => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") {
