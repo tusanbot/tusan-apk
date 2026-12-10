@@ -19,7 +19,8 @@ import java.io.File;
 import java.io.IOException;
 
 public class TosanPdfCompressWorker extends Worker {
-    private static final long MAX_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_INPUT_BYTES = 1024L * 1024 * 1024;
+    private static final long MAX_OUTPUT_BYTES = 25L * 1024 * 1024;
     private static final long MAX_PIXELS = 8000000L;
 
     public TosanPdfCompressWorker(@NonNull Context context, @NonNull WorkerParameters params) {
@@ -42,7 +43,7 @@ public class TosanPdfCompressWorker extends Worker {
             File source = new File(sourcePath).getCanonicalFile();
             File inputDir = new File(root, "background-inputs").getCanonicalFile();
             if (!source.getPath().startsWith(inputDir.getPath() + File.separator) ||
-                !source.isFile() || source.length() <= 0 || source.length() > MAX_BYTES) {
+                !source.isFile() || source.length() <= 0 || source.length() > MAX_INPUT_BYTES) {
                 return failure("فایل ورودی باید در فضای خصوصی برنامه و حداکثر یک گیگابایت باشد.");
             }
             File outputDir = new File(root, "background-results");
@@ -93,7 +94,7 @@ public class TosanPdfCompressWorker extends Worker {
             }
             if (isStopped()) { partial.delete(); return failure("عملیات لغو شد."); }
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت PDF فشرده‌شده ناموفق بود.");
-            if (partial.length() > MAX_BYTES) { partial.delete(); return failure("حجم خروجی از سقف ۲۵ مگابایت بیشتر شد."); }
+            if (partial.length() > MAX_OUTPUT_BYTES) { partial.delete(); return failure("حجم خروجی از سقف ۲۵ مگابایت بیشتر شد."); }
             if (partial.length() >= source.length()) { partial.delete(); return failure("این PDF با تنظیم انتخاب‌شده کوچک‌تر نشد؛ نسخه اصلی را نگه دارید یا شدت دیگری انتخاب کنید."); }
             if (!partial.renameTo(output)) { partial.delete(); return failure("ثبت فایل خروجی ناموفق بود."); }
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
