@@ -215,6 +215,50 @@ public class TosanBackgroundPlugin extends Plugin {
 
 
     @PluginMethod
+    public void enqueueImagesToPdf(PluginCall call) {
+        JSArray sourceArray = call.getArray("sourcePaths");
+        String outputName = call.getString("outputName");
+        if (sourceArray == null || sourceArray.length() < 1 || sourceArray.length() > 30 ||
+            outputName == null || !outputName.matches("[A-Za-z0-9._-]{1,120}")) {
+            call.reject("برای تبدیل پس‌زمینه، ۱ تا ۳۰ تصویر و نام خروجی معتبر لازم است."); return;
+        }
+        try {
+            File root = getContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, INPUT_DIR).getCanonicalFile();
+            String[] paths = new String[sourceArray.length()];
+            long totalBytes = 0;
+            for (int i = 0; i < sourceArray.length(); i++) {
+                String requested = sourceArray.getString(i);
+                if (requested == null) { call.reject("مسیر یکی از تصاویر معتبر نیست."); return; }
+                File input = new File(requested).getCanonicalFile();
+                if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
+                    !input.isFile() || input.length() <= 0) {
+                    call.reject("تصاویر باید در فضای خصوصی برنامه باشند."); return;
+                }
+                totalBytes += input.length();
+                if (totalBytes > MAX_INPUT_BYTES) {
+                    call.reject("حجم مجموع تصاویر نباید از ۲۵ مگابایت بیشتر باشد."); return;
+                }
+                paths[i] = input.getAbsolutePath();
+            }
+            String id = UUID.randomUUID().toString();
+            Data data = new Data.Builder().putString("operationId", id)
+                .putStringArray("sourcePaths", paths).putString("outputName", outputName)
+                .putString("operationType", "تبدیل تصاویر به PDF").build();
+            OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanImagesToPdfWorker.class)
+                .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
+            WorkManager.getInstance(getContext()).enqueueUniqueWork(
+                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
+            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null,
+                outputName, "تبدیل تصاویر به PDF");
+            JSObject result = new JSObject();
+            result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+        } catch (Exception error) {
+            call.reject("ثبت عملیات تبدیل تصاویر به PDF ناموفق بود.", error);
+        }
+    }
+
+    @PluginMethod
     public void enqueuePdfToImages(PluginCall call) {
         String sourcePath = call.getString("sourcePath");
         String outputName = call.getString("outputName");
