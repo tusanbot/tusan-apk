@@ -1,0 +1,112 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Activity, CheckCircle2, CircleAlert, Clock3, LoaderCircle, RefreshCw, XCircle } from "lucide-react";
+import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
+
+const labels: Record<string, string> = {
+  ENQUEUED: "در صف اجرا",
+  RUNNING: "در حال اجرا",
+  SUCCEEDED: "تکمیل‌شده",
+  FAILED: "ناموفق",
+  CANCELLED: "لغوشده",
+  BLOCKED: "منتظر پیش‌نیاز",
+};
+
+function stateIcon(state: string) {
+  if (state === "SUCCEEDED") return <CheckCircle2 size={17} className="text-emerald-600" />;
+  if (state === "FAILED") return <CircleAlert size={17} className="text-red-600" />;
+  if (state === "CANCELLED") return <XCircle size={17} className="text-[var(--text-muted)]" />;
+  if (state === "RUNNING") return <LoaderCircle size={17} className="animate-spin text-[var(--primary)]" />;
+  return <Clock3 size={17} className="text-[var(--text-muted)]" />;
+}
+
+export default function BackgroundOperationsPanel() {
+  const [available, setAvailable] = useState(false);
+  const [items, setItems] = useState<BackgroundOperation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async (quiet = false) => {
+    if (!backgroundOperations.isAvailable()) {
+      setAvailable(false);
+      setLoading(false);
+      return;
+    }
+    setAvailable(true);
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const result = await backgroundOperations.list();
+      setItems(result.items.slice().sort((a, b) => b.id.localeCompare(a.id)));
+      setError("");
+    } catch {
+      setError("خواندن وضعیت عملیات پس‌زمینه ناموفق بود. اتصال اپلیکیشن را بررسی کنید.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => { void refresh(true); }, 2500);
+    const onResume = () => { void refresh(true); };
+    document.addEventListener("visibilitychange", onResume);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onResume);
+    };
+  }, [refresh]);
+
+  async function cancel(id: string) {
+    setBusyId(id);
+    try {
+      await backgroundOperations.cancel(id);
+      await refresh(true);
+    } catch {
+      setError("درخواست لغو عملیات ثبت نشد؛ دوباره تلاش کنید.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  if (!available) return null;
+  const activeCount = items.filter(item => ["ENQUEUED", "RUNNING", "BLOCKED"].includes(item.state)).length;
+
+  return <section dir="rtl" className="mx-auto mt-5 w-full max-w-3xl rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-5" aria-label="عملیات پس‌زمینه">
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="flex items-center gap-2">
+        <span className="grid size-9 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><Activity size={18}/></span>
+        <div><h2 className="font-black">عملیات پس‌زمینه</h2><p className="mt-1 text-xs text-[var(--text-muted)]">{activeCount ? activeCount + " عملیات در جریان یا در صف" : "وضعیت و تاریخچه عملیات دستگاه"}</p></div>
+      </div>
+      <button type="button" onClick={() => void refresh(true)} disabled={refreshing} className="grid size-9 place-items-center rounded-lg border border-[var(--border)] disabled:opacity-50" aria-label="تازه‌سازی عملیات"><RefreshCw size={15} className={refreshing ? "animate-spin" : ""}/></button>
+    </div>
+    {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-xs leading-6 text-red-800">{error}</p>}
+    {loading ? <p className="py-4 text-center text-sm text-[var(--text-muted)]">در حال بازیابی عملیات ذخیره‌شده…</p>
+      : items.length === 0 ? <p className="rounded-xl bg-[var(--surface-muted)] px-4 py-5 text-center text-sm text-[var(--text-muted)]">هنوز عملیاتی در صف پس‌زمینه ثبت نشده است.</p>
+      : <div className="space-y-2">{items.map(item => {
+        const active = ["ENQUEUED", "RUNNING", "BLOCKED"].includes(item.state);
+        const progress = Math.max(0, Math.min(100, item.progress ?? 0));
+        return <article key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+          <div className="flex items-start gap-2">
+            <span className="mt-0.5">{stateIcon(item.state)}</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-sm">{labels[item.state] ?? item.state}</strong>
+                <span className="text-xs tabular-nums text-[var(--text-muted)]">{progress}٪</span>
+              </div>
+              <p className="mt-1 break-all text-[11px] text-[var(--text-muted)]" dir="ltr">{item.id}</p>
+              {(active || item.state === "SUCCEEDED") && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }}/></div>}
+              {item.error && <p className="mt-2 text-xs leading-6 text-red-700">{item.error}</p>}
+              {item.outputPath && <p className="mt-2 break-all text-[11px] text-[var(--text-muted)]">خروجی: {item.outputPath}</p>}
+            </div>
+            {active && <button type="button" disabled={busyId === item.id} onClick={() => void cancel(item.id)} className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">{busyId === item.id ? "در حال لغو…" : "لغو"}</button>}
+          </div>
+        </article>;
+      })}</div>}
+    <p className="mt-3 text-[10px] leading-5 text-[var(--text-muted)]">وضعیت‌ها از صف بومی Android بازیابی می‌شوند. توقف اجباری برنامه از تنظیمات Android می‌تواند اجرای کارها را تا بازشدن دوباره برنامه متوقف کند.</p>
+  </section>;
+}
