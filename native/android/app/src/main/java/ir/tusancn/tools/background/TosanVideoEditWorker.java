@@ -2,6 +2,7 @@ package ir.tusancn.tools.background;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
 import android.os.Handler;
@@ -126,7 +127,7 @@ public class TosanVideoEditWorker extends Worker {
                 int color = Color.WHITE;
                 try { if (watermarkColor != null) color = Color.parseColor(watermarkColor); }
                 catch (IllegalArgumentException ignored) {}
-                styled.setSpan(new ForegroundColorSpan(color), 0, styled.length(), SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styled.setSpan(new ForegroundColorSpan(color), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
                     .setBackgroundFrameAnchor(watermarkX * 2f - 1f, 1f - watermarkY * 2f)
                     .setOverlayFrameAnchor(0f, 0f)
