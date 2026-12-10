@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity, CheckCircle2, CircleAlert, Clock3, Download, LoaderCircle, RefreshCw, XCircle } from "lucide-react";
 import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
+import { saveOutputFile } from "@/lib/tool-history";
 
 const labels: Record<string, string> = {
   ENQUEUED: "در صف اجرا",
@@ -80,14 +81,14 @@ export default function BackgroundOperationsPanel() {
       const file = await backgroundOperations.readOutputFile(item.outputPath);
       const binary = atob(file.base64);
       const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.fileName || "tusan-output.pdf";
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      await saveOutputFile({
+        toolId: "pdf-manager",
+        toolTitle: "تقسیم PDF",
+        fileName: file.fileName || "tusan-output.pdf",
+        blob,
+        openAfterSave: true,
+      });
     } catch {
       setError("دریافت فایل خروجی ناموفق بود. فضای ذخیره‌سازی دستگاه را بررسی کنید.");
     } finally {
