@@ -14,7 +14,10 @@ let gradle = await readFile(gradlePath, "utf8");
 const dependencies = [
   ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],
   ['com.tom-roush:pdfbox-android', '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'],
-  ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"']
+  ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"'],
+  ['androidx.media3:media3-transformer', '    implementation "androidx.media3:media3-transformer:1.11.1"'],
+  ['androidx.media3:media3-effect', '    implementation "androidx.media3:media3-effect:1.11.1"'],
+  ['androidx.media3:media3-common', '    implementation "androidx.media3:media3-common:1.11.1"']
 ];
 for (const [coordinate, declaration] of dependencies) {
   if (gradle.includes(coordinate)) continue;
@@ -96,7 +99,8 @@ if (!manifest.includes('xmlns:tools="http://schemas.android.com/tools"')) {
 }
 const foregroundPermissions = [
   '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
-  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />'
+  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />',
+  '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />'
 ];
 for (const permission of foregroundPermissions) {
   if (!manifest.includes(permission)) {
@@ -105,7 +109,7 @@ for (const permission of foregroundPermissions) {
 }
 const foregroundService = `        <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
+            android:foregroundServiceType="dataSync|mediaProcessing"
             tools:node="merge" />`;
 if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService")) {
   manifest = manifest.replace("    </application>", foregroundService + "\n    </application>");
