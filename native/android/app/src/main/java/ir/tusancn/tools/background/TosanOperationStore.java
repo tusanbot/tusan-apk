@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 /** Small durable index for operation history; WorkManager remains the execution authority. */
 public final class TosanOperationStore {
@@ -41,12 +42,61 @@ public final class TosanOperationStore {
             } else {
                 editor.apply();
             }
-            trim(prefs);
+            trim(context.getApplicationContext(), prefs);
         } catch (Exception ignored) {
             // History persistence must never crash or fail the actual background operation.
         }
     }
 
+    public static synchronized void saveInputs(Context context, String id, String[] paths) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}") || paths == null) return;
+        try {
+            JSONArray values = new JSONArray();
+            File root = context.getApplicationContext().getFilesDir().getCanonicalFile();
+            File inputDir = new File(root, "background-inputs").getCanonicalFile();
+            for (String path : paths) {
+                if (path == null) continue;
+                File input = new File(path).getCanonicalFile();
+                if (input.getPath().startsWith(inputDir.getPath() + File.separator)) values.put(input.getAbsolutePath());
+            }
+            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String key = PREFIX + id;
+            String previous = prefs.getString(key, null);
+            if (previous == null) return;
+            JSONObject record = new JSONObject(previous);
+            record.put("inputPaths", values);
+            prefs.edit().putString(key, record.toString()).commit();
+        } catch (Exception ignored) {}
+    }
+
+    public static synchronized void cleanupInputs(Context context, String id) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return;
+        try {
+            SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            String key = PREFIX + id;
+            String value = prefs.getString(key, null);
+            if (value == null) return;
+            JSONObject record = new JSONObject(value);
+            JSONArray paths = record.optJSONArray("inputPaths");
+            if (paths != null) {
+                String[] staged = new String[paths.length()];
+                for (int i = 0; i < paths.length(); i++) staged[i] = paths.optString(i, null);
+                deleteStagedInputs(context, staged);
+                record.remove("inputPaths");
+                prefs.edit().putString(key, record.toString()).commit();
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private static void deleteOutput(Context context, String path) {
+        if (path == null || path.isEmpty()) return;
+        try {
+            File root = context.getApplicationContext().getFilesDir().getCanonicalFile();
+            File dir = new File(root, "background-results").getCanonicalFile();
+            File output = new File(path).getCanonicalFile();
+            if (output.getPath().startsWith(dir.getPath() + File.separator) && output.isFile()) output.delete();
+        } catch (Exception ignored) {}
+    }
     public static synchronized List<JSONObject> list(Context context) {
         SharedPreferences prefs = context.getApplicationContext()
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -92,7 +142,7 @@ public final class TosanOperationStore {
         for (String path : paths) deleteStagedInput(context, path);
     }
 
-    private static void trim(SharedPreferences prefs) {
+    private static void trim(Context context, SharedPreferences prefs) {
         List<JSONObject> records = new ArrayList<>();
         for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
             if (!entry.getKey().startsWith(PREFIX) || !(entry.getValue() instanceof String)) continue;
@@ -112,7 +162,12 @@ public final class TosanOperationStore {
         int excess = records.size() - MAX_RECORDS;
         SharedPreferences.Editor editor = prefs.edit();
         for (int i = 0; i < Math.min(excess, removable.size()); i++) {
-            editor.remove(PREFIX + removable.get(i).optString("id"));
+            JSONObject record = removable.get(i);
+            String id = record.optString("id", "");
+            deleteOutput(context, record.optString("outputPath", null));
+            cleanupInputs(context, id);
+            cleanupPartial(context, id);
+            editor.remove(PREFIX + id);
         }
         editor.apply();
     }
