@@ -1,6 +1,17 @@
 package ir.tusancn.tools.background;
 
 import android.content.Context;
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import com.getcapacitor.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
+import java.io.InputStream;
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.util.Base64;
 import androidx.work.Data;
 import androidx.work.ExistingWorkPolicy;
@@ -29,7 +40,110 @@ public class TosanBackgroundPlugin extends Plugin {
     private static final String OPERATION_TAG_PREFIX = "tusan-op-";
     private static final String INPUT_DIR = "background-inputs";
     private static final int MAX_INPUT_BYTES = 25 * 1024 * 1024;
+    private static final long MAX_PICKED_INPUT_BYTES = 1024L * 1024 * 1024;
+    private static final long MIN_FREE_BYTES = 64L * 1024 * 1024;
     private static final Executor DIRECT_EXECUTOR = Runnable::run;
+    private static final ExecutorService FILE_IO_EXECUTOR = Executors.newFixedThreadPool(2);
+
+    @PluginMethod
+    public void pickAndStageFile(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        startActivityForResult(call, intent, "handlePickedFile");
+    }
+
+    @ActivityCallback
+    private void handlePickedFile(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result == null || result.getResultCode() != Activity.RESULT_OK ||
+            result.getData() == null || result.getData().getData() == null) {
+            call.reject("انتخاب فایل لغو شد یا فایلی انتخاب نشد.");
+            return;
+        }
+        Uri uri = result.getData().getData();
+        FILE_IO_EXECUTOR.execute(() -> copyPickedFileToPrivateStorage(call, uri));
+    }
+
+    private void copyPickedFileToPrivateStorage(PluginCall call, Uri uri) {
+        File partial = null;
+        try {
+            Context context = getContext().getApplicationContext();
+            String displayName = "input-file";
+            long declaredSize = -1;
+            try (Cursor cursor = context.getContentResolver().query(
+                    uri, new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE},
+                    null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    int sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE);
+                    if (nameColumn >= 0) displayName = cursor.getString(nameColumn);
+                    if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) declaredSize = cursor.getLong(sizeColumn);
+                }
+            }
+            String safeName = sanitizeFileName(displayName);
+            if (declaredSize == 0 || declaredSize > MAX_PICKED_INPUT_BYTES) {
+                call.reject("حجم فایل باید بیشتر از صفر و حداکثر یک گیگابایت باشد.");
+                return;
+            }
+
+            File root = context.getFilesDir().getCanonicalFile();
+            File directory = new File(root, INPUT_DIR);
+            if (!directory.exists() && !directory.mkdirs()) {
+                call.reject("ساخت فضای خصوصی ورودی ناموفق بود.");
+                return;
+            }
+            directory = directory.getCanonicalFile();
+            if (directory.getUsableSpace() < MIN_FREE_BYTES ||
+                (declaredSize > 0 && directory.getUsableSpace() < declaredSize + MIN_FREE_BYTES)) {
+                call.reject("فضای خالی دستگاه برای انتقال این فایل کافی نیست.");
+                return;
+            }
+
+            File destination = new File(directory, UUID.randomUUID() + "-" + safeName).getCanonicalFile();
+            if (!destination.getPath().startsWith(directory.getPath() + File.separator)) {
+                call.reject("مسیر فایل انتخاب‌شده معتبر نیست.");
+                return;
+            }
+            partial = new File(directory, "." + UUID.randomUUID() + ".partial");
+            long copied = 0;
+            byte[] buffer = new byte[256 * 1024];
+            try (InputStream input = context.getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(partial)) {
+                if (input == null) throw new IOException("Unable to open selected content URI");
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    copied += read;
+                    if (copied > MAX_PICKED_INPUT_BYTES) {
+                        throw new IOException("Selected file exceeds the 1 GiB limit");
+                    }
+                    if (directory.getUsableSpace() < read + MIN_FREE_BYTES) {
+                        throw new IOException("Insufficient free storage while copying");
+                    }
+                    output.write(buffer, 0, read);
+                }
+                output.getFD().sync();
+            }
+            if (copied <= 0) throw new IOException("Selected file is empty");
+            if (!partial.renameTo(destination)) throw new IOException("Unable to finalize staged input");
+            JSObject response = new JSObject();
+            response.put("sourcePath", destination.getAbsolutePath());
+            response.put("fileName", safeName);
+            response.put("size", copied);
+            call.resolve(response);
+        } catch (Exception error) {
+            if (partial != null && partial.exists()) partial.delete();
+            call.reject("انتقال جریانی فایل به فضای خصوصی برنامه ناموفق بود.", error);
+        }
+    }
+
+    private static String sanitizeFileName(String name) {
+        String cleaned = name == null ? "input-file" : name.replaceAll("[^A-Za-z0-9._-]", "_")
+            .replaceAll("^\\.+", "");
+        if (cleaned.isEmpty()) cleaned = "input-file";
+        return cleaned.substring(0, Math.min(120, cleaned.length()));
+    }
 
     @PluginMethod
     public void stageFile(PluginCall call) {
