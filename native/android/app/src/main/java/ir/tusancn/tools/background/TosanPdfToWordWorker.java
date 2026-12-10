@@ -28,7 +28,8 @@ public class TosanPdfToWordWorker extends Worker {
         String sourcePath = getInputData().getString("sourcePath");
         String outputName = getInputData().getString("outputName");
         String operationId = getInputData().getString("operationId");
-        String font = getInputData().getString("font", "Tahoma");
+        String font = getInputData().getString("font");
+        if (font == null) font = "Tahoma";
         boolean pageBreaks = getInputData().getBoolean("pageBreaks", true);
         boolean preserveTables = getInputData().getBoolean("preserveTables", false);
         File partial = null;
