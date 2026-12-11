@@ -1,13 +1,13 @@
-name: Build Android Preview
-# Preview APK includes microphone capture and current auth redirect handling.
+name: Build Android
+# Debug APKs are built from main; signed releases remain explicitly gated.
 
 on:
   push:
     branches:
-      - preview
+      - main
   pull_request:
     branches:
-      - preview
+      - main
   workflow_dispatch:
     inputs:
       build_type:
@@ -38,7 +38,6 @@ jobs:
             echo "Signed release builds are allowed only from the approved main branch."
             exit 1
           }
-
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -71,7 +70,7 @@ jobs:
           content = manifest.read_text()
           permission = '    <uses-permission android:name="android.permission.RECORD_AUDIO" />'
           if permission not in content:
-              content = content.replace("    <application", permission + "\n    <application", 1)
+              content = content.replace("    <application", permission + "\\n    <application", 1)
           manifest.write_text(content)
           PY
 
@@ -124,10 +123,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease bundleRelease \\
-            -Pandroid.injected.signing.store.file="$PWD/app/tusan-release.keystore" \\
-            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \\
-            -Pandroid.injected.signing.key.alias="tusan" \\
+          gradle --no-daemon assembleRelease bundleRelease \
+            -Pandroid.injected.signing.store.file="$PWD/app/tusan-release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="tusan" \
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload release APK and AAB
