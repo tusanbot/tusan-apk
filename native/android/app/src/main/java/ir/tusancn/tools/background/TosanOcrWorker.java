@@ -172,7 +172,8 @@ public class TosanOcrWorker extends Worker {
             if (!modelsReady) {
                 TosanOperationStore.save(getApplicationContext(), operationId, "ENQUEUED", 0,
                     "در انتظار اتصال برای دریافت مدل زبان OCR", null, outputName, OPERATION_TYPE);
-                return Result.retry();
+                if (getRunAttemptCount() < 3) return Result.retry();
+                return failure("مدل زبان OCR پس از چند تلاش بارگیری نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
             }
             return failure("پردازش OCR ناموفق بود؛ سلامت فایل ورودی را بررسی کنید.");
         } finally {
