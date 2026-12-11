@@ -3,15 +3,15 @@ name: Validate app
 on:
   workflow_dispatch:
   push:
-    branches: [preview]
+    branches: [main]
   pull_request:
-    branches: [preview]
+    branches: [main]
 
 permissions:
   contents: read
 
 concurrency:
-  group: preview-validation-v2-${{ github.event.pull_request.number || github.ref }}
+  group: main-validation-v2-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
