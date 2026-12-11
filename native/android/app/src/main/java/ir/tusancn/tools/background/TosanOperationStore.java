@@ -94,25 +94,27 @@ public final class TosanOperationStore {
         } catch (Exception ignored) {}
     }
 
-    public static synchronized void saveInputs(Context context, String id, String[] paths) {
-        if (id == null || !id.matches("[A-Fa-f0-9-]{36}") || paths == null) return;
+    public static synchronized boolean saveInputs(Context context, String id, String[] paths) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}") || paths == null) return false;
         try {
             JSONArray values = new JSONArray();
             File root = context.getApplicationContext().getFilesDir().getCanonicalFile();
             File inputDir = new File(root, "background-inputs").getCanonicalFile();
             for (String path : paths) {
-                if (path == null) continue;
+                if (path == null) return false;
                 File input = new File(path).getCanonicalFile();
-                if (input.getPath().startsWith(inputDir.getPath() + File.separator)) values.put(input.getAbsolutePath());
+                if (!input.getPath().startsWith(inputDir.getPath() + File.separator) ||
+                    !input.isFile() || input.length() <= 0) return false;
+                values.put(input.getAbsolutePath());
             }
             SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             String key = PREFIX + id;
             String previous = prefs.getString(key, null);
-            if (previous == null) return;
+            if (previous == null || values.length() != paths.length) return false;
             JSONObject record = new JSONObject(previous);
             record.put("inputPaths", values);
-            prefs.edit().putString(key, record.toString()).commit();
-        } catch (Exception ignored) {}
+            return prefs.edit().putString(key, record.toString()).commit();
+        } catch (Exception ignored) { return false; }
     }
 
 
