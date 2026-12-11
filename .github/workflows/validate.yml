@@ -8,7 +8,7 @@ on:
     branches: [preview]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: preview-validation-v2-${{ github.event.pull_request.number || github.ref }}
@@ -26,53 +26,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
-      - name: Persist reproducible npm lockfile
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const path = 'package-lock.json';
-            if (!fs.existsSync(path)) {
-              core.setFailed('npm did not generate package-lock.json');
-              return;
-            }
-            const branch = context.payload.pull_request.head.ref;
-            const content = fs.readFileSync(path, 'utf8');
-            let existing;
-            try {
-              const result = await github.rest.repos.getContent({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                path,
-                ref: branch,
-              });
-              if (!Array.isArray(result.data) && result.data.type === 'file') {
-                existing = result.data;
-                const current = Buffer.from(result.data.content, 'base64').toString('utf8');
-                if (current === content) {
-                  core.info('package-lock.json is already current.');
-                  return;
-                }
-              }
-            } catch (error) {
-              if (error.status !== 404) throw error;
-            }
-            await github.rest.repos.createOrUpdateFileContents({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              path,
-              message: 'chore(deps): commit reproducible npm lockfile',
-              content: Buffer.from(content).toString('base64'),
-              branch,
-              ...(existing ? { sha: existing.sha } : {}),
-            });
+        run: npm ci --no-audit --no-fund
       - name: Dependency security audit
         run: |
           npm audit --json > npm-audit.json || true
