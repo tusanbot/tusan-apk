@@ -75,6 +75,7 @@ public class TosanBackgroundPlugin extends Plugin {
         File partial = null;
         try {
             Context context = getContext().getApplicationContext();
+            TosanOperationStore.cleanupOrphanedInputs(context, 24L * 60 * 60 * 1000);
             String displayName = "input-file";
             long declaredSize = -1;
             try (Cursor cursor = context.getContentResolver().query(
@@ -161,6 +162,7 @@ public class TosanBackgroundPlugin extends Plugin {
         }
         File partial = null;
         try {
+            TosanOperationStore.cleanupOrphanedInputs(getContext(), 24L * 60 * 60 * 1000);
             String payload = encoded.startsWith("data:") && encoded.contains(",")
                 ? encoded.substring(encoded.indexOf(',') + 1) : encoded;
             long estimatedBytes = (long) payload.length() * 3 / 4;
