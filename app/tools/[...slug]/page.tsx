@@ -8,7 +8,7 @@ import PdfToWordWorkspace from "@/components/tools/PdfToWordWorkspace";
 import WordToPdfWorkspace from "@/components/tools/WordToPdfWorkspace";
 import CustomToolWorkspace from "@/components/tools/CustomToolWorkspace";
 import ImageManagerWorkspace from "@/components/tools/ImageManagerWorkspace";
-import VideoManagerWorkspace from "@/components/tools/VideoManagerWorkspace";
+import VideoManagerWorkspace from "@/components/tools/VideoManagerWorkspaceClient";
 import CalculatorHubWorkspace from "@/components/tools/CalculatorHubWorkspace";
 import { getToolByPath, visibleToolCatalog } from "@/lib/tool-catalog";
 
