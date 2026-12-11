@@ -32,8 +32,9 @@ if (!gradle.includes('buildConfigField "String", "BAZAAR_RSA_PUBLIC_KEY"')) {
   if (!gradle.includes("buildFeatures")) {
     gradle = gradle.replace(/android\s*\{/, match => match + '\n    buildFeatures { buildConfig true }');
   }
+  const bazaarBuildConfigValue = JSON.stringify(bazaarPublicKey).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
   gradle = gradle.replace(/defaultConfig\s*\{/, match =>
-    match + '\n        buildConfigField "String", "BAZAAR_RSA_PUBLIC_KEY", "' + bazaarPublicKey + '"');
+    match + '\n        buildConfigField "String", "BAZAAR_RSA_PUBLIC_KEY", "' + bazaarBuildConfigValue + '"');
   await writeFile(gradlePath, gradle);
 }
 
