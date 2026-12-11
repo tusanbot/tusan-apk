@@ -3,6 +3,7 @@
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { Preferences } from "@capacitor/preferences";
+import { SecureStoragePlugin } from "capacitor-secure-storage-plugin";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let client: SupabaseClient | null = null;
@@ -17,35 +18,57 @@ const completedNativeAuthCodes = new Set<string>();
 
 const AUTH_STORAGE_KEY = "sb-jpetkaqdiqczhflzdmsj-auth-token";
 
+const isMissingSecureValue = (error: unknown): boolean => {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Item with specified key does not exist")
+    || message.includes("Item with given key does not exist");
+};
+
 const nativeAuthStorage = {
   async getItem(key: string): Promise<string | null> {
-    const stored = await Preferences.get({ key });
-    if (stored.value !== null) return stored.value;
-
-    // One-time migration from the previous WebView localStorage adapter.
-    // Keep the old value until the native write succeeds.
     try {
-      const legacy = window.localStorage.getItem(key);
-      if (legacy !== null) {
-        await Preferences.set({ key, value: legacy });
-        try {
-          window.localStorage.removeItem(key);
-        } catch {
-          // A stale legacy copy is harmless if WebView storage is unavailable.
-        }
-        return legacy;
-      }
-    } catch {
-      // Storage can be temporarily unavailable; Supabase will surface a
-      // storage error instead of silently treating the user as signed out.
+      const stored = await SecureStoragePlugin.get({ key });
+      return stored.value;
+    } catch (error) {
+      // Only a genuinely missing secure entry may trigger legacy migration.
+      // Key invalidation or decryption failures must never fall back to plaintext.
+      if (!isMissingSecureValue(error)) throw error;
     }
-    return null;
+
+    const legacy = await Preferences.get({ key });
+    if (legacy.value === null) {
+      // One-time migration from the previous WebView localStorage adapter.
+      try {
+        const webLegacy = window.localStorage.getItem(key);
+        if (webLegacy !== null) {
+          await SecureStoragePlugin.set({ key, value: webLegacy });
+          try { window.localStorage.removeItem(key); } catch { /* best effort */ }
+          return webLegacy;
+        }
+      } catch {
+        // Preserve storage errors; do not silently sign the user out.
+        throw new Error("Secure authentication storage migration failed.");
+      }
+      return null;
+    }
+
+    // Migrate existing Preferences sessions without losing the session if
+    // secure storage cannot persist the encrypted copy.
+    await SecureStoragePlugin.set({ key, value: legacy.value });
+    await Preferences.remove({ key });
+    return legacy.value;
   },
-  setItem(key: string, value: string): Promise<void> {
-    return Preferences.set({ key, value });
+  async setItem(key: string, value: string): Promise<void> {
+    await SecureStoragePlugin.set({ key, value });
   },
-  removeItem(key: string): Promise<void> {
-    return Preferences.remove({ key });
+  async removeItem(key: string): Promise<void> {
+    try {
+      await SecureStoragePlugin.remove({ key });
+    } catch (error) {
+      if (!isMissingSecureValue(error)) throw error;
+    }
+    await Preferences.remove({ key });
+    try { window.localStorage.removeItem(key); } catch { /* best effort */ }
   },
 };
 
