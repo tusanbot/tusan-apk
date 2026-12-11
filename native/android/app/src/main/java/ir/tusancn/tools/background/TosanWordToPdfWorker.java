@@ -126,7 +126,7 @@ public class TosanWordToPdfWorker extends Worker {
             }
             if(isStopped()) return failure("عملیات لغو شد.");
             if(!partial.isFile()||partial.length()<=0||partial.length()>MAX_OUTPUT) return failure("حجم PDF خروجی خالی است یا از سقف ۱۰۰ مگابایت بیشتر شده است.");
-            if(!partial.renameTo(output)) return failure("ثبت فایل PDF خروجی ناموفق بود.");
+            if(!TosanOperationStore.commitOutput(partial, output)) return failure("ثبت فایل PDF خروجی ناموفق بود.");
             TosanOperationStore.save(getApplicationContext(),operationId,"SUCCEEDED",100,null,output.getAbsolutePath(),outputName,"تبدیل Word به PDF");
             source.delete();
             setProgressAsync(new Data.Builder().putInt("progress",100).build());
