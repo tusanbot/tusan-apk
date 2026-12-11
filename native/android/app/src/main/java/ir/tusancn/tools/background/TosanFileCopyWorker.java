@@ -79,7 +79,7 @@ public class TosanFileCopyWorker extends Worker {
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "انتقال فایل");
             source.delete();
-            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
+            TosanOperationStore.cleanupInputs(getApplicationContext(), operationId);
             return Result.success(new Data.Builder()
                 .putString("outputPath", output.getAbsolutePath())
                 .putString("operationId", operationId)
