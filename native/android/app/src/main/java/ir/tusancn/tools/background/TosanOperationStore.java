@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import org.json.JSONObject;
@@ -37,8 +39,13 @@ public final class TosanOperationStore {
             if (outputName != null) record.put("outputName", outputName);
             if (operationType != null) record.put("operationType", operationType);
             SharedPreferences.Editor editor = prefs.edit().putString(key, record.toString());
-            if ("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state)) {
+            boolean terminal = "SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state);
+            if (terminal) {
                 editor.commit();
+                // Persist terminal state first, then release staged inputs. This also
+                // closes the crash window between a Worker finishing and its cleanup.
+                cleanupInputs(context, id);
+                if ("FAILED".equals(state) || "CANCELLED".equals(state)) cleanupPartial(context, id);
             } else {
                 editor.apply();
             }
@@ -105,6 +112,45 @@ public final class TosanOperationStore {
             JSONObject record = new JSONObject(previous);
             record.put("inputPaths", values);
             prefs.edit().putString(key, record.toString()).commit();
+        } catch (Exception ignored) {}
+    }
+
+
+    /**
+     * Remove abandoned staged files without touching inputs referenced by queued or
+     * running operations. This is called when a new file is staged, so crashes
+     * between import and enqueue cannot accumulate private files forever.
+     */
+    public static synchronized void cleanupOrphanedInputs(Context context, long maxAgeMs) {
+        try {
+            Context app = context.getApplicationContext();
+            File root = app.getFilesDir().getCanonicalFile();
+            File dir = new File(root, "background-inputs").getCanonicalFile();
+            if (!dir.isDirectory()) return;
+            long cutoff = System.currentTimeMillis() - Math.max(60L * 60 * 1000, maxAgeMs);
+            Set<String> retained = new HashSet<>();
+            SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+            for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+                if (!entry.getKey().startsWith(PREFIX) || !(entry.getValue() instanceof String)) continue;
+                try {
+                    JSONObject record = new JSONObject((String) entry.getValue());
+                    String state = record.optString("state", "");
+                    if ("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state)) continue;
+                    JSONArray paths = record.optJSONArray("inputPaths");
+                    if (paths == null) continue;
+                    for (int i = 0; i < paths.length(); i++) {
+                        String path = paths.optString(i, "");
+                        if (!path.isEmpty()) retained.add(new File(path).getCanonicalPath());
+                    }
+                } catch (Exception ignored) {}
+            }
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            for (File file : files) {
+                if (!file.isFile() || file.lastModified() <= 0 || file.lastModified() >= cutoff) continue;
+                String canonical = file.getCanonicalPath();
+                if (!retained.contains(canonical)) file.delete();
+            }
         } catch (Exception ignored) {}
     }
 
