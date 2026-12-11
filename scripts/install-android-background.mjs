@@ -145,7 +145,7 @@ await writeFile(path.join(resourcesXml, "data_extraction_rules.xml"), `<?xml ver
     </device-transfer>
 </data-extraction-rules>
 `);
-const applicationTag = /<application\\b([^>]*)>/;
+const applicationTag = /<application\b([^>]*)>/;
 const applicationMatch = manifest.match(applicationTag);
 if (!applicationMatch) throw new Error("Android application manifest entry was not found");
 const setApplicationAttribute = (name, value) => {
