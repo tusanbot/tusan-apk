@@ -129,6 +129,7 @@ public final class TosanOperationStore {
             if (!dir.isDirectory()) return;
             long cutoff = System.currentTimeMillis() - Math.max(60L * 60 * 1000, maxAgeMs);
             Set<String> retained = new HashSet<>();
+            Set<String> activeIds = new HashSet<>();
             SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
                 if (!entry.getKey().startsWith(PREFIX) || !(entry.getValue() instanceof String)) continue;
@@ -136,6 +137,8 @@ public final class TosanOperationStore {
                     JSONObject record = new JSONObject((String) entry.getValue());
                     String state = record.optString("state", "");
                     if ("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state)) continue;
+                    String activeId = record.optString("id", "");
+                    if (!activeId.isEmpty()) activeIds.add(activeId);
                     JSONArray paths = record.optJSONArray("inputPaths");
                     if (paths == null) continue;
                     for (int i = 0; i < paths.length(); i++) {
@@ -150,6 +153,21 @@ public final class TosanOperationStore {
                 if (!file.isFile() || file.lastModified() <= 0 || file.lastModified() >= cutoff) continue;
                 String canonical = file.getCanonicalPath();
                 if (!retained.contains(canonical)) file.delete();
+            }
+            File results = new File(root, "background-results").getCanonicalFile();
+            File[] partials = results.listFiles();
+            if (partials != null) {
+                for (File file : partials) {
+                    String name = file.getName();
+                    if (!file.isFile() || !name.startsWith(".") ||
+                        !(name.endsWith(".partial") || name.endsWith(".partial.mp4") || name.endsWith(".partial.docx")) ||
+                        file.lastModified() <= 0 || file.lastModified() >= cutoff) continue;
+                    boolean active = false;
+                    for (String id : activeIds) {
+                        if (name.startsWith("." + id + ".partial")) { active = true; break; }
+                    }
+                    if (!active) file.delete();
+                }
             }
         } catch (Exception ignored) {}
     }
