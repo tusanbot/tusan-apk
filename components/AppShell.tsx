@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History } from "lucide-react";
+import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History, Headset } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
@@ -62,7 +62,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
         <Link href="/history" className="topbar-history" aria-label="سوابق ابزارها" title="سوابق ابزارها"><History size={17}/><span>سوابق</span></Link>
         <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={dark ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"} title={dark ? "حالت روشن" : "حالت تاریک"}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
-        <Link href="/settings" className="topbar-profile" aria-label="تنظیمات ظاهر"><Settings size={16}/><span>تنظیمات</span></Link>
+        <Link href="/support" className="topbar-profile" aria-label="گزارش مشکل و پشتیبانی"><Headset size={16}/><span>پشتیبانی</span></Link>
         <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
       </div>
     </div>
