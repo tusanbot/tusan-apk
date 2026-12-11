@@ -27,6 +27,35 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Dependency security audit
+        run: |
+          npm audit --json > npm-audit.json || true
+          node <<'NODE'
+          const audit = require('./npm-audit.json');
+          const counts = audit.metadata?.vulnerabilities ?? {};
+          console.log('Dependency audit summary:', JSON.stringify(counts));
+          for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: item.fixAvailable
+            }));
+          }
+          if ((counts.high ?? 0) > 0 || (counts.critical ?? 0) > 0) {
+            process.exitCode = 1;
+          }
+          NODE
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-security-audit
+          path: |
+            npm-audit.json
+            package-lock.json
+          if-no-files-found: warn
       - name: TypeScript check
         run: npm run typecheck
       - name: Production build
