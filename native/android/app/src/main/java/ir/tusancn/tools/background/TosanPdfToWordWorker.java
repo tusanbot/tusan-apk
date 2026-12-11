@@ -86,7 +86,7 @@ public class TosanPdfToWordWorker extends Worker {
             TosanOperationStore.saveProcessedPages(getApplicationContext(), operationId, pages.size());
             source.delete();
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
-            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
+            TosanOperationStore.cleanupInputs(getApplicationContext(), operationId);
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName).putString("operationType", "تبدیل PDF به Word")
                 .putInt("processedPages", pages.size()).build());
