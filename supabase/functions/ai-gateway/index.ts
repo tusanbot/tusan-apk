@@ -294,10 +294,13 @@ Deno.serve(async (req: Request) => {
     }
     const credentialActions = ["save_key", "save_ditfa_key"];
     const computeActions = ["chat", "transcribe", "speech", "ditfa_transcribe", "ditfa_speech"];
-    const perMinuteLimit = credentialActions.includes(action)
+    const rateLimitBucket = credentialActions.includes(action)
+      ? "credential"
+      : computeActions.includes(action) ? "compute" : "general";
+    const perMinuteLimit = rateLimitBucket === "credential"
       ? 5
-      : computeActions.includes(action) ? 12 : 30;
-    const rateLimitResponse = await enforceRateLimit(user.id, action, perMinuteLimit);
+      : rateLimitBucket === "compute" ? 12 : 30;
+    const rateLimitResponse = await enforceRateLimit(user.id, rateLimitBucket, perMinuteLimit);
     if (rateLimitResponse) return rateLimitResponse;
 
     if (action === "save_key") {
