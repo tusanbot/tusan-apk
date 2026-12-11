@@ -162,7 +162,7 @@ public class TosanOcrWorker extends Worker {
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, OPERATION_TYPE);
             TosanOperationStore.deleteStagedInput(getApplicationContext(), sourcePath);
-            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
+            TosanOperationStore.cleanupInputs(getApplicationContext(), operationId);
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName).putString("operationType", OPERATION_TYPE)
                 .putString("operationId", operationId)
