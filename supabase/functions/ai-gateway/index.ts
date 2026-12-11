@@ -269,6 +269,10 @@ Deno.serve(async (req: Request) => {
     if (!user) return json({ error: "برای استفاده ابتدا وارد حساب اپلیکیشن شوید." }, 401);
 
     const contentType = req.headers.get("content-type") ?? "";
+    if (contentType.includes("multipart/form-data")) {
+      const uploadLimitResponse = await enforceRateLimit(user.id, "upload", 6);
+      if (uploadLimitResponse) return uploadLimitResponse;
+    }
     const maxBodyBytes = contentType.includes("multipart/form-data")
       ? 26 * 1024 * 1024
       : 1024 * 1024;
