@@ -31,6 +31,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Guard signed release source
+        if: env.BUILD_TYPE == 'release'
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main" || {
+            echo "Signed release builds are allowed only from the protected main branch."
+            exit 1
+          }
+
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
