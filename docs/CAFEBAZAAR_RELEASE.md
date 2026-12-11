@@ -29,6 +29,8 @@ Create four subscription SKUs with these exact product IDs before enabling check
 
 The Bazaar app package must match \`ir.tusancn.tools\`. Configure product title, description, duration and price in the Bazaar panel. Do not enable checkout in Supabase until those SKUs and the server-side receipt verifier are ready.
 
+Product IDs above are the agreed integration identifiers for the app. They are not created automatically: the matching subscription products must first be added in the Bazaar developer panel.
+
 ## Native bridge methods
 
 - \`getStatus()\`: reports whether the public key is configured, Bazaar is installed and billing is connected.
