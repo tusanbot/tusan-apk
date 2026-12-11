@@ -73,7 +73,7 @@ public class TosanFileCopyWorker extends Worker {
                 partial.delete();
                 return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");
             }
-            if (!partial.TosanOperationStore.commitOutput(partial, output)) {
+            if (!TosanOperationStore.commitOutput(partial, output)) {
                 return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             }
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
