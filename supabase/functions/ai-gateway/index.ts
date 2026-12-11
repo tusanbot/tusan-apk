@@ -204,6 +204,42 @@ async function recordUsage(userId: string, model: string, usage: Json) {
   });
 }
 
+async function readRequestBodyLimited(req: Request, limit: number): Promise<Request | Response> {
+  const declaredLength = Number(req.headers.get("content-length") ?? 0);
+  if (Number.isFinite(declaredLength) && declaredLength > limit) {
+    return json({ error: "حجم درخواست از حد مجاز بیشتر است." }, 413);
+  }
+  if (!req.body) return req;
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        return json({ error: "حجم درخواست از حد مجاز بیشتر است." }, 413);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new Request(req.url, {
+    method: req.method,
+    headers: req.headers,
+    body,
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -212,10 +248,17 @@ Deno.serve(async (req: Request) => {
     const user = await authenticatedUser(req);
     if (!user) return json({ error: "برای استفاده ابتدا وارد حساب اپلیکیشن شوید." }, 401);
 
+    const contentType = req.headers.get("content-type") ?? "";
+    const maxBodyBytes = contentType.includes("multipart/form-data")
+      ? 26 * 1024 * 1024
+      : 1024 * 1024;
+    const boundedRequest = await readRequestBodyLimited(req, maxBodyBytes);
+    if (boundedRequest instanceof Response) return boundedRequest;
+
     let formData: FormData | null = null;
     let body: Json;
-    if ((req.headers.get("content-type") ?? "").includes("multipart/form-data")) {
-      formData = await req.formData();
+    if (contentType.includes("multipart/form-data")) {
+      formData = await boundedRequest.formData();
       body = {
         action: formData.get("action"),
         model: formData.get("model"),
@@ -223,7 +266,7 @@ Deno.serve(async (req: Request) => {
         prompt: formData.get("prompt"),
       };
     } else {
-      body = await req.json() as Json;
+      body = await boundedRequest.json() as Json;
     }
     const action = body.action;
 
