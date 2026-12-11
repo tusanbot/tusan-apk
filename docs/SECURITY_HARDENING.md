@@ -22,4 +22,4 @@ Rate-limit state is held in a service-role-only table and cannot be read or chan
 
 ## Remaining dashboard action
 
-Enable leaked-password protection in Supabase Dashboard under **Authentication → Security and Protection**. The project security advisor currently reports this option as disabled. This setting is managed by Supabase Auth and is not changed by SQL migrations.
+Leaked-password protection is available only on Supabase Pro and above. This organization is currently on the Free plan, so the control cannot be enabled unless the plan is upgraded. After an upgrade, enable it in Supabase Dashboard under **Authentication → Security and Protection**. The project security advisor currently reports this option as disabled. This setting is managed by Supabase Auth and is not changed by SQL migrations.
