@@ -97,7 +97,7 @@ public class TosanPdfCompressWorker extends Worker {
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت PDF فشرده‌شده ناموفق بود.");
             if (partial.length() > MAX_OUTPUT_BYTES) { partial.delete(); return failure("حجم خروجی از سقف ۲۵ مگابایت بیشتر شد."); }
             if (partial.length() >= source.length()) { partial.delete(); return failure("این PDF با تنظیم انتخاب‌شده کوچک‌تر نشد؛ نسخه اصلی را نگه دارید یا شدت دیگری انتخاب کنید."); }
-            if (!partial.renameTo(output)) { partial.delete(); return failure("ثبت فایل خروجی ناموفق بود."); }
+            if (!partial.TosanOperationStore.commitOutput(partial, output)) { partial.delete(); return failure("ثبت فایل خروجی ناموفق بود."); }
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "فشرده‌سازی PDF (تصویری)");
             source.delete();
