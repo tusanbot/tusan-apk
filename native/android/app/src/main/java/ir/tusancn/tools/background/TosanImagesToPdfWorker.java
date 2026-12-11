@@ -113,7 +113,7 @@ public class TosanImagesToPdfWorker extends Worker {
             if (isStopped()) return failure("عملیات لغو شد.");
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت PDF خروجی ناموفق بود.");
             if (partial.length() > MAX_OUTPUT_BYTES) return failure("حجم PDF خروجی از سقف ۲۵ مگابایت بیشتر شد.");
-            if (!partial.renameTo(output)) return failure("ثبت PDF خروجی ناموفق بود.");
+            if (!partial.TosanOperationStore.commitOutput(partial, output)) return failure("ثبت PDF خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, "تبدیل تصاویر به PDF");
