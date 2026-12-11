@@ -257,14 +257,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "انتقال فایل").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanFileCopyWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "انتقال فایل");
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject();
-            result.put("id", id);
-            result.put("state", "ENQUEUED");
-            call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "انتقال فایل", new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) {
             call.reject("ثبت عملیات پس‌زمینه ناموفق بود.", error);
         }
@@ -316,12 +309,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "ویرایش ویدیو").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanVideoEditWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "ویرایش ویدیو");
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
-            call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "ویرایش ویدیو", new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) { call.reject("ثبت ویرایش ویدیو در صف پس‌زمینه ناموفق بود.", error); }
     }
 
@@ -351,11 +339,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "فشرده‌سازی PDF (تصویری)").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfCompressWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "فشرده‌سازی PDF (تصویری)");
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "فشرده‌سازی PDF (تصویری)", new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) { call.reject("ثبت عملیات فشرده‌سازی PDF ناموفق بود.", error); }
     }
 
@@ -383,10 +367,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "تقسیم PDF").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfSplitWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "تقسیم PDF");
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "تقسیم PDF", new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) { call.reject("ثبت عملیات تقسیم PDF ناموفق بود.", error); }
     }
 
@@ -424,13 +405,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "تبدیل تصاویر به PDF").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanImagesToPdfWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null,
-                outputName, "تبدیل تصاویر به PDF");
-            TosanOperationStore.saveInputs(getContext(), id, paths);
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject();
-            result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "تبدیل تصاویر به PDF", paths, request);
         } catch (Exception error) {
             call.reject("ثبت عملیات تبدیل تصاویر به PDF ناموفق بود.", error);
         }
@@ -496,12 +471,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", operationType).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanImageEditWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, operationType);
-            TosanOperationStore.saveInputs(getContext(), id, paths);
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
-            call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, operationType, paths, request);
         } catch (Exception error) { call.reject("ثبت ویرایش عکس در صف پس‌زمینه ناموفق بود.", error); }
     }
 
@@ -528,12 +498,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", operationType).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanWordToPdfWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, operationType);
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
-            call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, operationType, new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) { call.reject("ثبت تبدیل Word به PDF در پس‌زمینه ناموفق بود.", error); }
     }
 
@@ -567,12 +532,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", operationType).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfToWordWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, operationType);
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED");
-            call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, operationType, new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) { call.reject("ثبت تبدیل PDF به Word در پس‌زمینه ناموفق بود.", error); }
     }
 
@@ -603,14 +563,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", operationType).build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanOcrWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, operationType);
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject();
-            result.put("id", id);
-            result.put("state", "ENQUEUED");
-            call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, operationType, new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) {
             call.reject("ثبت عملیات OCR در پس‌زمینه ناموفق بود.", error);
         }
@@ -648,13 +601,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "تبدیل PDF به تصاویر").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfToImagesWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null,
-                outputName, "تبدیل PDF به تصاویر");
-            TosanOperationStore.saveInputs(getContext(), id, new String[]{input.getAbsolutePath()});
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject();
-            result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "تبدیل PDF به تصاویر", new String[]{input.getAbsolutePath()}, request);
         } catch (Exception error) {
             call.reject("ثبت عملیات تبدیل PDF به تصاویر ناموفق بود.", error);
         }
@@ -693,11 +640,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putString("operationType", "ادغام PDF").build();
             OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(TosanPdfMergeWorker.class)
                 .addTag(TAG).addTag(OPERATION_TAG_PREFIX + id).setInputData(data).build();
-            TosanOperationStore.save(getContext(), id, "ENQUEUED", 0, null, null, outputName, "ادغام PDF");
-            TosanOperationStore.saveInputs(getContext(), id, paths);
-            WorkManager.getInstance(getContext()).enqueueUniqueWork(
-                OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request);
-            JSObject result = new JSObject(); result.put("id", id); result.put("state", "ENQUEUED"); call.resolve(result);
+            enqueueTrackedOperation(call, id, outputName, "ادغام PDF", paths, request);
         } catch (Exception error) { call.reject("ثبت عملیات ادغام PDF ناموفق بود.", error); }
     }
 
@@ -899,6 +842,45 @@ public class TosanBackgroundPlugin extends Plugin {
         result.put("id", id);
         result.put("state", "CANCEL_REQUESTED");
         call.resolve(result);
+    }
+
+
+    /**
+     * Persists the operation and its staged inputs before enqueueing. The JS call is
+     * resolved only after WorkManager confirms that the enqueue transaction committed.
+     * Failed enqueue attempts are recorded and their staged inputs are released.
+     */
+    private void enqueueTrackedOperation(PluginCall call, String id, String outputName,
+            String operationType, String[] inputPaths, OneTimeWorkRequest request) {
+        Context context = getContext().getApplicationContext();
+        try {
+            TosanOperationStore.save(context, id, "ENQUEUED", 0, null, null, outputName, operationType);
+            if (!TosanOperationStore.saveInputs(context, id, inputPaths)) {
+                throw new IllegalStateException("Unable to persist staged input references");
+            }
+            ListenableFuture<Void> enqueueFuture = WorkManager.getInstance(context)
+                .enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request)
+                .getResult();
+            enqueueFuture.addListener(() -> {
+                try {
+                    enqueueFuture.get();
+                    JSObject response = new JSObject();
+                    response.put("id", id);
+                    response.put("state", "ENQUEUED");
+                    call.resolve(response);
+                } catch (Exception error) {
+                    TosanOperationStore.save(context, id, "FAILED", 0,
+                        "ثبت عملیات در صف پس‌زمینه ناموفق بود.", null, outputName, operationType);
+                    TosanOperationStore.deleteStagedInputs(context, inputPaths);
+                    call.reject("ثبت عملیات در صف پس‌زمینه ناموفق بود.", error);
+                }
+            }, DIRECT_EXECUTOR);
+        } catch (Exception error) {
+            TosanOperationStore.save(context, id, "FAILED", 0,
+                "ثبت عملیات در صف پس‌زمینه ناموفق بود.", null, outputName, operationType);
+            TosanOperationStore.deleteStagedInputs(context, inputPaths);
+            call.reject("ثبت عملیات در صف پس‌زمینه ناموفق بود.", error);
+        }
     }
 
     private static String operationIdFromTags(Set<String> tags) {
