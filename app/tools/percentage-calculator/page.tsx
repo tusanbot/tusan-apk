@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function PercentageCalculatorPage() {
   return (
     <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10">
-      <Link href="/" className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-bold text-[var(--text-muted)] transition hover:text-[var(--primary)]">
+      <Link href="/tools" className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-xl px-2 text-sm font-bold text-[var(--text-muted)] transition hover:text-[var(--primary)]">
         <ArrowRight size={18} />
         بازگشت به ابزارها
       </Link>

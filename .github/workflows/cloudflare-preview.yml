@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cloudflare-preview-deploy-v2
+  cancel-in-progress: true
+
 jobs:
   preview:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     environment: cloudflare-preview
     steps:
       - name: Checkout

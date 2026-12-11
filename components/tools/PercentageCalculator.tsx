@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Calculator, RotateCcw } from "lucide-react";
+import { saveOutputFile } from "@/lib/tool-history";
 
 type Mode = "of" | "what" | "change" | "difference";
 
@@ -9,7 +10,7 @@ const digits = (value: string) =>
   value
     .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)))
-    .replace(/٬/g, "")
+    .replace(/[,٬]/g, "")
     .replace(/٫/g, ".");
 
 const format = (value: number) =>
@@ -26,6 +27,7 @@ export default function PercentageCalculator() {
   const [mode, setMode] = useState<Mode>("of");
   const [first, setFirst] = useState("");
   const [second, setSecond] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   const a = Number(digits(first));
   const b = Number(digits(second));
@@ -42,7 +44,18 @@ export default function PercentageCalculator() {
   }, [a, b, mode, valid]);
 
   const selected = modes.find((item) => item.id === mode)!;
+
   const isPercent = mode === "what" || mode === "change";
+  const firstLabel = mode === "of" ? "درصد" : mode === "what" ? "مقدار موردنظر" : mode === "change" ? "مقدار جدید" : "عدد اول";
+  const secondLabel = mode === "of" ? "عدد پایه" : mode === "what" ? "کل مقدار" : mode === "change" ? "مقدار اولیه" : "عدد دوم";
+  async function saveResult() {
+    if (result === null) return;
+    try {
+      const content = selected.title + "\n" + firstLabel + ": " + first + "\n" + secondLabel + ": " + second + "\nنتیجه: " + format(result) + (isPercent ? "٪" : "");
+      const saved = await saveOutputFile({ toolId: "percentage-calculator", toolTitle: "محاسبه درصد", fileName: "percentage-result.txt", blob: new Blob([content], { type: "text/plain;charset=utf-8" }) });
+      setSaveError(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
+    } catch { setSaveError("ذخیره نتیجه در سوابق ناموفق بود."); }
+  }
 
   return (
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
@@ -65,7 +78,7 @@ export default function PercentageCalculator() {
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block text-sm font-bold">
-          عدد اول
+          {firstLabel}
           <input
             value={first}
             onChange={(event) => setFirst(event.target.value)}
@@ -76,7 +89,7 @@ export default function PercentageCalculator() {
           />
         </label>
         <label className="block text-sm font-bold">
-          عدد دوم
+          {secondLabel}
           <input
             value={second}
             onChange={(event) => setSecond(event.target.value)}
@@ -107,7 +120,7 @@ export default function PercentageCalculator() {
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs leading-6 text-[var(--text-muted)]">تمام محاسبات در همین دستگاه انجام می‌شود؛ داده‌ای ارسال یا ذخیره نمی‌شود.</p>
+        <div className="flex flex-wrap items-center gap-2"><p className="text-xs leading-6 text-[var(--text-muted)]">تمام محاسبات در همین دستگاه انجام می‌شود؛ نتیجه فقط با انتخاب شما در سوابق ثبت می‌شود.</p>{result!==null&&<button type="button" onClick={()=>void saveResult()} className="min-h-10 rounded-xl bg-[var(--primary)] px-3 text-xs font-bold text-white">ثبت نتیجه در سوابق</button>}</div>
         <button
           type="button"
           onClick={() => { setFirst(""); setSecond(""); setMode("of"); }}
@@ -117,6 +130,7 @@ export default function PercentageCalculator() {
           پاک کردن
         </button>
       </div>
+      {saveError&&<p role="status" className="mt-3 rounded-xl bg-[var(--surface-muted)] p-2 text-xs">{saveError}</p>}
     </section>
   );
 }

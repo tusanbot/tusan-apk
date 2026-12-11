@@ -1,6 +1,13 @@
-name: Build Android
+name: Build Android Preview
+# Preview APK includes microphone capture and current auth redirect handling.
 
 on:
+  push:
+    branches:
+      - preview
+  pull_request:
+    branches:
+      - preview
   workflow_dispatch:
     inputs:
       build_type:
@@ -18,9 +25,20 @@ permissions:
 jobs:
   android:
     runs-on: ubuntu-latest
+    env:
+      BUILD_TYPE: ${{ inputs.build_type || 'debug' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Guard signed release source
+        if: env.BUILD_TYPE == 'release'
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main" || {
+            echo "Signed release builds are allowed only from the approved main branch."
+            exit 1
+          }
+
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -31,10 +49,10 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci --no-audit --no-fund
 
       - name: Build offline web bundle
         run: |
@@ -45,6 +63,21 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Add Android microphone permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          permission = '    <uses-permission android:name="android.permission.RECORD_AUDIO" />'
+          if permission not in content:
+              content = content.replace("    <application", permission + "\n    <application", 1)
+          manifest.write_text(content)
+          PY
+
+      - name: Install native background operation engine
+        run: node scripts/install-android-background.mjs
+
       - name: Sync bundled web assets
         run: npx cap sync android
 
@@ -54,12 +87,12 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Build debug APK
-        if: inputs.build_type == 'debug'
+        if: env.BUILD_TYPE == 'debug'
         working-directory: android
         run: gradle --no-daemon assembleDebug
 
       - name: Upload debug APK
-        if: inputs.build_type == 'debug'
+        if: env.BUILD_TYPE == 'debug'
         uses: actions/upload-artifact@v4
         with:
           name: tusan-tools-debug-apk
@@ -67,7 +100,7 @@ jobs:
           if-no-files-found: error
 
       - name: Check release signing secrets
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -78,14 +111,14 @@ jobs:
           test -n "$KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD"; exit 1; }
 
       - name: Restore release keystore
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: echo "$KEYSTORE_B64" | base64 --decode > app/tusan-release.keystore
 
       - name: Build signed release APK and AAB
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         working-directory: android
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -98,7 +131,7 @@ jobs:
             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload release APK and AAB
-        if: inputs.build_type == 'release'
+        if: env.BUILD_TYPE == 'release'
         uses: actions/upload-artifact@v4
         with:
           name: tusan-tools-release
@@ -108,5 +141,5 @@ jobs:
           if-no-files-found: error
 
       - name: Remove temporary keystore
-        if: always() && inputs.build_type == 'release'
+        if: always() && env.BUILD_TYPE == 'release'
         run: rm -f android/app/tusan-release.keystore

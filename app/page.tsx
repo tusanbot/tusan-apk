@@ -1,4 +1,44 @@
 import Link from "next/link";
-import { ArrowLeft, Calculator, FileText, Image, Sparkles } from "lucide-react";
-const groups=[{title:"محاسبات و ابزارهای عمومی",description:"ماشین‌حساب‌ها، تبدیل واحد و ابزارهای روزمره",icon:Calculator},{title:"مدیریت فایل و PDF",description:"ابزارهای PDF، تصویر، OCR و تبدیل اسناد",icon:FileText},{title:"تصویر و رسانه",description:"ابزارهای تصویر، ویدئو و پردازش رسانه",icon:Image},{title:"ابزارهای هوشمند",description:"ابزارهای مبتنی بر هوش مصنوعی توسن",icon:Sparkles}];
-export default function HomePage(){return <main className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-12 pt-8 sm:px-6"><header className="rounded-[2rem] bg-[#071b2b] p-6 text-white shadow-xl sm:p-8"><div className="mb-8 flex items-center justify-between"><span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold">نسخه مستقل وب و اندروید</span><span className="text-sm font-bold text-emerald-300">TUSAN</span></div><p className="text-sm font-bold text-emerald-300">سریع، ساده، همیشه در دسترس</p><h1 className="mt-3 text-3xl font-black leading-tight sm:text-4xl">ابزارهای آنلاین توسن</h1><p className="mt-4 max-w-xl text-sm leading-8 text-slate-300">مجموعه ابزارهای کاربردی توسن با اولویت پردازش محلی و استفاده آفلاین؛ ابزارهای نیازمند اینترنت نیز به‌وضوح مشخص شده‌اند.</p><Link href="/tools" className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-500 px-5 font-black text-white">مشاهده همه ابزارها <ArrowLeft size={17}/></Link></header><section className="mt-8 grid gap-3 sm:grid-cols-2">{groups.map(({title,description,icon:Icon})=><article key={title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-[var(--primary)]"><Icon size={22}/></div><h2 className="mt-4 font-extrabold">{title}</h2><p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">{description}</p></article>)}</section><Link href="/tools/percentage-calculator" className="mt-8 flex min-h-16 items-center justify-between rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm"><span><strong className="block text-slate-900">محاسبه درصد</strong><small className="mt-1 block text-slate-500">آفلاین و آماده استفاده</small></span><ArrowLeft className="text-emerald-700" size={20}/></Link></main>}
+import { ArrowLeft, ArrowUpLeft, Calculator, Files, Image as ImageIcon, Sparkles, WifiOff, Zap, ShieldCheck } from "lucide-react";
+import { visibleToolCatalog as toolCatalog } from "@/lib/tool-catalog";
+import { ToolIcon } from "@/components/ToolIcon";
+
+const categories = [
+  { title:"محاسبات روزمره", description:"محاسبه‌های سریع، دقیق و بدون نیاز به اینترنت", icon:Calculator, href:"/tools", tone:"mint", count:toolCatalog.filter(t=>t.group==="محاسبات").length },
+  { title:"فایل و اسناد", description:"مدیریت PDF، تصویر، متن و اسناد", icon:Files, href:"/tools", tone:"blue", count:toolCatalog.filter(t=>t.group==="فایل و محتوا"||t.group==="اسناد و فرم‌ها").length },
+  { title:"تصویر و رسانه", description:"پردازش تصویر و ویدیو روی دستگاه", icon:ImageIcon, href:"/tools", tone:"violet", count:toolCatalog.filter(t=>["image-manager","video-manager","ai-image-studio","ai-video-studio","ai-music-studio"].includes(t.id)).length },
+  { title:"هوش مصنوعی", description:"دستیارهای نوشتاری و ابزارهای صوتی", icon:Sparkles, href:"/tools", tone:"amber", count:toolCatalog.filter(t=>t.group==="هوش مصنوعی").length }
+];
+const featuredIds = ["percentage-calculator","loan-calculator","qr-code-generator","image-manager","speech-to-text","text-to-speech-ai"];
+export default function HomePage() {
+  const featured = featuredIds.map(id=>toolCatalog.find(tool=>tool.id===id)).filter(Boolean);
+  const readyCount=toolCatalog.filter(tool=>tool.status==="ready").length;
+  const offlineCount=toolCatalog.filter(tool=>!tool.online&&tool.status==="ready").length;
+  const onlineCount=toolCatalog.filter(tool=>tool.online&&tool.status==="ready").length;
+  return <main className="home-page">
+    <section className="home-hero">
+      <div className="hero-glow glow-a"/><div className="hero-glow glow-b"/>
+      <div className="home-hero-content">
+        <span className="eyebrow"><span className="pulse-dot"/> ابزارهای توسن · همراه هر روز</span>
+        <h1>کارهایت را<br/><span>هوشمندتر</span> انجام بده.</h1>
+        <p>یک جعبه‌ابزار کامل برای محاسبه، ساخت و ویرایش فایل و کارهای روزمره؛ با تمرکز بر سرعت، حریم خصوصی و پردازش روی دستگاه.</p>
+        <div className="hero-actions"><Link href="/tools" className="primary-action">کشف همه ابزارها <ArrowLeft size={18}/></Link><Link href="/tools/ai-profile" className="secondary-action">پروفایل هوشمند <Sparkles size={16}/></Link></div>
+        <div className="trust-row"><span><WifiOff size={15}/> ابزارهای آفلاین</span><span><ShieldCheck size={15}/> پردازش محلی</span><span><Zap size={15}/> دسترسی سریع</span></div>
+      </div>
+      <div className="hero-art" aria-hidden="true"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-center"><Sparkles size={48}/></div><div className="float-tile tile-calc"><Calculator size={23}/></div><div className="float-tile tile-file"><Files size={23}/></div><div className="float-tile tile-image"><ImageIcon size={23}/></div></div>
+    </section>
+    <section className="home-overview" aria-label="آمار ابزارها">
+      <div><strong>{toolCatalog.length}</strong><span>ابزار در کتابخانه</span></div>
+      <div><strong>{readyCount}</strong><span>ابزار آماده استفاده</span></div>
+      <div><strong>{offlineCount}</strong><span>ابزار آفلاین</span></div>
+      <div><strong>{onlineCount}</strong><span>ابزار آنلاین</span></div>
+    </section>
+    <section className="category-section"><div className="section-heading"><div><span className="section-kicker">از کجا شروع کنیم؟</span><h2>برای هر کاری، یک ابزار</h2></div><Link href="/tools" className="text-link">همه دسته‌ها <ArrowUpLeft size={17}/></Link></div>
+      <div className="category-grid">{categories.map(({title,description,icon:Icon,href,tone,count})=><Link key={title} href={href} className={"category-card "+tone}><span className="category-icon"><Icon size={23}/></span><strong>{title}</strong><p>{description}</p><span className="category-count">{count} ابزار</span><ArrowUpLeft className="category-arrow" size={18}/></Link>)}</div>
+    </section>
+    <section className="featured-section"><div className="section-heading"><div><span className="section-kicker">دسترسی سریع</span><h2>ابزارهای پرکاربرد</h2></div><Link href="/tools" className="text-link">مشاهده همه <ArrowLeft size={17}/></Link></div>
+      <div className="featured-grid">{featured.map(tool=>tool&&<Link key={tool.id} href={tool.href} className="featured-card"><ToolIcon toolId={tool.id} mode={tool.mode} size={20} className="featured-icon"/><span className="featured-copy"><strong>{tool.title}</strong><small>{tool.description}</small></span><ArrowUpLeft size={18}/></Link>)}</div>
+    </section>
+    <section className="privacy-banner"><span className="privacy-icon"><ShieldCheck size={24}/></span><div><strong>حریم خصوصی، از ابتدا در طراحی</strong><p>ابزارهای آفلاین فایل‌ها و اطلاعاتت را روی همان دستگاه پردازش می‌کنند. ابزارهای آنلاین نیز با برچسب مشخص نمایش داده می‌شوند.</p></div><Link href="/tools"><ArrowLeft size={20}/></Link></section>
+  </main>;
+}

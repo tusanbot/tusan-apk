@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Printer, RotateCcw, Wifi, WifiOff, FileText, Image as ImageIcon } from "lucide-react";
 import type { ToolEntry } from "@/lib/tool-catalog";
+import { ToolIcon } from "@/components/ToolIcon";
 
 const fa = (n:number) => new Intl.NumberFormat("fa-IR",{maximumFractionDigits:2}).format(n);
 const num = (s:string) => Number(s.replace(/[۰-۹]/g,d=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g,d=>String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/٬/g,"").replace(/٫/g,"."));
@@ -41,12 +43,12 @@ export default function ToolWorkspace({tool}:{tool:ToolEntry}) {
   function printPage(){window.print();}
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-      <div className="flex items-center justify-between gap-3"><span className="text-2xl">{tool.icon}</span><span className={tool.online?"rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-200":"rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200"}>{tool.online?<><Wifi size={13} className="ml-1 inline"/>نیازمند اینترنت</>:<><WifiOff size={13} className="ml-1 inline"/>آفلاین · بدون سرور</>}</span></div>
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link>
+      <div className="flex items-center justify-between gap-3"><ToolIcon toolId={tool.id} mode={tool.mode} size={25} className="workspace-hero-icon"/><span className={tool.online?"rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-200":"rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200"}>{tool.online?<><Wifi size={13} className="ml-1 inline"/>نیازمند اینترنت</>:<><WifiOff size={13} className="ml-1 inline"/>آفلاین · بدون سرور</>}</span></div>
       <h1 className="mt-4 text-2xl font-black">{tool.title}</h1><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
-    {tool.status==="integration" ? <section className="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+    {tool.status==="disabled" ? <section className="rounded-3xl border border-slate-300 bg-slate-100 p-5 text-slate-800"><h2 className="font-black">این ابزار فعلاً غیرفعال است.</h2><p className="mt-2 text-sm leading-7">{tool.disabledReason || "ارائه‌دهنده یا مدل سازگار هنوز به اپلیکیشن متصل نشده است."}</p><p className="mt-3 text-sm leading-7">به‌محض اضافه‌شدن سرویس معتبر، ابزار از همین بخش فعال خواهد شد.</p></section> : tool.status==="integration" ? <section className="rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
       <h2 className="font-black">این ابزار در فهرست برنامه ثبت شده؛ انتقال فنی آن هنوز کامل نیست.</h2>
       <p className="mt-2 text-sm leading-7">برای جلوگیری از نمایش قابلیت غیرواقعی، فعلاً عملیات اصلی فعال نشده است. در این مرحله باید کتابخانه یا سرویس وابسته، پردازش فایل، دسترسی‌ها و آزمون موبایل منتقل و بررسی شود.</p>
       {tool.online&&<p className="mt-3 flex items-center gap-2 text-sm font-bold"><Wifi size={16}/>این قابلیت پس از اتصال سرویس آنلاین و تنظیم امن کلیدهای سرور فعال می‌شود.</p>}

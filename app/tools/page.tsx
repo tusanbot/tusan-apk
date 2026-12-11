@@ -1,11 +1,3 @@
-import Link from "next/link";
-import { toolCatalog } from "@/lib/tool-catalog";
-
-export const metadata={title:"همه ابزارهای توسن",description:"مجموعه ابزارهای کاربردی، فایل، محاسبات و هوش مصنوعی توسن"};
-export default function ToolsPage(){
- const groups=[...new Set(toolCatalog.map(t=>t.group))];
- return <main dir="rtl" className="mx-auto min-h-screen max-w-5xl px-4 pb-20 pt-8 sm:px-6">
-  <header className="rounded-3xl bg-[#082337] p-6 text-white sm:p-9"><p className="text-sm font-bold text-emerald-300">TUSAN · ابزارهای کاربردی</p><h1 className="mt-3 text-3xl font-black">همه ابزارهای توسن</h1><p className="mt-3 max-w-2xl text-sm leading-8 text-slate-300">ابزارهای محاسباتی و پردازش محلی تا حد ممکن بدون اینترنت کار می‌کنند. ابزارهای وابسته به سرویس بیرونی با نشان نیاز به اینترنت مشخص شده‌اند.</p><div className="mt-5 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-emerald-400/15 px-3 py-2 text-emerald-200">آفلاین · پردازش روی دستگاه</span><span className="rounded-full bg-sky-400/15 px-3 py-2 text-sky-200">آنلاین · نیازمند اینترنت</span></div></header>
-  <div className="mt-8 space-y-8">{groups.map(group=><section key={group}><h2 className="mb-4 text-xl font-black">{group}</h2><div className="grid gap-3 sm:grid-cols-2">{toolCatalog.filter(t=>t.group===group).map(tool=><Link key={tool.id} href={tool.href} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition hover:border-[var(--primary)] hover:shadow-sm"><div className="flex items-start gap-3"><span className="text-2xl">{tool.icon}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-black">{tool.title}</h3><span className={tool.online?"rounded-full bg-sky-100 px-2 py-1 text-[10px] font-bold text-sky-800":"rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-800"}>{tool.online?"نیازمند اینترنت":"آفلاین"}</span></div><p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">{tool.description}</p><p className="mt-2 text-[10px] font-bold text-[var(--text-muted)]">{tool.status==="ready"?"قابل استفاده":"در حال تکمیل انتقال فنی"}</p></div></div></Link>)}</div></section>)}</div>
- </main>
-}
+import ToolsDirectoryClient from "@/components/ToolsDirectoryClient";
+export const metadata={title:"همه ابزارها",description:"جست‌وجو و دسته‌بندی ابزارهای کاربردی توسن"};
+export default function ToolsPage(){ return <ToolsDirectoryClient/>; }

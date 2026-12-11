@@ -1,31 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import AppShell from "@/components/AppShell";
+import { AppearanceProvider } from "@/components/AppearanceProvider";
 
 export const metadata: Metadata = {
-  title: {
-    default: "ابزارهای آنلاین توسن",
-    template: "%s | ابزارهای توسن"
-  },
-  description: "مجموعه ابزارهای کاربردی توسن؛ محاسبات، مدیریت فایل و ابزارهای آنلاین",
+  title: { default: "ابزارهای توسن", template: "%s | ابزارهای توسن" },
+  description: "مجموعه ابزارهای کاربردی توسن؛ محاسبات، مدیریت فایل و ابزارهای هوشمند",
   applicationName: "ابزارهای توسن",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "black-translucent",
-    title: "ابزارهای توسن"
-  }
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "ابزارهای توسن" }
 };
 
 export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#071b2b"
+  width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#071d2c"
 };
 
+const appearanceInit = `(()=>{try{const raw=localStorage.getItem("tusan-appearance-v1");const s=raw?JSON.parse(raw):{mode:localStorage.getItem("tusan-theme")||"system"};const r=document.documentElement;const m=s.mode==="light"||s.mode==="dark"?s.mode:((window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light");r.dataset.theme=m;r.dataset.themeMode=["light","dark","system"].includes(s.mode)?s.mode:"system";r.dataset.accent=["emerald","blue","violet","amber","rose"].includes(s.accent)?s.accent:"emerald";r.dataset.font=s.font==="serif"?"serif":s.font==="system"?"system":"vazirmatn";r.dataset.density=s.density==="compact"?"compact":"comfortable";r.dataset.motion=s.reducedMotion===true?"reduced":"full";r.style.setProperty("--font-scale",String(s.textScale==="90" ? 0.9 : s.textScale==="110" ? 1.1 : 1));}catch(e){document.documentElement.dataset.theme="light";}})();`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <html lang="fa" dir="rtl">
-      <body className="safe-area antialiased">{children}</body>
-    </html>
-  );
+  return <html lang="fa" dir="rtl"><head><script dangerouslySetInnerHTML={{__html:appearanceInit}} /></head><body className="safe-area antialiased"><AppearanceProvider><AppShell>{children}</AppShell></AppearanceProvider></body></html>;
 }

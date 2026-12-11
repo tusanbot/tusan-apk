@@ -1,0 +1,249 @@
+package ir.tusancn.tools.background;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.util.Xml;
+import androidx.annotation.NonNull;
+import androidx.work.Data;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.io.MemoryUsageSetting;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.pdmodel.PDPage;
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle;
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream;
+import org.xmlpull.v1.XmlPullParser;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+public class TosanWordToPdfWorker extends Worker {
+    private static final long MAX_INPUT = 100L * 1024 * 1024;
+    private static final long MAX_UNCOMPRESSED = 200L * 1024 * 1024;
+    private static final long MAX_OUTPUT = 100L * 1024 * 1024;
+    private static final int PAGE_W = 1240, PAGE_H = 1754, MARGIN = 90;
+    private static final String REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private static final String WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    private static class Block {
+        String text; String imagePath; int size; boolean bold; boolean italic; Layout.Alignment align; boolean pageBreak;
+        Block(String text, int size, boolean bold, boolean italic, Layout.Alignment align) {
+            this.text=text; this.size=size; this.bold=bold; this.italic=italic; this.align=align;
+        }
+        Block(String imagePath) { this.imagePath=imagePath; this.size=22; this.align=Layout.Alignment.ALIGN_CENTER; }
+        static Block pageBreak() { Block b=new Block("",22,false,false,Layout.Alignment.ALIGN_NORMAL); b.pageBreak=true; return b; }
+    }
+
+    public TosanWordToPdfWorker(@NonNull Context context, @NonNull WorkerParameters params) { super(context, params); }
+
+    @NonNull @Override public Result doWork() {
+        String sourcePath=getInputData().getString("sourcePath");
+        String outputName=getInputData().getString("outputName");
+        String operationId=getInputData().getString("operationId");
+        File partial=null;
+        try {
+            TosanForeground.start(this,getApplicationContext(),operationId,"تبدیل Word به PDF");
+            if(sourcePath==null||outputName==null||operationId==null||
+                !outputName.matches("[A-Za-z0-9._-]{1,120}")||!outputName.toLowerCase().endsWith(".pdf"))
+                return failure("تنظیمات تبدیل Word به PDF معتبر نیست.");
+            File root=getApplicationContext().getFilesDir().getCanonicalFile();
+            File inputDir=new File(root,"background-inputs").getCanonicalFile();
+            File source=new File(sourcePath).getCanonicalFile();
+            if(!source.getPath().startsWith(inputDir.getPath()+File.separator)||!source.isFile()||
+                source.length()<=0||source.length()>MAX_INPUT) return failure("فایل DOCX ورودی معتبر نیست یا از سقف ۱۰۰ مگابایت بیشتر است.");
+            File outDir=new File(root,"background-results");
+            if(!outDir.exists()&&!outDir.mkdirs()) return failure("ساخت پوشه خروجی ناموفق بود.");
+            outDir=outDir.getCanonicalFile();
+            File output=new File(outDir,outputName).getCanonicalFile();
+            if(!output.getPath().startsWith(outDir.getPath()+File.separator)||output.exists()) return failure("نام فایل PDF خروجی نامعتبر یا تکراری است.");
+            partial=new File(outDir,"."+operationId+".partial");
+            List<Block> blocks=parseDocx(source);
+            if(blocks.isEmpty()) return failure("متن یا محتوای قابل تبدیل در فایل DOCX پیدا نشد.");
+            PDFBoxResourceLoader.init(getApplicationContext());
+            try(PDDocument pdf=new PDDocument(MemoryUsageSetting.setupTempFileOnly())) {
+                Bitmap page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                Canvas canvas=new Canvas(page); Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+                int y=MARGIN, completed=0, total=Math.max(1,blocks.size());
+                canvas.drawColor(Color.WHITE);
+                for(Block block:blocks) {
+                    if(isStopped()) { if(!page.isRecycled())page.recycle(); return failure("عملیات لغو شد."); }
+                    if(block.pageBreak) {
+                        addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                        canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; continue;
+                    }
+                    if(block.imagePath!=null) {
+                        Bitmap image=decodeImage(block.imagePath);
+                        if(image!=null) {
+                            int maxW=PAGE_W-MARGIN*2, maxH=(PAGE_H-MARGIN*2)/2;
+                            float scale=Math.min((float)maxW/image.getWidth(),(float)maxH/image.getHeight());
+                            int w=Math.max(1,Math.round(image.getWidth()*scale)), h=Math.max(1,Math.round(image.getHeight()*scale));
+                            if(y+h>PAGE_H-MARGIN) { addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888); canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; }
+                            Bitmap scaled=Bitmap.createScaledBitmap(image,w,h,true);
+                            canvas.drawBitmap(scaled,(PAGE_W-w)/2f,y,paint); y+=h+24;
+                            if(scaled!=image) scaled.recycle(); image.recycle();
+                        }
+                    } else if(block.text!=null&&!block.text.trim().isEmpty()) {
+                        TextPaint tp=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+                        tp.setColor(Color.BLACK); tp.setTextSize(Math.max(22,Math.min(54,block.size*2.2f)));
+                        int style=block.bold?(block.italic?Typeface.BOLD_ITALIC:Typeface.BOLD):(block.italic?Typeface.ITALIC:Typeface.NORMAL);
+                        tp.setTypeface(Typeface.create("sans-serif",style));
+                        int width=PAGE_W-MARGIN*2;
+                        StaticLayout layout=StaticLayout.Builder.obtain(block.text,0,block.text.length(),tp,width)
+                            .setAlignment(block.align==Layout.Alignment.ALIGN_CENTER?Layout.Alignment.ALIGN_CENTER:
+                                block.align==Layout.Alignment.ALIGN_OPPOSITE?Layout.Alignment.ALIGN_OPPOSITE:Layout.Alignment.ALIGN_NORMAL)
+                            .setIncludePad(true).setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL).build();
+                        if(y+layout.getHeight()>PAGE_H-MARGIN && y>MARGIN) {
+                            addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                            canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                        }
+                        canvas.save(); canvas.translate(MARGIN,y); layout.draw(canvas); canvas.restore();
+                        y+=layout.getHeight()+18;
+                    }
+                    completed++;
+                    if(completed%5==0||completed==total) setProgressAsync(new Data.Builder().putInt("progress",Math.min(95,completed*95/total)).build());
+                }
+                addPage(pdf,page);
+                if(pdf.getNumberOfPages()<1||pdf.getNumberOfPages()>100) return failure("تعداد صفحات خروجی باید حداکثر ۱۰۰ صفحه باشد.");
+                pdf.save(partial);
+            }
+            if(isStopped()) return failure("عملیات لغو شد.");
+            if(!partial.isFile()||partial.length()<=0||partial.length()>MAX_OUTPUT) return failure("حجم PDF خروجی خالی است یا از سقف ۱۰۰ مگابایت بیشتر شده است.");
+            if(!TosanOperationStore.commitOutput(partial, output)) return failure("ثبت فایل PDF خروجی ناموفق بود.");
+            TosanOperationStore.save(getApplicationContext(),operationId,"SUCCEEDED",100,null,output.getAbsolutePath(),outputName,"تبدیل Word به PDF");
+            source.delete();
+            setProgressAsync(new Data.Builder().putInt("progress",100).build());
+            TosanOperationStore.cleanupInputs(getApplicationContext(), operationId);
+            return Result.success(new Data.Builder().putString("outputPath",output.getAbsolutePath())
+                .putString("outputName",outputName).putString("operationType","تبدیل Word به PDF").build());
+        } catch(Exception error) {
+            if(partial!=null) partial.delete();
+            if(isStopped()) return failure("عملیات لغو شد.");
+            return failure("خواندن DOCX یا ساخت PDF ناموفق بود؛ فایل ممکن است خراب یا بیش از حد پیچیده باشد.");
+        }
+    }
+
+    private List<Block> parseDocx(File source) throws Exception {
+        List<Block> blocks=new ArrayList<>();
+        try(ZipFile zip=new ZipFile(source)) {
+            long expanded=0; int entries=0;
+            Enumeration<? extends ZipEntry> all=zip.entries();
+            while(all.hasMoreElements()) {
+                ZipEntry e=all.nextElement(); entries++;
+                if(entries>5000) throw new Exception("Too many DOCX entries");
+                long size=e.getSize(); if(size>0) expanded+=size;
+                if(expanded>MAX_UNCOMPRESSED) throw new Exception("DOCX expands beyond allowed size");
+            }
+            Map<String,String> relations=new HashMap<>();
+            ZipEntry relEntry=zip.getEntry("word/_rels/document.xml.rels");
+            if(relEntry!=null) {
+                XmlPullParser rel=Xml.newPullParser(); rel.setInput(zip.getInputStream(relEntry),"UTF-8");
+                for(int event=rel.getEventType();event!=XmlPullParser.END_DOCUMENT;event=rel.next()) {
+                    if(event==XmlPullParser.START_TAG&&"Relationship".equals(rel.getName())) {
+                        String id=rel.getAttributeValue(null,"Id"), target=rel.getAttributeValue(null,"Target");
+                        if(id!=null&&target!=null&&!target.contains("..")) relations.put(id,"word/"+target.replace("\\","/"));
+                    }
+                }
+            }
+            ZipEntry document=zip.getEntry("word/document.xml");
+            if(document==null) throw new Exception("DOCX document part missing");
+            XmlPullParser parser=Xml.newPullParser(); parser.setInput(zip.getInputStream(document),"UTF-8");
+            StringBuilder text=new StringBuilder(); int size=11; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
+            boolean bold=false,italic=false,inTable=false; int tableDepth=0;
+            for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()) {
+                if(event==XmlPullParser.START_TAG) {
+                    String name=parser.getName();
+                    if("tbl".equals(name)){inTable=true;tableDepth++;}
+                    else if("p".equals(name)){text.setLength(0);size=11;align=Layout.Alignment.ALIGN_NORMAL;bold=false;italic=false;}
+                    else if("jc".equals(name)) {
+                        String v=parser.getAttributeValue(WORD_NS,"val");
+                        if("center".equals(v)) align=Layout.Alignment.ALIGN_CENTER;
+                        else if("left".equals(v)) align=Layout.Alignment.ALIGN_NORMAL;
+                        else if("right".equals(v)||"both".equals(v)) align=Layout.Alignment.ALIGN_OPPOSITE;
+                    } else if("sz".equals(name)) {
+                        String v=parser.getAttributeValue(WORD_NS,"val"); try{size=Math.max(8,Math.min(26,Integer.parseInt(v)/2));}catch(Exception ignored){}
+                    } else if("b".equals(name)) bold=true;
+                    else if("i".equals(name)) italic=true;
+                    else if("t".equals(name)) text.append(parser.nextText());
+                    else if("tab".equals(name)) text.append("    ");
+                    else if("br".equals(name)) {
+                        String type=parser.getAttributeValue(WORD_NS,"type");
+                        if("page".equals(type)) { if(text.length()>0) blocks.add(new Block(text.toString(),size,bold,italic,align)); blocks.add(Block.pageBreak()); text.setLength(0); }
+                        else text.append("\n");
+                    } else if("blip".equals(name)) {
+                        String rid=parser.getAttributeValue(REL_NS,"embed");
+                        String target=relations.get(rid);
+                        if(target!=null) { if(target.startsWith("/")) target=target.substring(1); else if(!target.startsWith("word/")) target="word/"+target; if(zip.getEntry(target)!=null) blocks.add(new Block(target)); }
+                    } else if("pageBreakBefore".equals(name)) blocks.add(Block.pageBreak());
+                } else if(event==XmlPullParser.END_TAG) {
+                    String name=parser.getName();
+                    if("p".equals(name)) {
+                        String value=text.toString().trim();
+                        if(!value.isEmpty()) {
+                            if(inTable) value=value.replace("\t"," | ");
+                            blocks.add(new Block(value,size,bold,italic,align));
+                        }
+                    } else if("tc".equals(name)) text.append("    ");
+                    else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
+                }
+            }
+            // Decode image references later using the archive-relative path.
+            for(Block b:blocks) if(b.imagePath!=null) b.imagePath=source.getAbsolutePath()+"#"+b.imagePath;
+        }
+        return blocks;
+    }
+
+    private Bitmap decodeImage(String archivePath) {
+        try {
+            int split=archivePath.indexOf('#'); if(split<0)return null;
+            String file=archivePath.substring(0,split), entryName=archivePath.substring(split+1);
+            try(ZipFile zip=new ZipFile(file)) {
+                ZipEntry entry=zip.getEntry(entryName); if(entry==null||entry.getSize()>20L*1024*1024)return null;
+                BitmapFactory.Options bounds=new BitmapFactory.Options(); bounds.inJustDecodeBounds=true;
+                try(InputStream in=zip.getInputStream(entry)){BitmapFactory.decodeStream(in,null,bounds);}
+                if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+                int sample=1;
+                while(((long)bounds.outWidth/sample)*((long)bounds.outHeight/sample)>8_000_000L)sample*=2;
+                BitmapFactory.Options options=new BitmapFactory.Options(); options.inSampleSize=sample;
+                options.inPreferredConfig=Bitmap.Config.RGB_565;
+                try(InputStream in=zip.getInputStream(entry)){return BitmapFactory.decodeStream(in,null,options);}
+            }
+        } catch(Exception ignored){return null;}
+    }
+
+    private void addPage(PDDocument pdf,Bitmap bitmap) throws Exception {
+        if(bitmap==null)return;
+        if(pdf.getNumberOfPages()>=100) { bitmap.recycle(); throw new Exception("PDF page limit exceeded"); }
+        try(ByteArrayOutputStream bytes=new ByteArrayOutputStream()) {
+            if(!bitmap.compress(Bitmap.CompressFormat.JPEG,88,bytes))throw new Exception("Page image encoding failed");
+            PDPage page=new PDPage(PDRectangle.A4);pdf.addPage(page);
+            PDImageXObject image=PDImageXObject.createFromByteArray(pdf,bytes.toByteArray(),"docx-page-"+pdf.getNumberOfPages()+".jpg");
+            try(PDPageContentStream stream=new PDPageContentStream(pdf,page)){stream.drawImage(image,0,0,page.getMediaBox().getWidth(),page.getMediaBox().getHeight());}
+        } finally { if(!bitmap.isRecycled()) bitmap.recycle(); }
+    }
+
+    private Result failure(String message) {
+        String id=getInputData().getString("operationId"), source=getInputData().getString("sourcePath");
+        TosanOperationStore.save(getApplicationContext(),id,isStopped()?"CANCELLED":"FAILED",0,message,null,null,"تبدیل Word به PDF");
+        TosanOperationStore.cleanupPartial(getApplicationContext(),id);
+        TosanOperationStore.deleteStagedInput(getApplicationContext(),source);
+        return Result.failure(new Data.Builder().putString("error",message).build());
+    }
+}
