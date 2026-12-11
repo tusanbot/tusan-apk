@@ -87,6 +87,7 @@ public class TosanVideoEditWorker extends Worker {
                     TosanOperationStore.save(getApplicationContext(), id, "SUCCEEDED", 100, null,
                         output.getAbsolutePath(), outputName, "ویرایش ویدیو");
                     TosanOperationStore.saveProcessedMinutes(getApplicationContext(), id, minutes);
+                    TosanOperationStore.cleanupInputs(getApplicationContext(), id);
                     return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                         .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
                         .putInt("processedMinutes", minutes).build());
@@ -215,6 +216,7 @@ public class TosanVideoEditWorker extends Worker {
                 output.getAbsolutePath(), outputName, "ویرایش ویدیو");
             TosanOperationStore.saveProcessedMinutes(getApplicationContext(), id,
                 Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0)));
+            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
                 .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
