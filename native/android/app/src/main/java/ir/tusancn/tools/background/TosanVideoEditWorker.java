@@ -190,7 +190,7 @@ public class TosanVideoEditWorker extends Worker {
             if (!partial.isFile() || partial.length() <= 0 || partial.length() > 1024L * 1024 * 1024) {
                 return fail("فایل خروجی ویدیو معتبر نیست یا از سقف یک گیگابایت بیشتر است.", id, sourcePath, partial);
             }
-            if (!partial.renameTo(output)) return fail("ثبت نهایی فایل ویدیویی ناموفق بود.", id, sourcePath, partial);
+            if (!TosanOperationStore.commitOutput(partial, output)) return fail("ثبت نهایی فایل ویدیویی ناموفق بود.", id, sourcePath, partial);
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), id, "SUCCEEDED", 100, null,
                 output.getAbsolutePath(), outputName, "ویرایش ویدیو");
