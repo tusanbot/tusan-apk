@@ -35,7 +35,7 @@ jobs:
         if: env.BUILD_TYPE == 'release'
         run: |
           test "$GITHUB_REF" = "refs/heads/main" || {
-            echo "Signed release builds are allowed only from the protected main branch."
+            echo "Signed release builds are allowed only from the approved main branch."
             exit 1
           }
 
