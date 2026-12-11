@@ -124,6 +124,19 @@ const foregroundService = `        <service
 if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService")) {
   manifest = manifest.replace("    </application>", foregroundService + "\n    </application>");
 }
+
+// Android Keystore keys are device-bound and are not included in Auto Backup.
+// Disable backup so encrypted secure-storage preferences cannot be restored
+// without their original Keystore key after reinstall or device transfer.
+const applicationTag = /<application\\b([^>]*)>/;
+const applicationMatch = manifest.match(applicationTag);
+if (!applicationMatch) throw new Error("Android application manifest entry was not found");
+if (!/android:allowBackup=/.test(applicationMatch[1])) {
+  manifest = manifest.replace(applicationTag, '<application$1 android:allowBackup="false">');
+} else {
+  manifest = manifest.replace(applicationTag, (tag) =>
+    tag.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"'));
+}
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager plugin, registered its bridge, and configured the Android auth callback.");
+console.log("Installed Tosan WorkManager plugin, registered its bridge, configured Android auth callbacks, and disabled backup for Keystore-bound secure storage.");
