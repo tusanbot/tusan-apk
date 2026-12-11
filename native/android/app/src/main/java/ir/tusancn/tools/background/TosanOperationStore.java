@@ -3,6 +3,7 @@ package ir.tusancn.tools.background;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -52,6 +53,27 @@ public final class TosanOperationStore {
             trim(context.getApplicationContext(), prefs);
         } catch (Exception ignored) {
             // History persistence must never crash or fail the actual background operation.
+        }
+    }
+
+
+    /**
+     * Finalizes an operation output without replacing an existing user's file.
+     * WorkManager workers share this process-wide lock, closing the check/rename race.
+     */
+    public static synchronized boolean commitOutput(File partial, File output) {
+        if (partial == null || output == null) return false;
+        try {
+            File source = partial.getCanonicalFile();
+            File target = output.getCanonicalFile();
+            File sourceParent = source.getParentFile();
+            File targetParent = target.getParentFile();
+            if (sourceParent == null || targetParent == null ||
+                !sourceParent.getCanonicalPath().equals(targetParent.getCanonicalPath()) ||
+                !source.isFile() || target.exists()) return false;
+            return source.renameTo(target);
+        } catch (IOException ignored) {
+            return false;
         }
     }
 
