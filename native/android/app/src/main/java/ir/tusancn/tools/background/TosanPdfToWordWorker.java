@@ -80,7 +80,7 @@ public class TosanPdfToWordWorker extends Worker {
             writeDocx(partial, pages, font, pageBreaks, preserveTables);
             if (!partial.isFile() || partial.length() <= 0 || partial.length() > MAX_OUTPUT)
                 return failure("حجم سند Word خروجی از سقف ۱۰۰ مگابایت بیشتر است یا فایل خالی است.");
-            if (!partial.renameTo(output)) return failure("ثبت فایل Word خروجی ناموفق بود.");
+            if (!TosanOperationStore.commitOutput(partial, output)) return failure("ثبت فایل Word خروجی ناموفق بود.");
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null,
                 output.getAbsolutePath(), outputName, "تبدیل PDF به Word");
             TosanOperationStore.saveProcessedPages(getApplicationContext(), operationId, pages.size());
