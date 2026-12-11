@@ -942,6 +942,13 @@ public class TosanBackgroundPlugin extends Plugin {
         if (processedImages <= 0) { org.json.JSONObject imageRecord = TosanOperationStore.get(context, id); if (imageRecord != null) processedImages = imageRecord.optInt("processedImages", 0); }
         if (processedImages > 0) result.put("processedImages", processedImages);
         if (info.getState().isFinished()) {
+            String terminalState = info.getState().name();
+            TosanOperationStore.save(context, id, terminalState,
+                info.getProgress().getInt("progress", 0),
+                info.getOutputData().getString("error"),
+                info.getOutputData().getString("outputPath"),
+                info.getOutputData().getString("outputName"),
+                info.getOutputData().getString("operationType"));
             TosanOperationStore.cleanupInputs(context, id);
             if (info.getState() == WorkInfo.State.CANCELLED || info.getState() == WorkInfo.State.FAILED) {
                 TosanOperationStore.cleanupPartial(context, id);
