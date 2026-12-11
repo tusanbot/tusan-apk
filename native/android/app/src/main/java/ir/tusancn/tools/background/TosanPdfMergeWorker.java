@@ -72,7 +72,7 @@ public class TosanPdfMergeWorker extends Worker {
             if (!partial.isFile() || partial.length() <= 0) return failure("ساخت فایل PDF خروجی ناموفق بود.");
             if (partial.length() > 25L * 1024 * 1024) return failure("حجم فایل خروجی از سقف ۲۵ مگابایت بیشتر شد.");
             if (output.exists()) { partial.delete(); return failure("فایل خروجی هم‌نام از قبل وجود دارد؛ نام دیگری انتخاب کنید.");}
-            if (!partial.TosanOperationStore.commitOutput(partial, output)) return failure("ثبت نهایی فایل خروجی ناموفق بود.");
+            if (!TosanOperationStore.commitOutput(partial, output)) return failure("ثبت نهایی فایل خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "ادغام PDF");
             for (File source : sources) source.delete();
