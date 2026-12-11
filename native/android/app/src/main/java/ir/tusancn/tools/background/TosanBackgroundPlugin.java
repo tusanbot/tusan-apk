@@ -858,7 +858,7 @@ public class TosanBackgroundPlugin extends Plugin {
             if (!TosanOperationStore.saveInputs(context, id, inputPaths)) {
                 throw new IllegalStateException("Unable to persist staged input references");
             }
-            ListenableFuture<Void> enqueueFuture = WorkManager.getInstance(context)
+            ListenableFuture<?> enqueueFuture = WorkManager.getInstance(context)
                 .enqueueUniqueWork(OPERATION_TAG_PREFIX + id, ExistingWorkPolicy.KEEP, request)
                 .getResult();
             enqueueFuture.addListener(() -> {
