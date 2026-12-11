@@ -5,13 +5,18 @@ const root = process.cwd();
 const androidRoot = path.join(root, "android");
 const sourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/background");
 const targetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/background");
+const billingSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/billing");
+const billingTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/billing");
 
 await mkdir(targetRoot, { recursive: true });
 await cp(sourceRoot, targetRoot, { recursive: true });
+await mkdir(billingTargetRoot, { recursive: true });
+await cp(billingSourceRoot, billingTargetRoot, { recursive: true });
 
 const gradlePath = path.join(androidRoot, "app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
 const dependencies = [
+  ['com.github.cafebazaar.Poolakey:poolakey', '    implementation "com.github.cafebazaar.Poolakey:poolakey:2.3.0"'],
   ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],
   ['com.tom-roush:pdfbox-android', '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'],
   ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"'],
@@ -19,6 +24,19 @@ const dependencies = [
   ['androidx.media3:media3-effect', '    implementation "androidx.media3:media3-effect:1.8.1"'],
   ['androidx.media3:media3-common', '    implementation "androidx.media3:media3-common:1.8.1"']
 ];
+const bazaarPublicKey = (process.env.BAZAAR_RSA_PUBLIC_KEY || "")
+  .replace(/\\/g, "\\\\")
+  .replace(/"/g, '\\"')
+  .replace(/\r?\n/g, "\\n");
+if (!gradle.includes('buildConfigField "String", "BAZAAR_RSA_PUBLIC_KEY"')) {
+  if (!gradle.includes("buildFeatures")) {
+    gradle = gradle.replace(/android\s*\{/, match => match + '\n    buildFeatures { buildConfig true }');
+  }
+  gradle = gradle.replace(/defaultConfig\s*\{/, match =>
+    match + '\n        buildConfigField "String", "BAZAAR_RSA_PUBLIC_KEY", "' + bazaarPublicKey + '"');
+  await writeFile(gradlePath, gradle);
+}
+
 for (const [coordinate, declaration] of dependencies) {
   if (gradle.includes(coordinate)) continue;
   const marker = /dependencies\s*\{/;
@@ -84,10 +102,40 @@ if (!source.includes("TosanBackgroundPlugin")) {
     source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
       '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanBackgroundPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
   }
+}
+if (!source.includes("TosanBazaarBillingPlugin")) {
+  if (main.endsWith(".java")) {
+    source = source.replace(/(package [^;]+;)/, '$1\nimport ir.tusancn.tools.billing.TosanBazaarBillingPlugin;');
+    if (source.includes("registerPlugin(TosanBackgroundPlugin.class);")) {
+      source = source.replace("registerPlugin(TosanBackgroundPlugin.class);",
+        "registerPlugin(TosanBackgroundPlugin.class);\n        registerPlugin(TosanBazaarBillingPlugin.class);");
+    } else {
+      source = source.replace(/(class MainActivity extends BridgeActivity\s*\{)/,
+        '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(TosanBazaarBillingPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
+    }
+  } else {
+    source = source.replace(/(package [^\n]+)/, '$1\nimport ir.tusancn.tools.billing.TosanBazaarBillingPlugin');
+    if (source.includes("registerPlugin(TosanBackgroundPlugin::class.java)")) {
+      source = source.replace("registerPlugin(TosanBackgroundPlugin::class.java)",
+        "registerPlugin(TosanBackgroundPlugin::class.java)\n        registerPlugin(TosanBazaarBillingPlugin::class.java)");
+    } else {
+      source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
+        '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanBazaarBillingPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
+    }
+  }
   await writeFile(main, source);
 }
 const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
 let manifest = await readFile(manifestPath, "utf8");
+if (!manifest.includes('android:name="com.farsitel.bazaar"')) {
+  if (manifest.includes("<queries>")) {
+    manifest = manifest.replace("</queries>", '        <package android:name="com.farsitel.bazaar" />\n    </queries>');
+  } else {
+    manifest = manifest.replace(/(<manifest\b[^>]*>)/, '$1\n    <queries>\n        <package android:name="com.farsitel.bazaar" />\n    </queries>');
+  }
+  await writeFile(manifestPath, manifest);
+}
+
 const authFilter = `
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -163,4 +211,4 @@ setApplicationAttribute("android:fullBackupContent", "@xml/backup_rules");
 setApplicationAttribute("android:dataExtractionRules", "@xml/data_extraction_rules");
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager plugin, registered its bridge, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");
+console.log("Installed Tosan WorkManager and Cafe Bazaar billing bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");

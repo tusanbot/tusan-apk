@@ -75,6 +75,8 @@ jobs:
           PY
 
       - name: Install native background operation engine
+        env:
+          BAZAAR_RSA_PUBLIC_KEY: ${{ vars.BAZAAR_RSA_PUBLIC_KEY }}
         run: node scripts/install-android-background.mjs
 
       - name: Sync bundled web assets
