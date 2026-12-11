@@ -125,18 +125,42 @@ if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService"))
   manifest = manifest.replace("    </application>", foregroundService + "\n    </application>");
 }
 
-// Android Keystore keys are device-bound and are not included in Auto Backup.
-// Disable backup so encrypted secure-storage preferences cannot be restored
-// without their original Keystore key after reinstall or device transfer.
-const applicationTag = /<application\b([^>]*)>/;
+// Secure-storage data is encrypted with an Android Keystore key. The key is
+// device-bound and is not backed up, so exclude only the plugin's cap_sec.xml
+// preferences file while preserving backup/restore for the rest of the app.
+const resourcesXml = path.join(androidRoot, "app/src/main/res/xml");
+await mkdir(resourcesXml, { recursive: true });
+await writeFile(path.join(resourcesXml, "backup_rules.xml"), `<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="cap_sec.xml" />
+</full-backup-content>
+`);
+await writeFile(path.join(resourcesXml, "data_extraction_rules.xml"), `<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="cap_sec.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="cap_sec.xml" />
+    </device-transfer>
+</data-extraction-rules>
+`);
+const applicationTag = /<application\\b([^>]*)>/;
 const applicationMatch = manifest.match(applicationTag);
 if (!applicationMatch) throw new Error("Android application manifest entry was not found");
-if (!/android:allowBackup=/.test(applicationMatch[1])) {
-  manifest = manifest.replace(applicationTag, '<application$1 android:allowBackup="false">');
-} else {
-  manifest = manifest.replace(applicationTag, (tag) =>
-    tag.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"'));
-}
+const setApplicationAttribute = (name, value) => {
+  const pattern = new RegExp(name + '="[^"]*"');
+  if (pattern.test(manifest)) {
+    manifest = manifest.replace(applicationTag, (tag) =>
+      tag.replace(pattern, name + '="' + value + '"'));
+  } else {
+    manifest = manifest.replace(applicationTag, (tag) =>
+      tag.replace(/>$/, ' ' + name + '="' + value + '">'));
+  }
+};
+setApplicationAttribute("android:allowBackup", "true");
+setApplicationAttribute("android:fullBackupContent", "@xml/backup_rules");
+setApplicationAttribute("android:dataExtractionRules", "@xml/data_extraction_rules");
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager plugin, registered its bridge, configured Android auth callbacks, and disabled backup for Keystore-bound secure storage.");
+console.log("Installed Tosan WorkManager plugin, registered its bridge, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");
