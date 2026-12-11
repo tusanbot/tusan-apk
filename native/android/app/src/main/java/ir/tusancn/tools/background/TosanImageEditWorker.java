@@ -115,7 +115,7 @@ public class TosanImageEditWorker extends Worker {
                 null, output.getAbsolutePath(), outputName, "ویرایش عکس");
             TosanOperationStore.saveProcessedImages(getApplicationContext(), operationId, inputs.length);
             for (File input : inputs) input.delete();
-            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
+            TosanOperationStore.cleanupInputs(getApplicationContext(), operationId);
             return Result.success(new Data.Builder().putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName).putString("operationType", "ویرایش عکس")
                 .putInt("processedImages", inputs.length).build());
