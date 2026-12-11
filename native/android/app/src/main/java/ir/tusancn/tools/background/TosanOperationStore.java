@@ -191,15 +191,6 @@ public final class TosanOperationStore {
         } catch (Exception ignored) {}
     }
 
-    private static void deleteOutput(Context context, String path) {
-        if (path == null || path.isEmpty()) return;
-        try {
-            File root = context.getApplicationContext().getFilesDir().getCanonicalFile();
-            File dir = new File(root, "background-results").getCanonicalFile();
-            File output = new File(path).getCanonicalFile();
-            if (output.getPath().startsWith(dir.getPath() + File.separator) && output.isFile()) output.delete();
-        } catch (Exception ignored) {}
-    }
     public static synchronized List<JSONObject> list(Context context) {
         SharedPreferences prefs = context.getApplicationContext()
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -271,7 +262,8 @@ public final class TosanOperationStore {
         for (int i = 0; i < Math.min(excess, removable.size()); i++) {
             JSONObject record = removable.get(i);
             String id = record.optString("id", "");
-            deleteOutput(context, record.optString("outputPath", null));
+            // Trimming history must not delete completed user outputs. Those files
+            // remain available for export independently of the history record.
             cleanupInputs(context, id);
             cleanupPartial(context, id);
             editor.remove(PREFIX + id);
