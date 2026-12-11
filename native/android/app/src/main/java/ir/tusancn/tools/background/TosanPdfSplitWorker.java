@@ -46,7 +46,7 @@ public class TosanPdfSplitWorker extends Worker {
             setProgressAsync(new Data.Builder().putInt("progress",100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100, null, output.getAbsolutePath(), outputName, "تقسیم PDF");
             source.delete();
-            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
+            TosanOperationStore.cleanupInputs(getApplicationContext(), operationId);
             return Result.success(new Data.Builder().putString("outputPath",output.getAbsolutePath()).putString("operationId",operationId).putString("outputName",outputName).putString("operationType","تقسیم PDF").build());
         } catch(IOException error) {
             if(partial!=null)partial.delete(); return failure("خواندن یا ذخیره PDF ناموفق بود؛ فایل ممکن است خراب یا رمزگذاری‌شده باشد.");
