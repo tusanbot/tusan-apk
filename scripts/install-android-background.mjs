@@ -128,7 +128,7 @@ if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService"))
 // Android Keystore keys are device-bound and are not included in Auto Backup.
 // Disable backup so encrypted secure-storage preferences cannot be restored
 // without their original Keystore key after reinstall or device transfer.
-const applicationTag = /<application\\b([^>]*)>/;
+const applicationTag = /<application\b([^>]*)>/;
 const applicationMatch = manifest.match(applicationTag);
 if (!applicationMatch) throw new Error("Android application manifest entry was not found");
 if (!/android:allowBackup=/.test(applicationMatch[1])) {
