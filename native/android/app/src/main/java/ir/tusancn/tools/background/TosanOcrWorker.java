@@ -157,7 +157,7 @@ public class TosanOcrWorker extends Worker {
                 stream.getFD().sync();
             }
             if (isStopped()) return failure("عملیات OCR لغو شد.");
-            if (!partial.renameTo(output)) return failure("ذخیره نتیجه OCR ناموفق بود.");
+            if (!partial.TosanOperationStore.commitOutput(partial, output)) return failure("ذخیره نتیجه OCR ناموفق بود.");
             updateProgress(100);
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, OPERATION_TYPE);
