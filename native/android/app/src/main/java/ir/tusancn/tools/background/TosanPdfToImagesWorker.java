@@ -108,6 +108,7 @@ public class TosanPdfToImagesWorker extends Worker {
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, "تبدیل PDF به تصاویر");
             source.delete();
+            TosanOperationStore.cleanupInputs(getApplicationContext(), id);
             return Result.success(new Data.Builder()
                 .putString("outputPath", output.getAbsolutePath())
                 .putString("outputName", outputName)
