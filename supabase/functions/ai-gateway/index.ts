@@ -187,6 +187,26 @@ async function loadDitfaCredential(userId: string): Promise<{ apiKey: string; fi
   return await loadCredential(userId, "ditfa");
 }
 
+async function enforceRateLimit(userId: string, action: string, limit: number): Promise<Response | null> {
+  const response = await adminRequest("rpc/consume_ai_gateway_rate_limit", {
+    method: "POST",
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_action: action,
+      p_limit: limit,
+    }),
+  });
+  if (!response.ok) {
+    console.error("AI_GATEWAY_RATE_LIMIT_ERROR", response.status);
+    throw new Error("AI gateway rate limiter is unavailable");
+  }
+  const allowed = await response.json();
+  if (allowed !== true) {
+    return json({ error: "تعداد درخواست‌های شما در این دقیقه بیش از حد مجاز است. کمی بعد دوباره تلاش کنید." }, 429);
+  }
+  return null;
+}
+
 async function recordUsage(userId: string, model: string, usage: Json) {
   const input = Number(usage.prompt_tokens ?? 0);
   const output = Number(usage.completion_tokens ?? 0);
@@ -268,7 +288,17 @@ Deno.serve(async (req: Request) => {
     } else {
       body = await boundedRequest.json() as Json;
     }
-    const action = body.action;
+    const action = typeof body.action === "string" ? body.action.trim() : "";
+    if (!action || action.length > 64) {
+      return json({ error: "نوع عملیات معتبر نیست." }, 400);
+    }
+    const credentialActions = ["save_key", "save_ditfa_key"];
+    const computeActions = ["chat", "transcribe", "speech", "ditfa_transcribe", "ditfa_speech"];
+    const perMinuteLimit = credentialActions.includes(action)
+      ? 5
+      : computeActions.includes(action) ? 12 : 30;
+    const rateLimitResponse = await enforceRateLimit(user.id, action, perMinuteLimit);
+    if (rateLimitResponse) return rateLimitResponse;
 
     if (action === "save_key") {
       if (typeof body.apiKey !== "string") return json({ error: "کلید Groq را وارد کنید." }, 400);
