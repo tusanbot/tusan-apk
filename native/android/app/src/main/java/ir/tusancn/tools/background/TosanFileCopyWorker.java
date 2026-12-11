@@ -86,8 +86,11 @@ public class TosanFileCopyWorker extends Worker {
                 .build());
         } catch (IOException error) {
             if (partial != null) partial.delete();
-            TosanOperationStore.save(getApplicationContext(), operationId, "ENQUEUED", 0, null, null, outputName, "انتقال فایل");
-            return Result.retry();
+            if (getRunAttemptCount() < 2 && !isStopped()) {
+                TosanOperationStore.save(getApplicationContext(), operationId, "ENQUEUED", 0, null, null, outputName, "انتقال فایل");
+                return Result.retry();
+            }
+            return failure("انتقال فایل پس از چند تلاش ناموفق متوقف شد.");
         } catch (Exception error) {
             if (partial != null) partial.delete();
             return failure("اجرای عملیات با خطا مواجه شد.");
