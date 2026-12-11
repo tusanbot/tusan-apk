@@ -800,6 +800,14 @@ public class TosanBackgroundPlugin extends Plugin {
                 if (infos == null || infos.isEmpty()) {
                     org.json.JSONObject saved = TosanOperationStore.get(getContext(), id);
                     if (saved == null) { call.reject("عملیات پیدا نشد."); return; }
+                    String storedState = saved.optString("state", "");
+                    if (!"SUCCEEDED".equals(storedState) && !"FAILED".equals(storedState) && !"CANCELLED".equals(storedState)) {
+                        String terminal = "CANCEL_REQUESTED".equals(storedState) ? "CANCELLED" : "FAILED";
+                        String reason = "CANCELLED".equals(terminal) ? null : "وضعیت این عملیات در صف اندروید پیدا نشد؛ برای جلوگیری از نمایش اجرای بی‌پایان، عملیات بسته شد.";
+                        TosanOperationStore.save(getContext(), id, terminal, saved.optInt("progress", 0),
+                            reason, null, saved.optString("outputName", null), saved.optString("operationType", null));
+                        saved = TosanOperationStore.get(getContext(), id);
+                    }
                     call.resolve(fromStored(saved));
                     return;
                 }
@@ -830,7 +838,17 @@ public class TosanBackgroundPlugin extends Plugin {
                 }
                 for (org.json.JSONObject saved : TosanOperationStore.list(getContext())) {
                     String id = saved.optString("id", "");
-                    if (!id.isEmpty() && !seen.contains(id)) items.put(fromStored(saved));
+                    if (!id.isEmpty() && !seen.contains(id)) {
+                        String storedState = saved.optString("state", "");
+                        if (!"SUCCEEDED".equals(storedState) && !"FAILED".equals(storedState) && !"CANCELLED".equals(storedState)) {
+                            String terminal = "CANCEL_REQUESTED".equals(storedState) ? "CANCELLED" : "FAILED";
+                            String reason = "CANCELLED".equals(terminal) ? null : "وضعیت این عملیات در صف اندروید پیدا نشد؛ برای جلوگیری از نمایش اجرای بی‌پایان، عملیات بسته شد.";
+                            TosanOperationStore.save(getContext(), id, terminal, saved.optInt("progress", 0),
+                                reason, null, saved.optString("outputName", null), saved.optString("operationType", null));
+                            saved = TosanOperationStore.get(getContext(), id);
+                        }
+                        if (saved != null) items.put(fromStored(saved));
+                    }
                 }
                 JSObject result = new JSObject();
                 result.put("items", items);
