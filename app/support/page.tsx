@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { ArrowRight, Bug, CheckCircle2, ChevronLeft, Headset, Mail, MessageCircle, Phone, Send, ShieldCheck, Smartphone } from "lucide-react";
+import { ArrowRight, Bug, ChevronLeft, Headset, MessageCircle, Phone, Send, ShieldCheck, Smartphone } from "lucide-react";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { supportContacts, supportContactEnvironment } from "@/lib/support-config";
 
@@ -80,7 +80,6 @@ export default function SupportPage() {
     }
   }
 
-  const configuredChannels = channels.filter(channel => Boolean(channel.href));
   const missingContacts = supportContactEnvironment.filter(key => {
     const value = key === "NEXT_PUBLIC_SUPPORT_PHONE" ? supportContacts.phone
       : key === "NEXT_PUBLIC_SUPPORT_EITAA_URL" ? supportContacts.eitaa
