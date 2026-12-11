@@ -109,7 +109,7 @@ public class TosanImageEditWorker extends Worker {
             if (isStopped()) return failure("عملیات لغو شد.");
             if (!partial.isFile() || partial.length() <= 0 || partial.length() > MAX_ZIP_BYTES)
                 return failure("فایل ZIP خروجی خالی است یا از سقف ۲۵۰ مگابایت بیشتر شده است.");
-            if (!partial.renameTo(output)) return failure("ثبت فایل ZIP خروجی ناموفق بود.");
+            if (!partial.TosanOperationStore.commitOutput(partial, output)) return failure("ثبت فایل ZIP خروجی ناموفق بود.");
             setProgressAsync(new Data.Builder().putInt("progress", 100).build());
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, "ویرایش عکس");
