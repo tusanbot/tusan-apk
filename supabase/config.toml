@@ -5,3 +5,6 @@ verify_jwt = true
 
 [functions.zarinpal-payment]
 verify_jwt = false
+
+[functions.bazaar-payment]
+verify_jwt = true

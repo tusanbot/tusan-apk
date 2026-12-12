@@ -56,6 +56,12 @@ jobs:
             npm-audit.json
             package-lock.json
           if-no-files-found: warn
+      - name: Set up Deno for Edge Function checks
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Cafe Bazaar Edge Function
+        run: deno check supabase/functions/bazaar-payment/index.ts
       - name: TypeScript check
         run: npm run typecheck
       - name: Production build
