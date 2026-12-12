@@ -64,7 +64,7 @@ function decodeBase64(value: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-function publicKeyBytes(value: string): Uint8Array {
+function publicKeyBytes(value: string): Uint8Array<ArrayBuffer> {
   const base64 = value
     .replace(/-----BEGIN PUBLIC KEY-----/g, "")
     .replace(/-----END PUBLIC KEY-----/g, "")
