@@ -1084,6 +1084,8 @@ main:has(.video-timeline-panel) video { display:block; }
 .subscription-period-card>b { min-height:38px;font-size:10px;line-height:1.9; }
 .subscription-period-card button { min-height:37px;margin-top:auto;border:0;border-radius:10px;color:#fff;background:#a5a5a5;font-size:10px;font-weight:900; }
 .subscription-period-card button:disabled { cursor:not-allowed;opacity:.72; }
+.subscription-restore-button { min-height:36px;padding:8px 12px;border:1px solid var(--border);border-radius:11px;color:var(--text);background:var(--surface);font-size:10px;font-weight:850; }
+.subscription-restore-button:disabled { cursor:wait;opacity:.65; }
 .subscription-period-ribbon { position:absolute;top:-9px;left:10px;padding:3px 8px;border-radius:999px;color:#765416;background:#f6e2ae;font-size:8px;font-weight:950; }
 .subscription-note,.subscription-error { margin:13px 0 0;color:var(--text-muted);font-size:10px;line-height:2; }
 .subscription-error { color:#b4483e; }
