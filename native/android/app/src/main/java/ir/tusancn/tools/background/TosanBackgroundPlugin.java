@@ -774,14 +774,16 @@ public class TosanBackgroundPlugin extends Plugin {
                     for (WorkInfo info : infos) {
                         String id = operationIdFromTags(info.getTags());
                         if (id != null) {
-                            items.put(toJson(getContext(), id, info));
-                            seen.add(id);
+                            if (!TosanOperationStore.isDismissed(getContext(), id)) {
+                                items.put(toJson(getContext(), id, info));
+                                seen.add(id);
+                            }
                         }
                     }
                 }
                 for (org.json.JSONObject saved : TosanOperationStore.list(getContext())) {
                     String id = saved.optString("id", "");
-                    if (!id.isEmpty() && !seen.contains(id)) {
+                    if (!id.isEmpty() && !seen.contains(id) && !TosanOperationStore.isDismissed(getContext(), id)) {
                         String storedState = saved.optString("state", "");
                         if (!"SUCCEEDED".equals(storedState) && !"FAILED".equals(storedState) && !"CANCELLED".equals(storedState)) {
                             String terminal = "CANCEL_REQUESTED".equals(storedState) ? "CANCELLED" : "FAILED";
@@ -800,6 +802,20 @@ public class TosanBackgroundPlugin extends Plugin {
                 call.reject("دریافت فهرست عملیات ناموفق بود.", error);
             }
         }, DIRECT_EXECUTOR);
+    }
+
+    @PluginMethod
+    public void dismissOperation(PluginCall call) {
+        String id = call.getString("id");
+        if (!isValidId(id)) { call.reject("شناسه عملیات معتبر نیست."); return; }
+        if (!TosanOperationStore.dismiss(getContext(), id)) {
+            call.reject("فقط عملیات تکمیل‌شده، ناموفق یا لغوشده قابل بایگانی است.");
+            return;
+        }
+        JSObject response = new JSObject();
+        response.put("id", id);
+        response.put("dismissed", true);
+        call.resolve(response);
     }
 
     @PluginMethod
