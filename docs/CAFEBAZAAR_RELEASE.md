@@ -14,7 +14,7 @@ Add the RSA **public** key shown in the Cafe Bazaar developer panel as a reposit
 - Name: `BAZAAR_RSA_PUBLIC_KEY`
 - Value: the public RSA key from the Bazaar in-app billing settings
 
-This is a public verification key, not the app signing keystore and not a private secret. The Android workflow passes it to the build script, which embeds it in native BuildConfig so Poolakey can verify purchase signatures locally. If the variable is missing, the app still builds, but the billing bridge reports `configured: false` and refuses purchases.
+This is a public verification key, not the app signing keystore and not a private secret. The Android workflow passes it to the build script, which embeds it in native BuildConfig so Poolakey can verify purchase signatures locally. Add the same value as a Supabase Edge Function secret named `BAZAAR_RSA_PUBLIC_KEY`; the server uses it to verify the exact `originalJson` bytes with `SHA1withRSA`, matching Poolakey's verifier. If the GitHub variable is missing, the app still builds, but the billing bridge reports `configured: false` and refuses purchases. If the Supabase secret is missing, server receipt verification fails closed.
 
 Do not put the Android release keystore, keystore password, or private keys in this variable.
 
@@ -43,8 +43,10 @@ A successful native callback is **not** sufficient to grant Tosan Plus. The rece
 
 1. Configure the Bazaar public key variable.
 2. Create and confirm the four SKUs in the Bazaar panel.
-3. Implement a Supabase Edge Function that verifies the Bazaar receipt/signature and binds it to the authenticated Tosan account.
-4. Add idempotent Bazaar order/event handling and subscription activation in Supabase.
-5. Connect the subscription screen to the native bridge only in the Bazaar Android flavor.
-6. Test purchase, cancellation, restore, refund/expiry and duplicate receipt handling on a device with Bazaar installed.
-7. Build and sign the final release using the existing Android keystore secrets.
+3. Set the Supabase Edge Function secret `BAZAAR_RSA_PUBLIC_KEY` to the same public key.
+4. Apply the migration `20261212090000_add_cafebazaar_subscription_billing.sql`; it maps the four SKUs and adds unique purchase-token protection while keeping checkout disabled.
+5. Deploy the authenticated `bazaar-payment` Edge Function. It verifies the signed purchase payload, package, SKU and account-bound order, then calls service-role-only idempotent activation/refund RPCs.
+6. Connect the subscription screen to the native bridge on Android; browser checkout continues to use Zarinpal.
+7. After creating and testing the Bazaar SKUs, enable `checkout_enabled` for each matching period in Supabase.
+8. Test purchase, cancellation, restore, refund and duplicate receipt handling on a device with Bazaar installed.
+9. Build and sign the final release using the existing Android keystore secrets.
