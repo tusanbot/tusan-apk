@@ -149,7 +149,7 @@ begin
     period_months = excluded.period_months,
     payment_provider = 'bazaar',
     provider_subscription_id = excluded.provider_subscription_id,
-    metadata = pg_catalog.coalesce(public.app_subscriptions.metadata, '{}'::jsonb) || excluded.metadata,
+    metadata = coalesce(public.app_subscriptions.metadata, '{}'::jsonb) || excluded.metadata,
     updated_at = pg_catalog.now();
 
   insert into public.subscription_payment_events(
@@ -196,7 +196,7 @@ begin
 
   update public.subscription_orders
   set status = 'refunded',
-      metadata = pg_catalog.coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+      metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
         'bazaar_refunded_order_id', p_bazaar_order_id,
         'bazaar_refunded_at', pg_catalog.now()
       ),
@@ -210,7 +210,7 @@ begin
       current_period_end = pg_catalog.now(),
       payment_provider = null,
       provider_subscription_id = null,
-      metadata = pg_catalog.coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+      metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
         'last_refunded_order_id', p_order_id,
         'last_refunded_purchase_token_suffix', pg_catalog.right(p_purchase_token, 6)
       ),
