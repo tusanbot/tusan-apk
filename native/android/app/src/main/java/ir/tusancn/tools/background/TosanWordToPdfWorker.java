@@ -285,7 +285,7 @@ public class TosanWordToPdfWorker extends Worker {
         Paint border=new Paint(Paint.ANTI_ALIAS_FLAG); border.setColor(Color.LTGRAY); border.setStyle(Paint.Style.STROKE); border.setStrokeWidth(2);
         Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG); fill.setColor(Color.rgb(246,247,249));
         for(int i=0;i<columns;i++){
-            int left=MARGIN+i*cellWidth, right=(i==columns-1?PAGE_W-MARGIN:left+cellWidth);
+            int right=PAGE_W-MARGIN-i*cellWidth, left=(i==columns-1?MARGIN:right-cellWidth);
             canvas.drawRect(left,y,right,y+rowHeight,fill); canvas.drawRect(left,y,right,y+rowHeight,border);
             canvas.save(); canvas.translate(left+padding,y+padding); layouts.get(i).draw(canvas); canvas.restore();
         }
