@@ -35,6 +35,7 @@ export default function BackgroundOperationsPanel() {
   const chargingImageIds = useRef(new Set<string>());
   const chargingPdfToWordIds = useRef(new Set<string>());
   const chargingWordToPdfIds = useRef(new Set<string>());
+  const refreshInFlight = useRef(false);
 
   const refresh = useCallback(async (quiet = false) => {
     if (!backgroundOperations.isAvailable()) {
@@ -43,6 +44,8 @@ export default function BackgroundOperationsPanel() {
       return;
     }
     setAvailable(true);
+    if (refreshInFlight.current) return;
+    refreshInFlight.current = true;
     if (quiet) setRefreshing(true);
     else setLoading(true);
     try {
@@ -137,6 +140,7 @@ export default function BackgroundOperationsPanel() {
     } catch {
       setError("خواندن وضعیت عملیات پس‌زمینه ناموفق بود. اتصال اپلیکیشن را بررسی کنید.");
     } finally {
+      refreshInFlight.current = false;
       setLoading(false);
       setRefreshing(false);
     }
