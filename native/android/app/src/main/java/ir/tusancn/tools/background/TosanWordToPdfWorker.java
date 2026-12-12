@@ -44,11 +44,12 @@ public class TosanWordToPdfWorker extends Worker {
     private static final String WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
     private static class Block {
-        String text; String imagePath; int size; boolean bold; boolean italic; Layout.Alignment align; boolean pageBreak;
+        String text; String imagePath; List<String> tableCells; int size; boolean bold; boolean italic; Layout.Alignment align; boolean pageBreak;
         Block(String text, int size, boolean bold, boolean italic, Layout.Alignment align) {
             this.text=text; this.size=size; this.bold=bold; this.italic=italic; this.align=align;
         }
         Block(String imagePath) { this.imagePath=imagePath; this.size=22; this.align=Layout.Alignment.ALIGN_CENTER; }
+        Block(List<String> cells) { this.tableCells=new ArrayList<>(cells); this.size=11; this.align=Layout.Alignment.ALIGN_NORMAL; }
         static Block pageBreak() { Block b=new Block("",22,false,false,Layout.Alignment.ALIGN_NORMAL); b.pageBreak=true; return b; }
     }
 
@@ -89,7 +90,15 @@ public class TosanWordToPdfWorker extends Worker {
                         addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
                         canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; continue;
                     }
-                    if(block.imagePath!=null) {
+                    if(block.tableCells!=null) {
+                        int nextY=drawTableRow(canvas,block.tableCells,y);
+                        if(nextY<0) {
+                            addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                            canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                            nextY=drawTableRow(canvas,block.tableCells,y);
+                        }
+                        y=nextY;
+                    } else if(block.imagePath!=null) {
                         Bitmap image=decodeImage(block.imagePath);
                         if(image!=null) {
                             int maxW=PAGE_W-MARGIN*2, maxH=(PAGE_H-MARGIN*2)/2;
@@ -165,12 +174,16 @@ public class TosanWordToPdfWorker extends Worker {
             ZipEntry document=zip.getEntry("word/document.xml");
             if(document==null) throw new Exception("DOCX document part missing");
             XmlPullParser parser=Xml.newPullParser(); parser.setInput(zip.getInputStream(document),"UTF-8");
-            StringBuilder text=new StringBuilder(); int size=11; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
-            boolean bold=false,italic=false,inTable=false; int tableDepth=0;
+            StringBuilder text=new StringBuilder(), cellText=new StringBuilder();
+            List<String> rowCells=new ArrayList<>();
+            int size=11; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
+            boolean bold=false,italic=false,inTable=false,inRow=false; int tableDepth=0;
             for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()) {
                 if(event==XmlPullParser.START_TAG) {
                     String name=parser.getName();
                     if("tbl".equals(name)){inTable=true;tableDepth++;}
+                    else if("tr".equals(name)&&tableDepth>0){rowCells.clear();inRow=true;}
+                    else if("tc".equals(name)&&tableDepth>0){cellText.setLength(0);}
                     else if("p".equals(name)){text.setLength(0);size=11;align=Layout.Alignment.ALIGN_NORMAL;bold=false;italic=false;}
                     else if("jc".equals(name)) {
                         String v=parser.getAttributeValue(WORD_NS,"val");
@@ -197,11 +210,15 @@ public class TosanWordToPdfWorker extends Worker {
                     if("p".equals(name)) {
                         String value=text.toString().trim();
                         if(!value.isEmpty()) {
-                            if(inTable) value=value.replace("\t"," | ");
-                            blocks.add(new Block(value,size,bold,italic,align));
+                            if(inTable) { if(cellText.length()>0) cellText.append("\n"); cellText.append(value); }
+                            else blocks.add(new Block(value,size,bold,italic,align));
                         }
-                    } else if("tc".equals(name)) text.append("    ");
-                    else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
+                    } else if("tc".equals(name)&&tableDepth>0) {
+                        rowCells.add(cellText.toString().trim());
+                    } else if("tr".equals(name)&&tableDepth>0&&inRow) {
+                        if(!rowCells.isEmpty()) blocks.add(new Block(rowCells));
+                        inRow=false;
+                    } else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
                 }
             }
             // Decode image references later using the archive-relative path.
@@ -210,6 +227,28 @@ public class TosanWordToPdfWorker extends Worker {
         return blocks;
     }
 
+    private int drawTableRow(Canvas canvas,List<String> cells,int y) {
+        int columns=Math.max(1,cells.size()), available=PAGE_W-MARGIN*2, cellWidth=available/columns, padding=12;
+        TextPaint tp=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
+        tp.setColor(Color.BLACK); tp.setTextSize(24); tp.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+        List<StaticLayout> layouts=new ArrayList<>(); int rowHeight=48;
+        for(String value:cells) {
+            String content=value==null?"":value;
+            StaticLayout layout=StaticLayout.Builder.obtain(content,0,content.length(),tp,Math.max(40,cellWidth-padding*2))
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(true)
+                .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL).build();
+            layouts.add(layout); rowHeight=Math.max(rowHeight,layout.getHeight()+padding*2);
+        }
+        if(y+rowHeight>PAGE_H-MARGIN)return -1;
+        Paint border=new Paint(Paint.ANTI_ALIAS_FLAG); border.setColor(Color.LTGRAY); border.setStyle(Paint.Style.STROKE); border.setStrokeWidth(2);
+        Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG); fill.setColor(Color.rgb(246,247,249));
+        for(int i=0;i<columns;i++){
+            int left=MARGIN+i*cellWidth, right=(i==columns-1?PAGE_W-MARGIN:left+cellWidth);
+            canvas.drawRect(left,y,right,y+rowHeight,fill); canvas.drawRect(left,y,right,y+rowHeight,border);
+            canvas.save(); canvas.translate(left+padding,y+padding); layouts.get(i).draw(canvas); canvas.restore();
+        }
+        return y+rowHeight+6;
+    }
     private Bitmap decodeImage(String archivePath) {
         try {
             int split=archivePath.indexOf('#'); if(split<0)return null;
