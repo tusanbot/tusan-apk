@@ -121,6 +121,7 @@ export default function SubscriptionPage() {
       window.location.assign(data.paymentUrl);
     } catch(e) {
       setError(e instanceof Error?e.message:"شروع پرداخت ناموفق بود.");
+    } finally {
       setCheckoutBusy(0);
     }
   }
@@ -131,11 +132,17 @@ export default function SubscriptionPage() {
     try {
       const supabase = getAppSupabase();
       if (!supabase) throw new Error("اتصال حساب کاربری در دسترس نیست.");
-      const status = await getBazaarBillingStatus();
+      let status = await getBazaarBillingStatus();
       setBazaarStatus(status);
-      if (!status.configured || !status.installed || !status.connected) {
-        throw new Error(status.error || "اتصال به کافه‌بازار برای بازیابی خریدها آماده نیست.");
+      if (!status.configured || !status.installed) {
+        throw new Error(status.error || "برای بازیابی خریدها، کافه‌بازار باید نصب باشد و کلید پرداخت تنظیم شده باشد.");
       }
+      for (let attempt = 0; !status.connected && attempt < 8; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 400));
+        status = await getBazaarBillingStatus();
+        setBazaarStatus(status);
+      }
+      if (!status.connected) throw new Error(status.error || "ارتباط با کافه‌بازار برقرار نشد.");
       const purchases = await restoreBazaarSubscriptions();
       if (!purchases.length) {
         setPaymentNotice("خرید اشتراک فعالی در حساب کافه‌بازار پیدا نشد.");
