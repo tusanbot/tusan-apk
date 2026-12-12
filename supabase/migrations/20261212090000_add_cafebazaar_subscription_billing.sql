@@ -128,7 +128,7 @@ begin
         payment_provider, provider_event_id, order_id, event_type, payload, processed_at
       ) values (
         'bazaar',
-        'validity:' || p_purchase_token || ':' || pg_catalog.extract(epoch from p_valid_until)::bigint::text,
+        'validity:' || p_purchase_token || ':' || extract(epoch from p_valid_until)::bigint::text,
         p_order_id,
         'subscription_expired',
         pg_catalog.jsonb_build_object('valid_until', p_valid_until, 'auto_renewing', p_auto_renewing),
@@ -247,7 +247,7 @@ begin
     payment_provider, provider_event_id, order_id, event_type, payload, processed_at
   ) values (
     'bazaar',
-    'validity:' || p_purchase_token || ':' || pg_catalog.extract(epoch from p_valid_until)::bigint::text,
+    'validity:' || p_purchase_token || ':' || extract(epoch from p_valid_until)::bigint::text,
     p_order_id,
     v_event_type,
     pg_catalog.jsonb_build_object(
