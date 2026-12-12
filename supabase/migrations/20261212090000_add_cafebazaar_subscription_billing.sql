@@ -181,7 +181,8 @@ set search_path = ''
 as $$
 declare
   v_order public.subscription_orders%rowtype;
-  v_revoked boolean := false;\n  v_rows integer := 0;
+  v_revoked boolean := false;
+  v_rows integer := 0;
 begin
   select * into v_order
   from public.subscription_orders
@@ -220,7 +221,8 @@ begin
     and provider_subscription_id = p_purchase_token
     and status in ('active', 'trialing');
 
-  get diagnostics v_rows = row_count;\n  v_revoked := v_rows > 0;
+  get diagnostics v_rows = row_count;
+  v_revoked := v_rows > 0;
   insert into public.subscription_payment_events(
     payment_provider, provider_event_id, order_id, event_type, payload, processed_at
   ) values (
