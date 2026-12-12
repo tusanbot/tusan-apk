@@ -54,6 +54,9 @@ export default function SubscriptionPage() {
       if (periodResult.error) setError("اطلاعات دوره‌های اشتراک دریافت نشد؛ لطفاً اتصال اینترنت را بررسی کنید.");
       else setPeriods((periodResult.data ?? []) as Period[]);
       if (sessionResult.data.session) {
+        // Refresh Bazaar's authoritative validity window before reading local entitlements.
+        // A temporary Bazaar API outage must not prevent the rest of the subscription page loading.
+        await supabase.functions.invoke("bazaar-payment", { body: { action: "refresh_my_subscription" } }).catch(() => null);
         const result = await supabase.rpc("get_my_entitlements");
         if (alive && !result.error) setEntitlements(result.data as Entitlements);
       } else setEntitlements({ authenticated: false, plan_code: "free", plan_title: "رایگان", ads_free: false });
