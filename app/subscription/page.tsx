@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, CalendarDays, Check, Crown, ShieldCheck, Sparkles, X } from "lucide-react";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { toolQuotaPolicies, toolFeaturePolicies } from "@/lib/subscription/tool-policies";
+import { getBazaarBillingStatus, isNativeAndroid, purchaseBazaarSubscription, restoreBazaarSubscriptions, type BazaarBillingStatus } from "@/lib/billing/bazaar";
 
 type Period = { duration_months: number; price_amount: number | null; currency: string; checkout_enabled: boolean };
 type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: string; ads_free?: boolean; subscription?: { current_period_end?: string | null; period_months?: number | null; cancel_at_period_end?: boolean } | null };
@@ -25,6 +26,14 @@ export default function SubscriptionPage() {
   const [error, setError] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(0);
   const [paymentNotice, setPaymentNotice] = useState("");
+  const [nativeAndroid, setNativeAndroid] = useState(false);
+  const [bazaarStatus, setBazaarStatus] = useState<BazaarBillingStatus | null>(null);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  useEffect(() => {
+    const native = isNativeAndroid();
+    setNativeAndroid(native);
+    if (native) void getBazaarBillingStatus().then(setBazaarStatus).catch(() => setBazaarStatus(null));
+  }, []);
   useEffect(() => {
     const payment = new URLSearchParams(window.location.search).get("payment");
     if (payment === "success") setPaymentNotice("پرداخت تأیید شد و اشتراک توسن پلاس فعال شد.");
@@ -54,12 +63,58 @@ export default function SubscriptionPage() {
     return () => { alive = false; };
   }, []);
 
+  async function refreshEntitlements() {
+    const supabase = getAppSupabase();
+    if (!supabase) return;
+    const result = await supabase.rpc("get_my_entitlements");
+    if (!result.error) setEntitlements(result.data as Entitlements);
+  }
+
   async function startCheckout(months:number) {
     if(checkoutBusy||activePlus)return;
-    setCheckoutBusy(months);setError("");
+    setCheckoutBusy(months);setError("");setPaymentNotice("");
     try {
       const supabase=getAppSupabase();
       if(!supabase)throw new Error("اتصال حساب کاربری در دسترس نیست.");
+
+      if (nativeAndroid) {
+        let status = await getBazaarBillingStatus();
+        setBazaarStatus(status);
+        if (!status.configured) throw new Error("کلید عمومی پرداخت کافه‌بازار هنوز در نسخه انتشار تنظیم نشده است.");
+        if (!status.installed) throw new Error("برای خرید، ابتدا برنامه کافه‌بازار را نصب و وارد حساب خود شوید.");
+        for (let attempt = 0; !status.connected && attempt < 8; attempt++) {
+          await new Promise(resolve => setTimeout(resolve, 400));
+          status = await getBazaarBillingStatus();
+          setBazaarStatus(status);
+        }
+        if (!status.connected) throw new Error(status.error || "ارتباط با سرویس پرداخت کافه‌بازار برقرار نشد.");
+
+        const {data: order, error: orderError} = await supabase.functions.invoke("bazaar-payment", {
+          body: {action:"create_order", months, idempotencyKey:crypto.randomUUID()}
+        });
+        if (orderError) throw orderError;
+        if (order?.alreadyPaid) {
+          await refreshEntitlements();
+          setPaymentNotice("این سفارش قبلاً تأیید شده است؛ وضعیت اشتراک به‌روزرسانی شد.");
+          return;
+        }
+        if (typeof order?.orderId !== "string" || typeof order?.productId !== "string" || typeof order?.payload !== "string") {
+          throw new Error(order?.error || "اطلاعات سفارش کافه‌بازار معتبر نیست.");
+        }
+
+        const receipt = await purchaseBazaarSubscription(order.productId, order.payload);
+        const {data: verification, error: verificationError} = await supabase.functions.invoke("bazaar-payment", {
+          body: {action:"verify_receipt", receipt}
+        });
+        if (verificationError) throw verificationError;
+        if (!verification?.ok) throw new Error(verification?.error || "تأیید رسید خرید انجام نشد.");
+        await refreshEntitlements();
+        setPaymentNotice(verification.alreadyPaid
+          ? "این خرید قبلاً ثبت شده بود؛ وضعیت اشتراک بازیابی شد."
+          : "پرداخت کافه‌بازار تأیید شد و توسن پلاس فعال شد.");
+        return;
+      }
+
       const {data,error:invokeError}=await supabase.functions.invoke("zarinpal-payment",{body:{months,idempotencyKey:crypto.randomUUID()}});
       if(invokeError)throw invokeError;
       if(typeof data?.paymentUrl!=="string"||!data.paymentUrl.startsWith("https://"))throw new Error(data?.error??"لینک پرداخت معتبر دریافت نشد.");
@@ -67,6 +122,42 @@ export default function SubscriptionPage() {
     } catch(e) {
       setError(e instanceof Error?e.message:"شروع پرداخت ناموفق بود.");
       setCheckoutBusy(0);
+    }
+  }
+
+  async function restoreBazaarPurchases() {
+    if (restoreBusy) return;
+    setRestoreBusy(true);setError("");setPaymentNotice("");
+    try {
+      const supabase = getAppSupabase();
+      if (!supabase) throw new Error("اتصال حساب کاربری در دسترس نیست.");
+      const status = await getBazaarBillingStatus();
+      setBazaarStatus(status);
+      if (!status.configured || !status.installed || !status.connected) {
+        throw new Error(status.error || "اتصال به کافه‌بازار برای بازیابی خریدها آماده نیست.");
+      }
+      const purchases = await restoreBazaarSubscriptions();
+      if (!purchases.length) {
+        setPaymentNotice("خرید اشتراک فعالی در حساب کافه‌بازار پیدا نشد.");
+        return;
+      }
+      let verifiedCount = 0;
+      for (const receipt of purchases) {
+        const {data, error: invokeError} = await supabase.functions.invoke("bazaar-payment", {
+          body: {action:"verify_receipt", receipt}
+        });
+        if (invokeError) throw invokeError;
+        if (data?.ok) verifiedCount++;
+        else if (data?.reason !== "purchase_not_found") throw new Error(data?.error || "بازیابی یکی از خریدها ناموفق بود.");
+      }
+      await refreshEntitlements();
+      setPaymentNotice(verifiedCount
+        ? "خریدهای کافه‌بازار بررسی و وضعیت اشتراک همگام‌سازی شد."
+        : "خریدی برای حساب کاربری فعلی توسن پیدا نشد. با همان حسابی وارد شوید که قبلاً خرید را انجام داده‌اید.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "بازیابی خریدها ناموفق بود.");
+    } finally {
+      setRestoreBusy(false);
     }
   }
 
@@ -127,7 +218,7 @@ export default function SubscriptionPage() {
     </section>
 
     <section className="subscription-periods">
-      <div className="subscription-section-heading"><div><span>دوره‌های توسن پلاس</span><h2>مدت اشتراک را انتخاب کن</h2></div></div>
+      <div className="subscription-section-heading"><div><span>دوره‌های توسن پلاس</span><h2>مدت اشتراک را انتخاب کن</h2></div>{nativeAndroid && <button type="button" className="subscription-restore-button" disabled={restoreBusy} onClick={()=>void restoreBazaarPurchases()}>{restoreBusy ? "در حال بازیابی…" : "بازیابی خریدهای قبلی"}</button>}</div>
       <div className="subscription-period-grid">
         {[1,3,6,12].map(months => {
           const period = periods.find(item => item.duration_months === months);
