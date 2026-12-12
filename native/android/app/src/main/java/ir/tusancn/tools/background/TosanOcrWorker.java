@@ -93,6 +93,7 @@ public class TosanOcrWorker extends Worker {
             }
             engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
             StringBuilder result = new StringBuilder();
+            boolean hasRecognizedText = false;
             if (isPdf(source)) {
                 PDFBoxResourceLoader.init(getApplicationContext());
                 try (PDDocument document = PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly())) {
@@ -113,7 +114,7 @@ public class TosanOcrWorker extends Worker {
                             String pageText = engine.getUTF8Text();
                             if (index > 0) result.append("\n\n");
                             result.append("صفحه ").append(index + 1).append("\n");
-                            if (pageText != null) result.append(pageText.trim());
+                            if (pageText != null && !pageText.trim().isEmpty()) { result.append(pageText.trim()); hasRecognizedText = true; }
                         } finally {
                             if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
                             engine.clear();
@@ -139,7 +140,7 @@ public class TosanOcrWorker extends Worker {
                 try {
                     engine.setImage(bitmap);
                     String imageText = engine.getUTF8Text();
-                    if (imageText != null) result.append(imageText.trim());
+                    if (imageText != null && !imageText.trim().isEmpty()) { result.append(imageText.trim()); hasRecognizedText = true; }
                 } finally {
                     bitmap.recycle();
                     engine.clear();
@@ -148,7 +149,7 @@ public class TosanOcrWorker extends Worker {
             }
             if (isStopped()) return failure("عملیات OCR لغو شد.");
             String extractedText = result.toString().trim();
-            if (extractedText.isEmpty()) return failure("متنی در فایل ورودی شناسایی نشد؛ کیفیت تصویر، وضوح متن و زبان انتخاب‌شده را بررسی کنید.");
+            if (!hasRecognizedText || extractedText.isEmpty()) return failure("متنی در فایل ورودی شناسایی نشد؛ کیفیت تصویر، وضوح متن و زبان انتخاب‌شده را بررسی کنید.");
             byte[] textBytes = extractedText.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             if (textBytes.length > MAX_TEXT_BYTES) return failure("حجم متن استخراج‌شده بیش از حد مجاز است.");
             try (FileOutputStream stream = new FileOutputStream(partial);
@@ -259,9 +260,9 @@ public class TosanOcrWorker extends Worker {
             } catch (Exception error) {
                 if (isStopped()) throw error;
                 lastError = error;
-                if (partial.exists()) partial.delete();
             } finally {
                 if (connection != null) connection.disconnect();
+                if (partial.exists()) partial.delete();
             }
         }
         throw new IOException("دانلود مدل OCR از سرورهای اصلی و جایگزین ناموفق بود؛ اتصال اینترنت را بررسی کنید.", lastError);
