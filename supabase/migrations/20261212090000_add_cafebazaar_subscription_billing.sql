@@ -142,19 +142,6 @@ begin
     v_is_renewal := true;
     v_event_type := 'subscription_renewal_verified';
 
-    update public.subscription_orders
-    set provider_order_id = p_bazaar_order_id,
-        metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
-          'bazaar_product_id', p_product_id,
-          'bazaar_package_name', p_package_name,
-          'bazaar_purchase_time', p_purchase_time,
-          'bazaar_initiation_time', p_initiation_time,
-          'bazaar_valid_until', p_valid_until,
-          'bazaar_auto_renewing', p_auto_renewing
-        ),
-        updated_at = pg_catalog.now()
-    where id = p_order_id;
-
     update public.app_subscriptions
     set status = 'active',
         current_period_end = p_valid_until,
@@ -172,6 +159,20 @@ begin
     if not found then
       return jsonb_build_object('ok', false, 'reason', 'subscription_replaced');
     end if;
+
+    update public.subscription_orders
+    set provider_order_id = p_bazaar_order_id,
+        metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+          'bazaar_product_id', p_product_id,
+          'bazaar_package_name', p_package_name,
+          'bazaar_purchase_time', p_purchase_time,
+          'bazaar_initiation_time', p_initiation_time,
+          'bazaar_valid_until', p_valid_until,
+          'bazaar_auto_renewing', p_auto_renewing
+        ),
+        updated_at = pg_catalog.now()
+    where id = p_order_id;
+
   elsif v_order.status = 'pending' then
     if p_valid_until <= pg_catalog.now() then
       return jsonb_build_object('ok', false, 'reason', 'subscription_expired');
