@@ -96,6 +96,7 @@ public class TosanWordToPdfWorker extends Worker {
                             addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
                             canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
                             nextY=drawTableRow(canvas,block.tableCells,y);
+                            if(nextY<0) throw new Exception("DOCX table row exceeds printable page height");
                         }
                         y=nextY;
                     } else if(block.imagePath!=null) {
