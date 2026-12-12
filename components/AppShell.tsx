@@ -9,6 +9,7 @@ import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 import ToolHistoryPanel from "@/components/ToolHistoryPanel";
 import BackgroundOperationsPanel from "@/components/BackgroundOperationsPanel";
+import { isNativeAndroid } from "@/lib/billing/bazaar";
 
 const items = [
   { href: "/", label: "خانه", icon: Home, exact: true },
@@ -26,40 +27,58 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const activeTool = getToolByPath(normalizedPath);
   const isEditorTool = !!activeTool && (["image-manager","video-manager","student-council-poster","weekly-study-plan"].includes(activeTool.id) || activeTool.href.endsWith("/highlight-pdf"));
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
-  // Initialize the single Supabase client at the application shell, not only
-  // when the account page is opened. This restores the persisted session and
-  // binds Capacitor foreground/background refresh handling on every app launch.
+  // Refresh Bazaar entitlements on launch, sign-in and Android foreground.
+  // A 30-minute safety interval also covers long-lived foreground sessions.
   useEffect(() => {
     const supabase = getAppSupabase();
     if (!supabase) return;
     let active = true;
-    const refreshBazaarSubscription = async () => {
+    let inFlight = false;
+    let lastRefreshAt = 0;
+    const nativeAndroid = isNativeAndroid();
+    const refreshBazaarSubscription = async (force = false) => {
+      if (!active || inFlight || (!nativeAndroid && !force)) return;
+      // Avoid duplicate API calls from focus + visibility + pageshow events.
+      if (!force && Date.now() - lastRefreshAt < 10 * 60 * 1000) return;
+      inFlight = true;
+      lastRefreshAt = Date.now();
       try {
         await supabase.functions.invoke("bazaar-payment", {
           body: { action: "refresh_my_subscription" },
         });
       } catch {
         // The app remains usable if Bazaar or the network is temporarily unavailable.
+      } finally {
+        inFlight = false;
       }
     };
     void supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) return;
-      if (error) {
-        // A transient startup/network error must not sign the user out.
-        return;
-      }
-      if (data.session) void refreshBazaarSubscription();
+      if (!active || error) return;
+      if (data.session) void refreshBazaarSubscription(true);
     }).catch(() => {
       // Preserve the locally persisted session while the device is offline.
     });
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (active && session && event === "SIGNED_IN") {
-        void Promise.resolve().then(refreshBazaarSubscription);
+        void Promise.resolve().then(() => refreshBazaarSubscription(true));
       }
     });
+    const onForeground = () => {
+      if (document.visibilityState === "visible") void refreshBazaarSubscription();
+    };
+    document.addEventListener("visibilitychange", onForeground);
+    window.addEventListener("focus", onForeground);
+    window.addEventListener("pageshow", onForeground);
+    const interval = nativeAndroid
+      ? window.setInterval(() => void refreshBazaarSubscription(), 30 * 60 * 1000)
+      : null;
     return () => {
       active = false;
       authListener.subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", onForeground);
+      window.removeEventListener("focus", onForeground);
+      window.removeEventListener("pageshow", onForeground);
+      if (interval !== null) window.clearInterval(interval);
     };
   }, []);
 
