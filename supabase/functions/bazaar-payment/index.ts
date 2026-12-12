@@ -192,13 +192,14 @@ async function createOrder(userId: string, body: Json) {
     select: "plan_code,status,current_period_end,payment_provider",
     user_id: `eq.${userId}`,
     status: "in.(active,trialing)",
-    current_period_end: `gt.${new Date().toISOString()}`,
     limit: "1",
   });
   const currentSubscriptionResponse = await admin(`app_subscriptions?${currentSubscriptionQuery}`);
   if (!currentSubscriptionResponse.ok) throw new Error("Could not check current subscription");
   const currentSubscription = (await currentSubscriptionResponse.json())?.[0];
-  if (currentSubscription?.plan_code === "plus") {
+  const currentPeriodIsActive = currentSubscription &&
+    (!currentSubscription.current_period_end || new Date(currentSubscription.current_period_end).getTime() > Date.now());
+  if (currentSubscription?.plan_code === "plus" && currentPeriodIsActive) {
     return json({
       error: currentSubscription.payment_provider === "bazaar"
         ? "اشتراک کافه‌بازار شما هنوز معتبر است و تمدید آن به‌صورت خودکار انجام می‌شود."
@@ -392,7 +393,13 @@ async function verifyReceipt(userId: string, body: Json) {
   }
   const result = await complete.json();
   if (!result?.ok) return json({ error: "تکمیل سفارش تأیید نشد.", reason: result?.reason }, 409);
-  return json({ ok: true, alreadyPaid: result.already_paid === true, periodEnd: result.period_end ?? null });
+  return json({
+    ok: true,
+    alreadyPaid: result.already_paid === true,
+    renewed: result.renewed === true,
+    expired: result.expired === true,
+    periodEnd: result.period_end ?? null,
+  });
 }
 
 
