@@ -16,6 +16,7 @@ import ir.cafebazaar.poolakey.Payment;
 import ir.cafebazaar.poolakey.config.PaymentConfiguration;
 import ir.cafebazaar.poolakey.config.SecurityCheck;
 import ir.cafebazaar.poolakey.entity.PurchaseInfo;
+import ir.cafebazaar.poolakey.entity.PurchaseState;
 import ir.cafebazaar.poolakey.request.PurchaseRequest;
 import kotlin.Unit;
 
@@ -159,7 +160,10 @@ public class TosanBazaarBillingPlugin extends Plugin {
         result.put("purchaseToken", purchase.getPurchaseToken());
         result.put("payload", purchase.getPayload());
         result.put("packageName", purchase.getPackageName());
-        result.put("purchaseState", String.valueOf(purchase.getPurchaseState()));
+        // Poolakey exposes an enum; the signed Bazaar JSON uses numeric states:
+        // 0 = purchased, 1 = refunded. Keep the bridge contract numeric.
+        result.put("purchaseState",
+            purchase.getPurchaseState() == PurchaseState.PURCHASED ? 0 : 1);
         result.put("purchaseTime", purchase.getPurchaseTime());
         result.put("productId", purchase.getProductId());
         result.put("originalJson", purchase.getOriginalJson());
