@@ -26,7 +26,7 @@ function env(name: string): string {
 }
 
 const supabaseUrl = () => env("SUPABASE_URL").replace(/\/$/, "");
-const serviceKey = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? env("SUPABASE_SECRET_KEY");
+const serviceKey = () => env("SUPABASE_SERVICE_ROLE_KEY");
 
 async function admin(path: string, init: RequestInit = {}) {
   return fetch(`${supabaseUrl()}/rest/v1/${path}`, {
@@ -240,7 +240,7 @@ async function verifyReceipt(userId: string, body: Json) {
   }
 
   if (signed.purchaseState === 1) {
-    if (order.status !== "paid" || order.bazaar_purchase_token !== signed.purchaseToken) {
+    if (!["paid", "refunded"].includes(order.status) || order.bazaar_purchase_token !== signed.purchaseToken) {
       return json({ error: "رسید بازپرداخت‌شده با خرید ثبت‌شده مطابقت ندارد." }, 409);
     }
     const revoke = await admin("rpc/revoke_bazaar_subscription", {
