@@ -120,12 +120,28 @@ public class TosanWordToPdfWorker extends Worker {
                             .setAlignment(block.align==Layout.Alignment.ALIGN_CENTER?Layout.Alignment.ALIGN_CENTER:
                                 block.align==Layout.Alignment.ALIGN_OPPOSITE?Layout.Alignment.ALIGN_OPPOSITE:Layout.Alignment.ALIGN_NORMAL)
                             .setIncludePad(true).setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL).build();
-                        if(y+layout.getHeight()>PAGE_H-MARGIN && y>MARGIN) {
-                            addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
-                            canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                        int line=0, lineCount=layout.getLineCount();
+                        while(line<lineCount) {
+                            int available=PAGE_H-MARGIN-y;
+                            int firstLineHeight=layout.getLineBottom(line)-layout.getLineTop(line);
+                            if(available<firstLineHeight) {
+                                addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                                canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                                available=PAGE_H-MARGIN-y;
+                            }
+                            int first=line;
+                            while(line<lineCount && layout.getLineBottom(line)-layout.getLineTop(first)<=available) line++;
+                            if(line==first) throw new Exception("DOCX paragraph line exceeds printable page height");
+                            int top=layout.getLineTop(first), bottom=layout.getLineBottom(line-1);
+                            canvas.save(); canvas.translate(MARGIN,y-top);
+                            canvas.clipRect(0,top,width,bottom); layout.draw(canvas); canvas.restore();
+                            y+=bottom-top;
+                            if(line<lineCount) {
+                                addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                                canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                            }
                         }
-                        canvas.save(); canvas.translate(MARGIN,y); layout.draw(canvas); canvas.restore();
-                        y+=layout.getHeight()+18;
+                        y+=18;
                     }
                     completed++;
                     if(completed%5==0||completed==total) setProgressAsync(new Data.Builder().putInt("progress",Math.min(95,completed*95/total)).build());
