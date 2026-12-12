@@ -52,8 +52,10 @@ function ShellContent({children}:{children:React.ReactNode}) {
     }).catch(() => {
       // Preserve the locally persisted session while the device is offline.
     });
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active && session) void Promise.resolve().then(refreshBazaarSubscription);
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (active && session && event === "SIGNED_IN") {
+        void Promise.resolve().then(refreshBazaarSubscription);
+      }
     });
     return () => {
       active = false;
