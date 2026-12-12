@@ -33,14 +33,32 @@ function ShellContent({children}:{children:React.ReactNode}) {
     const supabase = getAppSupabase();
     if (!supabase) return;
     let active = true;
-    void supabase.auth.getSession().then(({ error }) => {
-      if (active && error) {
-        // A transient startup/network error must not sign the user out.
+    const refreshBazaarSubscription = async () => {
+      try {
+        await supabase.functions.invoke("bazaar-payment", {
+          body: { action: "refresh_my_subscription" },
+        });
+      } catch {
+        // The app remains usable if Bazaar or the network is temporarily unavailable.
       }
+    };
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        // A transient startup/network error must not sign the user out.
+        return;
+      }
+      if (data.session) void refreshBazaarSubscription();
     }).catch(() => {
       // Preserve the locally persisted session while the device is offline.
     });
-    return () => { active = false; };
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active && session) void Promise.resolve().then(refreshBazaarSubscription);
+    });
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
