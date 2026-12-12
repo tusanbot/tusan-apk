@@ -39,7 +39,7 @@ async function getBazaarAccessToken(forceRefresh = false): Promise<string> {
   }
   if (bazaarTokenRefresh) return await bazaarTokenRefresh;
 
-  bazaarTokenRefresh = (async () => {
+  const refreshPromise: Promise<string> = (async () => {
     const form = new URLSearchParams({
       grant_type: "refresh_token",
       client_id: env("BAZAAR_CLIENT_ID"),
@@ -57,15 +57,17 @@ async function getBazaarAccessToken(forceRefresh = false): Promise<string> {
       console.error("BAZAAR_TOKEN_REFRESH_FAILED", response.status);
       throw new Error("Cafe Bazaar Developer API authorization failed");
     }
-    cachedBazaarAccessToken = data.access_token;
+    const accessToken = data.access_token as string;
+    cachedBazaarAccessToken = accessToken;
     bazaarAccessTokenExpiresAt = Date.now() + expiresIn * 1000;
-    return cachedBazaarAccessToken;
+    return accessToken;
   })();
 
+  bazaarTokenRefresh = refreshPromise;
   try {
-    return await bazaarTokenRefresh;
+    return await refreshPromise;
   } finally {
-    bazaarTokenRefresh = null;
+    if (bazaarTokenRefresh === refreshPromise) bazaarTokenRefresh = null;
   }
 }
 
