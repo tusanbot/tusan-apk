@@ -17,6 +17,7 @@ import org.json.JSONArray;
 public final class TosanOperationStore {
     private static final String PREFS = "tusan_background_operation_history";
     private static final String PREFIX = "op:";
+    private static final String DISMISSED_PREFIX = "dismissed:";
     private static final int MAX_RECORDS = 100;
 
     private TosanOperationStore() {}
@@ -227,6 +228,28 @@ public final class TosanOperationStore {
         Collections.sort(records, (a, b) -> Long.compare(
             b.optLong("updatedAt", 0), a.optLong("updatedAt", 0)));
         return records;
+    }
+
+    public static synchronized boolean isDismissed(Context context, String id) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return false;
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(DISMISSED_PREFIX + id, false);
+    }
+
+    /** Hide a terminal operation from the queue/history without deleting its output file. */
+    public static synchronized boolean dismiss(Context context, String id) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return false;
+        SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String value = prefs.getString(PREFIX + id, null);
+        if (value == null) return false;
+        try {
+            JSONObject record = new JSONObject(value);
+            String state = record.optString("state", "");
+            if (!("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state))) return false;
+            prefs.edit().putBoolean(DISMISSED_PREFIX + id, true).remove(PREFIX + id).commit();
+            cleanupInputs(context, id);
+            return true;
+        } catch (Exception ignored) { return false; }
     }
 
     public static synchronized JSONObject get(Context context, String id) {
