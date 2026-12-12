@@ -27,6 +27,89 @@ function env(name: string): string {
 
 const supabaseUrl = () => env("SUPABASE_URL").replace(/\/$/, "");
 const serviceKey = () => env("SUPABASE_SERVICE_ROLE_KEY");
+const BAZAAR_API_BASE = "https://pardakht.cafebazaar.ir";
+const BAZAAR_PACKAGE_NAME = "ir.tusancn.tools";
+let cachedBazaarAccessToken: string | null = null;
+let bazaarAccessTokenExpiresAt = 0;
+let bazaarTokenRefresh: Promise<string> | null = null;
+
+async function getBazaarAccessToken(forceRefresh = false): Promise<string> {
+  if (!forceRefresh && cachedBazaarAccessToken && bazaarAccessTokenExpiresAt > Date.now() + 60_000) {
+    return cachedBazaarAccessToken;
+  }
+  if (bazaarTokenRefresh) return await bazaarTokenRefresh;
+
+  bazaarTokenRefresh = (async () => {
+    const form = new URLSearchParams({
+      grant_type: "refresh_token",
+      client_id: env("BAZAAR_CLIENT_ID"),
+      client_secret: env("BAZAAR_CLIENT_SECRET"),
+      refresh_token: env("BAZAAR_REFRESH_TOKEN"),
+    });
+    const response = await fetch(`${BAZAAR_API_BASE}/devapi/v2/auth/token/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form,
+    });
+    const data = await response.json().catch(() => ({}));
+    const expiresIn = Number(data?.expires_in);
+    if (!response.ok || typeof data?.access_token !== "string" || !Number.isFinite(expiresIn) || expiresIn <= 0) {
+      console.error("BAZAAR_TOKEN_REFRESH_FAILED", response.status);
+      throw new Error("Cafe Bazaar Developer API authorization failed");
+    }
+    cachedBazaarAccessToken = data.access_token;
+    bazaarAccessTokenExpiresAt = Date.now() + expiresIn * 1000;
+    return cachedBazaarAccessToken;
+  })();
+
+  try {
+    return await bazaarTokenRefresh;
+  } finally {
+    bazaarTokenRefresh = null;
+  }
+}
+
+type BazaarSubscriptionValidity = {
+  initiationTimeMs: number;
+  validUntilMs: number;
+  autoRenewing: boolean;
+};
+
+async function validateBazaarSubscription(
+  productId: string,
+  purchaseToken: string,
+): Promise<BazaarSubscriptionValidity> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const accessToken = await getBazaarAccessToken(attempt > 0);
+    const url = `${BAZAAR_API_BASE}/devapi/v2/api/applications/${BAZAAR_PACKAGE_NAME}/subscriptions/${encodeURIComponent(productId)}/purchases/${encodeURIComponent(purchaseToken)}/?access_token=${encodeURIComponent(accessToken)}`;
+    const response = await fetch(url, { method: "GET" });
+    if (response.status === 401 && attempt === 0) {
+      cachedBazaarAccessToken = null;
+      bazaarAccessTokenExpiresAt = 0;
+      continue;
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error("BAZAAR_SUBSCRIPTION_VALIDATION_FAILED", response.status);
+      throw new Error("Cafe Bazaar Developer API could not validate the subscription");
+    }
+    const initiationTimeMs = Number(data?.initiationTimestampMsec);
+    const validUntilMs = Number(data?.validUntilTimestampMsec);
+    if (
+      (data?.kind && data.kind !== "androidpublisher#subscriptionPurchase") ||
+      !Number.isSafeInteger(initiationTimeMs) ||
+      !Number.isSafeInteger(validUntilMs) ||
+      initiationTimeMs <= 0 ||
+      validUntilMs <= initiationTimeMs ||
+      typeof data?.autoRenewing !== "boolean"
+    ) {
+      throw new Error("Cafe Bazaar returned an invalid subscription validity response");
+    }
+    return { initiationTimeMs, validUntilMs, autoRenewing: data.autoRenewing };
+  }
+  throw new Error("Cafe Bazaar Developer API authorization expired");
+}
+
 
 async function admin(path: string, init: RequestInit = {}) {
   return fetch(`${supabaseUrl()}/rest/v1/${path}`, {
@@ -104,6 +187,24 @@ async function createOrder(userId: string, body: Json) {
       /^[0-9a-f-]{36}$/i.test(body.idempotencyKey)
     ? body.idempotencyKey
     : crypto.randomUUID();
+
+  const currentSubscriptionQuery = new URLSearchParams({
+    select: "plan_code,status,current_period_end,payment_provider",
+    user_id: `eq.${userId}`,
+    status: "in.(active,trialing)",
+    current_period_end: `gt.${new Date().toISOString()}`,
+    limit: "1",
+  });
+  const currentSubscriptionResponse = await admin(`app_subscriptions?${currentSubscriptionQuery}`);
+  if (!currentSubscriptionResponse.ok) throw new Error("Could not check current subscription");
+  const currentSubscription = (await currentSubscriptionResponse.json())?.[0];
+  if (currentSubscription?.plan_code === "plus") {
+    return json({
+      error: currentSubscription.payment_provider === "bazaar"
+        ? "اشتراک کافه‌بازار شما هنوز معتبر است و تمدید آن به‌صورت خودکار انجام می‌شود."
+        : "ابتدا باید دوره اشتراک فعلی شما به پایان برسد.",
+    }, 409);
+  }
 
   const periodQuery = new URLSearchParams({
     select: "duration_months,price_amount,currency,checkout_enabled,bazaar_product_id",
@@ -263,6 +364,14 @@ async function verifyReceipt(userId: string, body: Json) {
     return json({ error: "وضعیت خرید کافه‌بازار قابل قبول نیست." }, 400);
   }
 
+  let validity: BazaarSubscriptionValidity;
+  try {
+    validity = await validateBazaarSubscription(signed.productId, signed.purchaseToken);
+  } catch (error) {
+    console.error("BAZAAR_SUBSCRIPTION_API_ERROR", error instanceof Error ? error.message : "unknown");
+    return json({ error: "استعلام اعتبار اشتراک از کافه‌بازار انجام نشد؛ فعال‌سازی تا تأیید نهایی متوقف ماند." }, 503);
+  }
+
   const complete = await admin("rpc/complete_bazaar_subscription", {
     method: "POST",
     body: JSON.stringify({
@@ -272,6 +381,9 @@ async function verifyReceipt(userId: string, body: Json) {
       p_product_id: signed.productId,
       p_package_name: signed.packageName,
       p_purchase_time: Number(signed.purchaseTime),
+      p_initiation_time: new Date(validity.initiationTimeMs).toISOString(),
+      p_valid_until: new Date(validity.validUntilMs).toISOString(),
+      p_auto_renewing: validity.autoRenewing,
     }),
   });
   if (!complete.ok) {
@@ -281,6 +393,58 @@ async function verifyReceipt(userId: string, body: Json) {
   const result = await complete.json();
   if (!result?.ok) return json({ error: "تکمیل سفارش تأیید نشد.", reason: result?.reason }, 409);
   return json({ ok: true, alreadyPaid: result.already_paid === true, periodEnd: result.period_end ?? null });
+}
+
+
+async function refreshMySubscription(userId: string) {
+  const subscriptionQuery = new URLSearchParams({
+    select: "provider_subscription_id",
+    user_id: `eq.${userId}`,
+    payment_provider: "eq.bazaar",
+    status: "in.(active,trialing)",
+    limit: "1",
+  });
+  const subscriptionResponse = await admin(`app_subscriptions?${subscriptionQuery}`);
+  if (!subscriptionResponse.ok) throw new Error("Could not load current Bazaar subscription");
+  const subscription = (await subscriptionResponse.json())?.[0];
+  if (!subscription?.provider_subscription_id) return json({ ok: true, refreshed: false });
+
+  const orderQuery = new URLSearchParams({
+    select: "id,provider_order_id,bazaar_purchase_token,metadata",
+    user_id: `eq.${userId}`,
+    payment_provider: "eq.bazaar",
+    status: "eq.paid",
+    bazaar_purchase_token: `eq.${subscription.provider_subscription_id}`,
+    order: "updated_at.desc",
+    limit: "1",
+  });
+  const orderResponse = await admin(`subscription_orders?${orderQuery}`);
+  if (!orderResponse.ok) throw new Error("Could not load Bazaar subscription order");
+  const order = (await orderResponse.json())?.[0];
+  const productId = order?.metadata?.bazaar_product_id;
+  if (!order || typeof productId !== "string" || typeof order.provider_order_id !== "string") {
+    throw new Error("Bazaar subscription order metadata is incomplete");
+  }
+
+  const validity = await validateBazaarSubscription(productId, subscription.provider_subscription_id);
+  const resultResponse = await admin("rpc/complete_bazaar_subscription", {
+    method: "POST",
+    body: JSON.stringify({
+      p_order_id: order.id,
+      p_bazaar_order_id: order.provider_order_id,
+      p_purchase_token: subscription.provider_subscription_id,
+      p_product_id: productId,
+      p_package_name: BAZAAR_PACKAGE_NAME,
+      p_purchase_time: Number(order.metadata?.bazaar_purchase_time),
+      p_initiation_time: new Date(validity.initiationTimeMs).toISOString(),
+      p_valid_until: new Date(validity.validUntilMs).toISOString(),
+      p_auto_renewing: validity.autoRenewing,
+    }),
+  });
+  if (!resultResponse.ok) throw new Error("Could not refresh Bazaar subscription entitlement");
+  const result = await resultResponse.json();
+  if (!result?.ok) return json({ ok: false, reason: result?.reason }, 409);
+  return json({ ok: true, refreshed: true, expired: result.expired === true, periodEnd: result.period_end ?? null });
 }
 
 Deno.serve(async (req: Request) => {
@@ -293,6 +457,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json() as Json;
     if (body.action === "create_order") return await createOrder(user.id, body);
     if (body.action === "verify_receipt") return await verifyReceipt(user.id, body);
+    if (body.action === "refresh_my_subscription") return await refreshMySubscription(user.id);
     return json({ error: "عملیات پرداخت معتبر نیست." }, 400);
   } catch (error) {
     console.error("BAZAAR_PAYMENT_FUNCTION_ERROR", error instanceof Error ? error.message : "unknown");
