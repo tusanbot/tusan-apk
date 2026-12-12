@@ -47,7 +47,10 @@ create or replace function public.complete_bazaar_subscription(
   p_purchase_token text,
   p_product_id text,
   p_package_name text,
-  p_purchase_time bigint
+  p_purchase_time bigint,
+  p_initiation_time timestamptz,
+  p_valid_until timestamptz,
+  p_auto_renewing boolean
 ) returns jsonb
 language plpgsql
 security definer
@@ -55,12 +58,15 @@ set search_path = ''
 as $$
 declare
   v_order public.subscription_orders%rowtype;
-  v_start timestamptz;
-  v_end timestamptz;
-  v_existing_order uuid;
+  v_subscription public.app_subscriptions%rowtype;
+  v_event_type text := 'subscription_purchase_verified';
+  v_is_renewal boolean := false;
 begin
   if p_purchase_token is null or length(p_purchase_token) < 8
-     or p_bazaar_order_id is null or length(p_bazaar_order_id) < 3 then
+     or p_bazaar_order_id is null or length(p_bazaar_order_id) < 3
+     or p_initiation_time is null or p_valid_until is null
+     or p_valid_until <= p_initiation_time
+     or p_purchase_time <= 0 then
     return jsonb_build_object('ok', false, 'reason', 'invalid_receipt_identifiers');
   end if;
 
@@ -77,96 +83,193 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'provider_mismatch');
   end if;
 
-  if v_order.status = 'paid' then
-    if v_order.bazaar_purchase_token = p_purchase_token
-       and v_order.provider_order_id = p_bazaar_order_id then
-      return jsonb_build_object('ok', true, 'already_paid', true);
-    end if;
-    return jsonb_build_object('ok', false, 'reason', 'order_already_completed');
-  end if;
-
-  if v_order.status <> 'pending' then
-    return jsonb_build_object('ok', false, 'reason', 'order_not_pending');
-  end if;
-
   if coalesce(v_order.metadata->>'bazaar_product_id', '') <> p_product_id then
     return jsonb_build_object('ok', false, 'reason', 'product_mismatch');
   end if;
 
-  select id into v_existing_order
-  from public.subscription_orders
-  where bazaar_purchase_token = p_purchase_token
-  limit 1;
-
-  if v_existing_order is not null and v_existing_order <> p_order_id then
-    return jsonb_build_object('ok', false, 'reason', 'purchase_token_reused');
+  if v_order.status = 'refunded' then
+    return jsonb_build_object('ok', false, 'reason', 'purchase_refunded');
   end if;
 
-  update public.subscription_orders
-  set status = 'paid',
-      provider_order_id = p_bazaar_order_id,
-      bazaar_purchase_token = p_purchase_token,
-      verified_at = pg_catalog.now(),
-      metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
-        'bazaar_product_id', p_product_id,
-        'bazaar_package_name', p_package_name,
-        'bazaar_purchase_time', p_purchase_time
+  if v_order.status = 'paid' then
+    if v_order.bazaar_purchase_token <> p_purchase_token then
+      return jsonb_build_object('ok', false, 'reason', 'order_already_completed');
+    end if;
+
+    select * into v_subscription
+    from public.app_subscriptions
+    where user_id = v_order.user_id
+    for update;
+
+    if found and v_subscription.payment_provider is not null
+       and (v_subscription.payment_provider <> 'bazaar'
+            or v_subscription.provider_subscription_id <> p_purchase_token) then
+      return jsonb_build_object('ok', false, 'reason', 'subscription_replaced');
+    end if;
+
+    if p_valid_until <= pg_catalog.now() then
+      update public.app_subscriptions
+      set plan_code = 'free',
+          status = 'expired',
+          current_period_end = p_valid_until,
+          payment_provider = null,
+          provider_subscription_id = null,
+          metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+            'last_bazaar_valid_until', p_valid_until,
+            'last_bazaar_auto_renewing', p_auto_renewing,
+            'bazaar_expired_at', pg_catalog.now()
+          ),
+          updated_at = pg_catalog.now()
+      where user_id = v_order.user_id
+        and payment_provider = 'bazaar'
+        and provider_subscription_id = p_purchase_token;
+
+      insert into public.subscription_payment_events(
+        payment_provider, provider_event_id, order_id, event_type, payload, processed_at
+      ) values (
+        'bazaar',
+        'validity:' || p_purchase_token || ':' || pg_catalog.extract(epoch from p_valid_until)::bigint::text,
+        p_order_id,
+        'subscription_expired',
+        pg_catalog.jsonb_build_object('valid_until', p_valid_until, 'auto_renewing', p_auto_renewing),
+        pg_catalog.now()
+      )
+      on conflict (payment_provider, provider_event_id) do nothing;
+
+      return jsonb_build_object('ok', true, 'expired', true, 'period_end', p_valid_until);
+    end if;
+
+    v_is_renewal := true;
+    v_event_type := 'subscription_renewal_verified';
+
+    update public.subscription_orders
+    set provider_order_id = p_bazaar_order_id,
+        metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+          'bazaar_product_id', p_product_id,
+          'bazaar_package_name', p_package_name,
+          'bazaar_purchase_time', p_purchase_time,
+          'bazaar_initiation_time', p_initiation_time,
+          'bazaar_valid_until', p_valid_until,
+          'bazaar_auto_renewing', p_auto_renewing
+        ),
+        updated_at = pg_catalog.now()
+    where id = p_order_id;
+
+    update public.app_subscriptions
+    set status = 'active',
+        current_period_end = p_valid_until,
+        metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+          'last_order_id', p_order_id,
+          'bazaar_order_id', p_bazaar_order_id,
+          'bazaar_auto_renewing', p_auto_renewing,
+          'bazaar_last_verified_at', pg_catalog.now()
+        ),
+        updated_at = pg_catalog.now()
+    where user_id = v_order.user_id
+      and payment_provider = 'bazaar'
+      and provider_subscription_id = p_purchase_token;
+
+    if not found then
+      return jsonb_build_object('ok', false, 'reason', 'subscription_replaced');
+    end if;
+  elsif v_order.status = 'pending' then
+    if p_valid_until <= pg_catalog.now() then
+      return jsonb_build_object('ok', false, 'reason', 'subscription_expired');
+    end if;
+
+    select * into v_subscription
+    from public.app_subscriptions
+    where user_id = v_order.user_id
+    for update;
+
+    if found and v_subscription.status in ('active', 'trialing')
+       and v_subscription.current_period_end > pg_catalog.now()
+       and v_subscription.payment_provider is not null
+       and v_subscription.payment_provider <> 'bazaar' then
+      return jsonb_build_object('ok', false, 'reason', 'existing_subscription_other_provider');
+    end if;
+
+    if exists (
+      select 1 from public.subscription_orders
+      where bazaar_purchase_token = p_purchase_token
+        and id <> p_order_id
+    ) then
+      return jsonb_build_object('ok', false, 'reason', 'purchase_token_reused');
+    end if;
+
+    update public.subscription_orders
+    set status = 'paid',
+        provider_order_id = p_bazaar_order_id,
+        bazaar_purchase_token = p_purchase_token,
+        verified_at = pg_catalog.now(),
+        metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
+          'bazaar_product_id', p_product_id,
+          'bazaar_package_name', p_package_name,
+          'bazaar_purchase_time', p_purchase_time,
+          'bazaar_initiation_time', p_initiation_time,
+          'bazaar_valid_until', p_valid_until,
+          'bazaar_auto_renewing', p_auto_renewing
+        ),
+        updated_at = pg_catalog.now()
+    where id = p_order_id;
+  else
+    return jsonb_build_object('ok', false, 'reason', 'order_not_pending');
+  end if;
+
+  if not v_is_renewal then
+    insert into public.app_subscriptions(
+      user_id, plan_code, status, source, current_period_start, current_period_end,
+      period_months, payment_provider, provider_subscription_id, metadata, updated_at
+    ) values (
+      v_order.user_id, 'plus', 'active', 'app', p_initiation_time, p_valid_until,
+      v_order.duration_months, 'bazaar', p_purchase_token,
+      pg_catalog.jsonb_build_object(
+        'last_order_id', p_order_id,
+        'bazaar_order_id', p_bazaar_order_id,
+        'bazaar_auto_renewing', p_auto_renewing
       ),
-      updated_at = pg_catalog.now()
-  where id = p_order_id;
-
-  select greatest(
-    coalesce(current_period_end, pg_catalog.now()),
-    pg_catalog.now()
-  )
-  into v_start
-  from public.app_subscriptions
-  where user_id = v_order.user_id
-    and plan_code = 'plus'
-    and status in ('active', 'trialing');
-
-  if v_start is null then
-    v_start := pg_catalog.now();
+      pg_catalog.now()
+    )
+    on conflict (user_id) do update set
+      plan_code = 'plus',
+      status = 'active',
+      source = 'app',
+      current_period_start = excluded.current_period_start,
+      current_period_end = excluded.current_period_end,
+      period_months = excluded.period_months,
+      payment_provider = 'bazaar',
+      provider_subscription_id = excluded.provider_subscription_id,
+      metadata = coalesce(public.app_subscriptions.metadata, '{}'::jsonb) || excluded.metadata,
+      updated_at = pg_catalog.now();
   end if;
-
-  v_end := v_start + pg_catalog.make_interval(months => v_order.duration_months);
-
-  insert into public.app_subscriptions(
-    user_id, plan_code, status, source, current_period_start, current_period_end,
-    period_months, payment_provider, provider_subscription_id, metadata, updated_at
-  ) values (
-    v_order.user_id, 'plus', 'active', 'app', v_start, v_end,
-    v_order.duration_months, 'bazaar', p_purchase_token,
-    pg_catalog.jsonb_build_object('last_order_id', p_order_id, 'bazaar_order_id', p_bazaar_order_id),
-    pg_catalog.now()
-  )
-  on conflict (user_id) do update set
-    plan_code = 'plus',
-    status = 'active',
-    source = 'app',
-    current_period_start = excluded.current_period_start,
-    current_period_end = excluded.current_period_end,
-    period_months = excluded.period_months,
-    payment_provider = 'bazaar',
-    provider_subscription_id = excluded.provider_subscription_id,
-    metadata = coalesce(public.app_subscriptions.metadata, '{}'::jsonb) || excluded.metadata,
-    updated_at = pg_catalog.now();
 
   insert into public.subscription_payment_events(
     payment_provider, provider_event_id, order_id, event_type, payload, processed_at
   ) values (
-    'bazaar', 'purchase:' || p_purchase_token, p_order_id, 'subscription_purchase_verified',
+    'bazaar',
+    'validity:' || p_purchase_token || ':' || pg_catalog.extract(epoch from p_valid_until)::bigint::text,
+    p_order_id,
+    v_event_type,
     pg_catalog.jsonb_build_object(
       'bazaar_order_id', p_bazaar_order_id,
       'product_id', p_product_id,
       'package_name', p_package_name,
-      'purchase_time', p_purchase_time
+      'purchase_time', p_purchase_time,
+      'initiation_time', p_initiation_time,
+      'valid_until', p_valid_until,
+      'auto_renewing', p_auto_renewing
     ),
     pg_catalog.now()
   )
   on conflict (payment_provider, provider_event_id) do nothing;
 
-  return pg_catalog.jsonb_build_object('ok', true, 'already_paid', false, 'period_end', v_end);
+  return jsonb_build_object(
+    'ok', true,
+    'already_paid', v_is_renewal,
+    'renewed', v_is_renewal,
+    'period_end', p_valid_until,
+    'auto_renewing', p_auto_renewing
+  );
 end;
 $$;
 
