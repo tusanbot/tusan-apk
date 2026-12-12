@@ -257,6 +257,7 @@ public class TosanOcrWorker extends Worker {
                 if (!partial.renameTo(destination)) throw new IOException("Could not install OCR model");
                 return;
             } catch (Exception error) {
+                if (isStopped()) throw error;
                 lastError = error;
                 if (partial.exists()) partial.delete();
             } finally {
