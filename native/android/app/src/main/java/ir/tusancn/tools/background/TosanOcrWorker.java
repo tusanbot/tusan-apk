@@ -147,8 +147,9 @@ public class TosanOcrWorker extends Worker {
                 updateProgress(95);
             }
             if (isStopped()) return failure("عملیات OCR لغو شد.");
-            byte[] textBytes = result.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            if (textBytes.length == 0) return failure("متنی در فایل ورودی شناسایی نشد.");
+            String extractedText = result.toString().trim();
+            if (extractedText.isEmpty()) return failure("متنی در فایل ورودی شناسایی نشد؛ کیفیت تصویر، وضوح متن و زبان انتخاب‌شده را بررسی کنید.");
+            byte[] textBytes = extractedText.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             if (textBytes.length > MAX_TEXT_BYTES) return failure("حجم متن استخراج‌شده بیش از حد مجاز است.");
             try (FileOutputStream stream = new FileOutputStream(partial);
                  BufferedOutputStream outputStream = new BufferedOutputStream(stream)) {
