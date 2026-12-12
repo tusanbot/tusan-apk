@@ -178,6 +178,12 @@ begin
       return jsonb_build_object('ok', false, 'reason', 'subscription_expired');
     end if;
 
+    -- Serialize completions for the same account, including the first purchase
+    -- when no app_subscriptions row exists yet.
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(v_order.user_id::text, 0)
+    );
+
     select * into v_subscription
     from public.app_subscriptions
     where user_id = v_order.user_id
@@ -186,8 +192,11 @@ begin
     if found and v_subscription.status in ('active', 'trialing')
        and v_subscription.current_period_end > pg_catalog.now()
        and v_subscription.payment_provider is not null
-       and v_subscription.payment_provider <> 'bazaar' then
-      return jsonb_build_object('ok', false, 'reason', 'existing_subscription_other_provider');
+       and (
+         v_subscription.payment_provider <> 'bazaar'
+         or v_subscription.provider_subscription_id is distinct from p_purchase_token
+       ) then
+      return jsonb_build_object('ok', false, 'reason', 'existing_active_subscription');
     end if;
 
     if exists (
