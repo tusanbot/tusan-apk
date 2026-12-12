@@ -44,7 +44,7 @@ public class TosanWordToPdfWorker extends Worker {
     private static final String WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
     private static class Block {
-        String text; String imagePath; List<String> tableCells; int size; boolean bold; boolean italic; Layout.Alignment align; boolean pageBreak;
+        String text; String imagePath; List<String> tableCells; String fontFamily="sans-serif"; int size; boolean bold; boolean italic; Layout.Alignment align; boolean pageBreak;
         Block(String text, int size, boolean bold, boolean italic, Layout.Alignment align) {
             this.text=text; this.size=size; this.bold=bold; this.italic=italic; this.align=align;
         }
@@ -114,7 +114,7 @@ public class TosanWordToPdfWorker extends Worker {
                         TextPaint tp=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
                         tp.setColor(Color.BLACK); tp.setTextSize(Math.max(22,Math.min(54,block.size*2.2f)));
                         int style=block.bold?(block.italic?Typeface.BOLD_ITALIC:Typeface.BOLD):(block.italic?Typeface.ITALIC:Typeface.NORMAL);
-                        tp.setTypeface(Typeface.create("sans-serif",style));
+                        tp.setTypeface(Typeface.create(block.fontFamily==null?"sans-serif":block.fontFamily,style));
                         int width=PAGE_W-MARGIN*2;
                         StaticLayout layout=StaticLayout.Builder.obtain(block.text,0,block.text.length(),tp,width)
                             .setAlignment(block.align==Layout.Alignment.ALIGN_CENTER?Layout.Alignment.ALIGN_CENTER:
@@ -177,7 +177,7 @@ public class TosanWordToPdfWorker extends Worker {
             XmlPullParser parser=Xml.newPullParser(); parser.setInput(zip.getInputStream(document),"UTF-8");
             StringBuilder text=new StringBuilder(), cellText=new StringBuilder();
             List<String> rowCells=new ArrayList<>();
-            int size=11; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
+            int size=11; String fontFamily="sans-serif"; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
             boolean bold=false,italic=false,inTable=false,inRow=false; int tableDepth=0;
             for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()) {
                 if(event==XmlPullParser.START_TAG) {
@@ -185,7 +185,8 @@ public class TosanWordToPdfWorker extends Worker {
                     if("tbl".equals(name)){inTable=true;tableDepth++;}
                     else if("tr".equals(name)&&tableDepth>0){rowCells.clear();inRow=true;}
                     else if("tc".equals(name)&&tableDepth>0){cellText.setLength(0);}
-                    else if("p".equals(name)){text.setLength(0);size=11;align=Layout.Alignment.ALIGN_NORMAL;bold=false;italic=false;}
+                    else if("p".equals(name)){text.setLength(0);size=11;fontFamily="sans-serif";align=Layout.Alignment.ALIGN_NORMAL;bold=false;italic=false;}
+                    else if("rFonts".equals(name)){String font=parser.getAttributeValue(WORD_NS,"ascii");if(font==null)font=parser.getAttributeValue(WORD_NS,"hAnsi");if(font!=null&&!font.trim().isEmpty())fontFamily=font;}
                     else if("jc".equals(name)) {
                         String v=parser.getAttributeValue(WORD_NS,"val");
                         if("center".equals(v)) align=Layout.Alignment.ALIGN_CENTER;
@@ -212,7 +213,7 @@ public class TosanWordToPdfWorker extends Worker {
                         String value=text.toString().trim();
                         if(!value.isEmpty()) {
                             if(inTable) { if(cellText.length()>0) cellText.append("\n"); cellText.append(value); }
-                            else blocks.add(new Block(value,size,bold,italic,align));
+                            else { Block paragraph=new Block(value,size,bold,italic,align); paragraph.fontFamily=fontFamily; blocks.add(paragraph); }
                         }
                     } else if("tc".equals(name)&&tableDepth>0) {
                         rowCells.add(cellText.toString().trim());
@@ -222,12 +223,36 @@ public class TosanWordToPdfWorker extends Worker {
                     } else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
                 }
             }
+            // Preserve header/footer text even when precise page placement is unavailable.
+            List<Block> headerBlocks=readHeaderFooterText(zip,"header");
+            List<Block> footerBlocks=readHeaderFooterText(zip,"footer");
+            blocks.addAll(0,headerBlocks);
+            blocks.addAll(footerBlocks);
             // Decode image references later using the archive-relative path.
             for(Block b:blocks) if(b.imagePath!=null) b.imagePath=source.getAbsolutePath()+"#"+b.imagePath;
         }
         return blocks;
     }
 
+    private List<Block> readHeaderFooterText(ZipFile zip,String partType) throws Exception {
+        List<Block> result=new ArrayList<>();
+        Enumeration<? extends ZipEntry> entries=zip.entries();
+        while(entries.hasMoreElements()){
+            ZipEntry entry=entries.nextElement(); String name=entry.getName();
+            if(!name.matches("word/"+partType+"[0-9]+\\.xml"))continue;
+            XmlPullParser parser=Xml.newPullParser(); parser.setInput(zip.getInputStream(entry),"UTF-8");
+            StringBuilder paragraph=new StringBuilder();
+            for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()){
+                if(event==XmlPullParser.START_TAG&&"t".equals(parser.getName()))paragraph.append(parser.nextText());
+                else if(event==XmlPullParser.END_TAG&&"p".equals(parser.getName())){
+                    String value=paragraph.toString().trim();
+                    if(!value.isEmpty())result.add(new Block((partType.equals("header")?"سربرگ: ":"پاصفحه: ")+value,9,false,false,Layout.Alignment.ALIGN_NORMAL));
+                    paragraph.setLength(0);
+                }
+            }
+        }
+        return result;
+    }
     private int drawTableRow(Canvas canvas,List<String> cells,int y) {
         int columns=Math.max(1,cells.size()), available=PAGE_W-MARGIN*2, cellWidth=available/columns, padding=12;
         TextPaint tp=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
