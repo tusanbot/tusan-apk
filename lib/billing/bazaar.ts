@@ -5,7 +5,7 @@ export interface BazaarPurchase {
   purchaseToken: string;
   payload: string;
   packageName: string;
-  purchaseState: string;
+  purchaseState: number;
   purchaseTime: number;
   productId: string;
   originalJson: string;
