@@ -46,7 +46,10 @@ export default function OcrWorkspace() {
     let active=true;
     let timer:ReturnType<typeof setInterval>|undefined;
     let loadedOutputPath="";
+    let refreshInFlight=false;
     const refresh=async()=>{
+      if(refreshInFlight)return;
+      refreshInFlight=true;
       try{
         const {items}=await backgroundOperations.list();
         if(!active)return;
@@ -92,6 +95,7 @@ export default function OcrWorkspace() {
           setMessage("عملیات OCR لغو شده است.");
         }
       }catch{/* وضعیت عملیات در نوبت بعدی دوباره بررسی می‌شود. */}
+      finally{refreshInFlight=false;}
     };
     void refresh();
     timer=setInterval(()=>void refresh(),2500);
