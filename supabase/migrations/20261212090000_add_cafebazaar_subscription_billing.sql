@@ -339,16 +339,16 @@ begin
 end;
 $$;
 
-revoke all on function public.complete_bazaar_subscription(uuid,text,text,text,text,bigint)
+revoke all on function public.complete_bazaar_subscription(uuid,text,text,text,text,bigint,timestamptz,timestamptz,boolean)
   from public, anon, authenticated;
 revoke all on function public.revoke_bazaar_subscription(uuid,text,text)
   from public, anon, authenticated;
-grant execute on function public.complete_bazaar_subscription(uuid,text,text,text,text,bigint)
+grant execute on function public.complete_bazaar_subscription(uuid,text,text,text,text,bigint,timestamptz,timestamptz,boolean)
   to service_role;
 grant execute on function public.revoke_bazaar_subscription(uuid,text,text)
   to service_role;
 
-comment on function public.complete_bazaar_subscription(uuid,text,text,text,text,bigint) is
-  'Service-role only. Call only after SHA1withRSA verification of the signed Cafe Bazaar originalJson. Atomically prevents purchase-token replay and activates Plus.';
+comment on function public.complete_bazaar_subscription(uuid,text,text,text,text,bigint,timestamptz,timestamptz,boolean) is
+  'Service-role only. Call only after SHA1withRSA signature verification and Cafe Bazaar Developer API validation of the subscription validity window. Atomically prevents purchase-token replay and reconciles renewals.';
 comment on function public.revoke_bazaar_subscription(uuid,text,text) is
   'Service-role only. Reconciles a signed Cafe Bazaar refunded purchase and revokes only the matching active Bazaar subscription.';
