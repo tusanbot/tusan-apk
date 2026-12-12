@@ -78,6 +78,8 @@ export default function OcrWorkspace() {
             localStorage.setItem(usageKey,"consumed");
           }
           if(!active)return;
+          await saveOutputFile({toolId:"image-pdf-to-text",toolTitle:"عکس و PDF به متن",fileName:operation.outputName||"tusan-ocr.txt",blob:new Blob([extracted],{type:"text/plain;charset=utf-8"}),openAfterSave:false});
+          await backgroundOperations.dismiss(operation.id).catch(()=>undefined);
           loadedOutputPath=operation.outputPath;
           setText(extracted);
           setProgress(100);
