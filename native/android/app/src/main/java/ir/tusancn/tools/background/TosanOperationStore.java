@@ -17,6 +17,7 @@ import org.json.JSONArray;
 public final class TosanOperationStore {
     private static final String PREFS = "tusan_background_operation_history";
     private static final String PREFIX = "op:";
+    private static final String DISMISSED_PREFIX = "dismissed:";
     private static final int MAX_RECORDS = 100;
 
     private TosanOperationStore() {}
@@ -227,6 +228,42 @@ public final class TosanOperationStore {
         Collections.sort(records, (a, b) -> Long.compare(
             b.optLong("updatedAt", 0), a.optLong("updatedAt", 0)));
         return records;
+    }
+
+    public static synchronized boolean isDismissed(Context context, String id) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return false;
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(DISMISSED_PREFIX + id, 0L) > 0L;
+    }
+
+    /** Hide a terminal operation from the queue/history without deleting its output file. */
+    public static synchronized boolean dismiss(Context context, String id) {
+        if (id == null || !id.matches("[A-Fa-f0-9-]{36}")) return false;
+        SharedPreferences prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String value = prefs.getString(PREFIX + id, null);
+        if (value == null) return false;
+        try {
+            JSONObject record = new JSONObject(value);
+            String state = record.optString("state", "");
+            if (!("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state))) return false;
+            prefs.edit().putLong(DISMISSED_PREFIX + id, System.currentTimeMillis()).remove(PREFIX + id).commit();
+            trimDismissed(prefs);
+            cleanupInputs(context, id);
+            return true;
+        } catch (Exception ignored) { return false; }
+    }
+
+    private static void trimDismissed(SharedPreferences prefs) {
+        long cutoff = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000;
+        List<Map.Entry<String, ?>> entries = new ArrayList<>();
+        for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
+            if (entry.getKey().startsWith(DISMISSED_PREFIX) && entry.getValue() instanceof Long) {
+                if ((Long) entry.getValue() < cutoff) entries.add(entry);
+            }
+        }
+        SharedPreferences.Editor editor = prefs.edit();
+        for (Map.Entry<String, ?> entry : entries) editor.remove(entry.getKey());
+        if (!entries.isEmpty()) editor.apply();
     }
 
     public static synchronized JSONObject get(Context context, String id) {

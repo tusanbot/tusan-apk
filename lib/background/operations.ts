@@ -42,6 +42,7 @@ type TosanBackgroundPlugin = {
   getOperation(options: { id: string }): Promise<BackgroundOperation>;
   listOperations(): Promise<{ items: BackgroundOperation[] }>;
   cancelOperation(options: { id: string }): Promise<BackgroundOperation>;
+  dismissOperation(options: { id: string }): Promise<{ id: string; dismissed: boolean }>;
 };
 
 const NativeBackground = registerPlugin<TosanBackgroundPlugin>("TosanBackground");
@@ -173,5 +174,6 @@ export const backgroundOperations = {
 
   get: (id: string) => NativeBackground.getOperation({ id }),
   list: () => NativeBackground.listOperations(),
-  cancel: (id: string) => NativeBackground.cancelOperation({ id })
+  cancel: (id: string) => NativeBackground.cancelOperation({ id }),
+  dismiss: (id: string) => NativeBackground.dismissOperation({ id })
 };

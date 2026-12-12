@@ -93,6 +93,7 @@ public class TosanOcrWorker extends Worker {
             }
             engine.setPageSegMode(TessBaseAPI.PageSegMode.PSM_AUTO);
             StringBuilder result = new StringBuilder();
+            boolean hasRecognizedText = false;
             if (isPdf(source)) {
                 PDFBoxResourceLoader.init(getApplicationContext());
                 try (PDDocument document = PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly())) {
@@ -113,7 +114,7 @@ public class TosanOcrWorker extends Worker {
                             String pageText = engine.getUTF8Text();
                             if (index > 0) result.append("\n\n");
                             result.append("صفحه ").append(index + 1).append("\n");
-                            if (pageText != null) result.append(pageText.trim());
+                            if (pageText != null && !pageText.trim().isEmpty()) { result.append(pageText.trim()); hasRecognizedText = true; }
                         } finally {
                             if (bitmap != null && !bitmap.isRecycled()) bitmap.recycle();
                             engine.clear();
@@ -139,7 +140,7 @@ public class TosanOcrWorker extends Worker {
                 try {
                     engine.setImage(bitmap);
                     String imageText = engine.getUTF8Text();
-                    if (imageText != null) result.append(imageText.trim());
+                    if (imageText != null && !imageText.trim().isEmpty()) { result.append(imageText.trim()); hasRecognizedText = true; }
                 } finally {
                     bitmap.recycle();
                     engine.clear();
@@ -147,8 +148,9 @@ public class TosanOcrWorker extends Worker {
                 updateProgress(95);
             }
             if (isStopped()) return failure("عملیات OCR لغو شد.");
-            byte[] textBytes = result.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            if (textBytes.length == 0) return failure("متنی در فایل ورودی شناسایی نشد.");
+            String extractedText = result.toString().trim();
+            if (!hasRecognizedText || extractedText.isEmpty()) return failure("متنی در فایل ورودی شناسایی نشد؛ کیفیت تصویر، وضوح متن و زبان انتخاب‌شده را بررسی کنید.");
+            byte[] textBytes = extractedText.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             if (textBytes.length > MAX_TEXT_BYTES) return failure("حجم متن استخراج‌شده بیش از حد مجاز است.");
             try (FileOutputStream stream = new FileOutputStream(partial);
                  BufferedOutputStream outputStream = new BufferedOutputStream(stream)) {
@@ -221,37 +223,49 @@ public class TosanOcrWorker extends Worker {
         if (destination.isFile() && sha512(destination).equals(expectedSha512)) return;
         if (destination.exists()) destination.delete();
         File partial = new File(destination.getParentFile(), "." + destination.getName() + ".download");
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection)new URL(url).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(45000);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("User-Agent", "TosanTools-Android-OCR/1.0");
-            connection.connect();
-            int status = connection.getResponseCode();
-            if (status != HttpURLConnection.HTTP_OK) throw new IOException("Model server returned HTTP " + status);
-            long length = connection.getContentLengthLong();
-            if (length <= 0 || length > 20L * 1024 * 1024) throw new IOException("Invalid OCR model size");
-            try (InputStream input = new BufferedInputStream(connection.getInputStream());
-                 FileOutputStream output = new FileOutputStream(partial)) {
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                long total = 0;
-                while ((count = input.read(buffer)) != -1) {
-                    if (isStopped()) throw new IOException("OCR model download cancelled");
-                    total += count;
-                    if (total > 20L * 1024 * 1024) throw new IOException("OCR model is too large");
-                    output.write(buffer, 0, count);
+        String mirror = url.replace(
+            "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.0.0/",
+            "https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_fast@4.0.0/");
+        String[] candidates = url.equals(mirror) ? new String[] { url } : new String[] { url, mirror };
+        Exception lastError = null;
+        for (String candidate : candidates) {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL(candidate).openConnection();
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(60000);
+                connection.setInstanceFollowRedirects(true);
+                connection.setRequestProperty("User-Agent", "TosanTools-Android-OCR/1.1");
+                connection.connect();
+                int status = connection.getResponseCode();
+                if (status != HttpURLConnection.HTTP_OK) throw new IOException("OCR model server returned HTTP " + status);
+                long length = connection.getContentLengthLong();
+                if (length <= 0 || length > 20L * 1024 * 1024) throw new IOException("Invalid OCR model size");
+                try (InputStream input = new BufferedInputStream(connection.getInputStream());
+                     FileOutputStream output = new FileOutputStream(partial)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    long total = 0;
+                    while ((count = input.read(buffer)) != -1) {
+                        if (isStopped()) throw new IOException("OCR model download cancelled");
+                        total += count;
+                        if (total > 20L * 1024 * 1024) throw new IOException("OCR model is too large");
+                        output.write(buffer, 0, count);
+                    }
+                    output.getFD().sync();
                 }
-                output.getFD().sync();
+                if (!sha512(partial).equals(expectedSha512)) throw new IOException("OCR model SHA-512 verification failed");
+                if (!partial.renameTo(destination)) throw new IOException("Could not install OCR model");
+                return;
+            } catch (Exception error) {
+                if (isStopped()) throw error;
+                lastError = error;
+            } finally {
+                if (connection != null) connection.disconnect();
+                if (partial.exists()) partial.delete();
             }
-            if (!sha512(partial).equals(expectedSha512)) throw new IOException("OCR model SHA-512 verification failed");
-            if (!partial.renameTo(destination)) throw new IOException("Could not install OCR model");
-        } finally {
-            if (connection != null) connection.disconnect();
-            if (partial.exists()) partial.delete();
         }
+        throw new IOException("دانلود مدل OCR از سرورهای اصلی و جایگزین ناموفق بود؛ اتصال اینترنت را بررسی کنید.", lastError);
     }
 
     private static String sha512(File file) throws Exception {
