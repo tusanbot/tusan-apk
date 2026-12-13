@@ -22,6 +22,7 @@ import java.util.zip.ZipOutputStream;
 public class TosanPdfToWordWorker extends Worker {
     private static final long MAX_INPUT = 1024L * 1024 * 1024;
     private static final long MAX_OUTPUT = 100L * 1024 * 1024;
+    private static final long MAX_EXTRACTED_TEXT_BYTES = 8L * 1024 * 1024;
     public TosanPdfToWordWorker(@NonNull Context context, @NonNull WorkerParameters params) { super(context, params); }
 
     @NonNull @Override public Result doWork() {
@@ -57,6 +58,7 @@ public class TosanPdfToWordWorker extends Worker {
             partial = new File(outputDir, "." + operationId + ".partial.docx");
             PDFBoxResourceLoader.init(getApplicationContext());
             List<String> pages = new ArrayList<>();
+            long extractedTextBytes = 0;
             try (PDDocument pdf = PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly())) {
                 int count = pdf.getNumberOfPages();
                 if (count < 1 || count > 300) return failure("تعداد صفحات PDF باید بین ۱ تا ۳۰۰ صفحه باشد.");
@@ -69,6 +71,10 @@ public class TosanPdfToWordWorker extends Worker {
                     if (isStopped()) return failure("عملیات لغو شد.");
                     stripper.setStartPage(page); stripper.setEndPage(page);
                     String text = normalize(stripper.getText(pdf));
+                    extractedTextBytes += text.getBytes(StandardCharsets.UTF_8).length;
+                    if (extractedTextBytes > MAX_EXTRACTED_TEXT_BYTES) {
+                        return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
+                    }
                     pages.add(text);
                     setProgressAsync(new Data.Builder().putInt("progress", Math.min(95, page * 95 / count)).build());
                 }
