@@ -40,15 +40,19 @@ export default function BackgroundOperationsPanel() {
     setQuotaStates(current => { const next = { ...current }; if (status) next[id] = status; else delete next[id]; return next; });
   };
   const refreshInFlight = useRef(false);
+  const queuedRefresh = useRef(false);
 
-  const refresh = useCallback(async (quiet = false) => {
+  const refresh = useCallback(async (quiet = false, forceAfterCurrent = false) => {
     if (!backgroundOperations.isAvailable()) {
       setAvailable(false);
       setLoading(false);
       return;
     }
     setAvailable(true);
-    if (refreshInFlight.current) return;
+    if (refreshInFlight.current) {
+      if (forceAfterCurrent) queuedRefresh.current = true;
+      return;
+    }
     refreshInFlight.current = true;
     if (quiet) setRefreshing(true);
     else setLoading(true);
@@ -118,6 +122,10 @@ export default function BackgroundOperationsPanel() {
       refreshInFlight.current = false;
       setLoading(false);
       setRefreshing(false);
+      if (queuedRefresh.current) {
+        queuedRefresh.current = false;
+        queueMicrotask(() => void refresh(true));
+      }
     }
   }, []);
 
@@ -178,7 +186,7 @@ export default function BackgroundOperationsPanel() {
   async function retryQuota(item: BackgroundOperation) {
     try { window.localStorage.removeItem("tusan-quota-state:" + item.id); } catch {}
     setQuotaStatus(item.id, "checking");
-    await refresh(true);
+    await refresh(true, true);
   }
 
   async function downloadOutput(item: BackgroundOperation) {
