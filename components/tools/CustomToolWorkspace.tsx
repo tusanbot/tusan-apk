@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
-import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import { Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText } from "lucide-react";
 import { saveOutputFile } from "@/lib/tool-history";
 import { ElectionPosterWorkspace, StudyPlannerWorkspace } from "@/components/tools/CreativePlanningWorkspaces";
@@ -278,6 +278,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     } catch { setNotice("ساخت گروهی QR ناموفق بود؛ ورودی‌ها را بررسی کنید."); }
   }
 
+  const qrOperationId = useRef("");
   async function makeQr() {
     setQrImage("");
     const value = qrType === "url" ? (qrValue.match(/^https?:\/\//i) ? qrValue : "https://" + qrValue)
@@ -297,6 +298,12 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const QR = (await import("qrcode")).default;
       const image = await QR.toDataURL(value, { width: 720, margin: 3, errorCorrectionLevel: "H",
         color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" } });
+      // Charge only after QR rendering succeeds, and reuse the operation ID if the
+      // server response is lost so a retry cannot charge the same user action twice.
+      if (!qrOperationId.current) qrOperationId.current = createUsageOperationId();
+      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: 1 }], qrOperationId.current);
+      if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "تولید QR")); return; }
+      qrOperationId.current = "";
       setQrImage(image); setNotice("QR Code با موفقیت ساخته شد.");
       await saveQrImage(image);
     } catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
