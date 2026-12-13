@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { App } from "@capacitor/app";
 import { Activity, CheckCircle2, CircleAlert, Clock3, Download, LoaderCircle, RefreshCw, XCircle, Archive } from "lucide-react";
 import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
 import { saveOutputFile } from "@/lib/tool-history";
@@ -147,13 +148,29 @@ export default function BackgroundOperationsPanel() {
   }, []);
 
   useEffect(() => {
+    let disposed = false;
+    let appStateListener: { remove: () => Promise<void> } | undefined;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refresh(true);
+    };
     void refresh();
-    const timer = window.setInterval(() => { void refresh(true); }, 2500);
-    const onResume = () => { void refresh(true); };
-    document.addEventListener("visibilitychange", onResume);
+    const timer = window.setInterval(refreshWhenVisible, 2500);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    window.addEventListener("tusan-background-operation-enqueued", refreshWhenVisible);
+    void App.addListener("appStateChange", ({ isActive }) => {
+      if (isActive) void refresh(true);
+    }).then(listener => {
+      if (disposed) void listener.remove();
+      else appStateListener = listener;
+    }).catch(() => {
+      // The web build has no native App bridge; visibility events remain the fallback.
+    });
     return () => {
+      disposed = true;
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onResume);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+      window.removeEventListener("tusan-background-operation-enqueued", refreshWhenVisible);
+      if (appStateListener) void appStateListener.remove();
     };
   }, [refresh]);
 
