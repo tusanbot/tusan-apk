@@ -123,6 +123,8 @@ public class TosanPdfToWordWorker extends Worker {
         } catch (Exception error) {
             if (partial != null) partial.delete();
             if (isStopped()) return failure("عملیات لغو شد.");
+            if (error.getMessage() != null && error.getMessage().contains("Extracted PDF text exceeds"))
+                return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
             return failure("خواندن PDF یا ساخت سند Word ناموفق بود؛ فایل ممکن است خراب، رمزگذاری‌شده یا فاقد متن قابل استخراج باشد.");
         }
     }
