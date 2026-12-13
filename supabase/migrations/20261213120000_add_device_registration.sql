@@ -57,6 +57,7 @@ begin
 
   if p_device_fingerprint_hash is null
      or p_device_fingerprint_hash !~ '^[0-9a-f]{64}$'
+     or p_platform is null
      or p_platform not in ('android', 'web') then
     return jsonb_build_object('ok', false, 'reason', 'invalid_device_identity');
   end if;
@@ -179,13 +180,23 @@ revoke all on function public.consume_tool_usage_bundle_device_bound(text, jsonb
 grant execute on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
   to authenticated;
 
-do $$
+do $
+declare
+  v_function record;
 begin
-  if pg_catalog.to_regprocedure('public.consume_tool_usage_bundle_idempotent(text,jsonb,uuid)') is not null then
-    execute 'revoke all on function public.consume_tool_usage_bundle_idempotent(text, jsonb, uuid) from public, anon, authenticated';
-  end if;
-  if pg_catalog.to_regprocedure('public.consume_tool_usage(text,text,integer)') is not null then
-    execute 'revoke all on function public.consume_tool_usage(text, text, integer) from public, anon, authenticated';
-  end if;
+  -- Revoke every public overload, not just one guessed argument signature.
+  -- The device-bound SECURITY DEFINER entry point remains the sole client quota writer.
+  for v_function in
+    select p.oid::pg_catalog.regprocedure as signature
+    from pg_catalog.pg_proc p
+    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('consume_tool_usage', 'consume_tool_usage_bundle_idempotent')
+  loop
+    execute pg_catalog.format(
+      'revoke all on function %s from public, anon, authenticated',
+      v_function.signature
+    );
+  end loop;
 end;
-$$;
+$;
