@@ -177,8 +177,16 @@ public class TosanVideoEditWorker extends Worker {
                     // to a partial file after the Worker has already returned.
                     main.post(() -> {
                         Transformer active = transformerRef[0];
-                        if (active != null) active.cancel();
-                        else finished.countDown();
+                        try {
+                            if (active != null) active.cancel();
+                        } catch (RuntimeException cancelError) {
+                            failure.compareAndSet(null, cancelError);
+                        } finally {
+                            // Transformer.cancel() is synchronous: Media3 blocks until its
+                            // internal export operation has released codecs, muxer and loaders.
+                            // A cancelled export intentionally does not dispatch onCompleted/onError.
+                            finished.countDown();
+                        }
                     });
                     break;
                 }
@@ -230,8 +238,15 @@ public class TosanVideoEditWorker extends Worker {
             // terminal callback before fail() releases the staged input and partial.
             main.post(() -> {
                 Transformer active = transformerRef[0];
-                if (active != null) active.cancel();
-                else finished.countDown();
+                try {
+                    if (active != null) active.cancel();
+                } catch (RuntimeException cancelError) {
+                    failure.compareAndSet(null, cancelError);
+                } finally {
+                    // cancel() returns only after Media3's internal resources are released.
+                    // Cancellation does not trigger the export completion/error listener.
+                    finished.countDown();
+                }
             });
             boolean interrupted = true;
             while (finished.getCount() > 0) {
