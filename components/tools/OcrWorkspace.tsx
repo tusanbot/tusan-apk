@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { backgroundOperations } from "@/lib/background/operations";
-import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import { saveOutputFile } from "@/lib/tool-history";
 import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
 
@@ -41,6 +41,7 @@ export default function OcrWorkspace() {
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [savedLanguage,setSavedLanguage]=useState<"fas+eng"|"eng">("fas+eng");
   const activeOperationId=useRef("");
+  const foregroundQuotaOperation=useRef({signature:"",id:""});
   const OCR_OPERATION_KEY="tusan-active-ocr-operation";
 
   useEffect(()=>{
@@ -194,15 +195,18 @@ export default function OcrWorkspace() {
         extractedText=result.data.text;
         setProgress(100);
       }
+      const signature=JSON.stringify({file:[file.name,file.size,file.lastModified],language,pages:processedPages});
+      if(foregroundQuotaOperation.current.signature!==signature)foregroundQuotaOperation.current={signature,id:createUsageOperationId()};
       const quota=await consumeToolUsageBundle("image-pdf-to-text",[
         {metricCode:"files",units:1},
         {metricCode:"pages",units:processedPages},
-      ]);
+      ],foregroundQuotaOperation.current.id);
       if(!quota.allowed){
         setError(quotaErrorMessage(quota,"استخراج متن OCR"));
         setMessage("");
         return;
       }
+      foregroundQuotaOperation.current={signature:"",id:""};
       setText(extractedText);
       setMessage("استخراج متن انجام شد. فایل همراه برنامه پردازش شد و مدل زبان در حافظه محلی مرورگر ذخیره می‌شود.");
     }catch(cause){
