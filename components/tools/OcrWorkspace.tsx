@@ -40,12 +40,15 @@ export default function OcrWorkspace() {
   const [error,setError]=useState("");
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [savedLanguage,setSavedLanguage]=useState<"fas+eng"|"eng">("fas+eng");
+  const activeOperationId=useRef("");
+  const OCR_OPERATION_KEY="tusan-active-ocr-operation";
 
   useEffect(()=>{
     if(!backgroundOperations.isAvailable())return;
     let active=true;
     let timer:ReturnType<typeof setInterval>|undefined;
     let loadedOutputPath="";
+    activeOperationId.current=localStorage.getItem(OCR_OPERATION_KEY)??"";
     let refreshInFlight=false;
     const refresh=async()=>{
       if(refreshInFlight)return;
@@ -53,9 +56,9 @@ export default function OcrWorkspace() {
       try{
         const {items}=await backgroundOperations.list();
         if(!active)return;
-        const candidates=items.filter(item=>item.operationType==="استخراج متن OCR");
-        const operation=candidates.find(item=>item.state==="RUNNING"||item.state==="ENQUEUED"||item.state==="BLOCKED")
-          ??candidates[0];
+        const operation=activeOperationId.current
+          ?items.find(item=>item.id===activeOperationId.current&&item.operationType==="استخراج متن OCR")
+          :undefined;
         if(!operation)return;
         if(operation.state==="RUNNING"||operation.state==="ENQUEUED"||operation.state==="BLOCKED"){
           setBusy(true);
@@ -83,6 +86,8 @@ export default function OcrWorkspace() {
           if(!active)return;
           await saveOutputFile({toolId:"image-pdf-to-text",toolTitle:"عکس و PDF به متن",fileName:operation.outputName||"tusan-ocr.txt",blob:new Blob([extracted],{type:"text/plain;charset=utf-8"}),openAfterSave:false});
           await backgroundOperations.dismiss(operation.id).catch(()=>undefined);
+          if(localStorage.getItem(OCR_OPERATION_KEY)===operation.id)localStorage.removeItem(OCR_OPERATION_KEY);
+          activeOperationId.current="";
           loadedOutputPath=operation.outputPath;
           setText(extracted);
           setProgress(100);
@@ -120,7 +125,9 @@ export default function OcrWorkspace() {
       try{
         const staged=await backgroundOperations.stageFile(file);
         const outputName="tusan-ocr-"+Date.now()+".txt";
-        await backgroundOperations.enqueueOcr(staged.sourcePath,outputName,language);
+        const operation=await backgroundOperations.enqueueOcr(staged.sourcePath,outputName,language);
+        activeOperationId.current=operation.id;
+        localStorage.setItem(OCR_OPERATION_KEY,operation.id);
         setMessage("عملیات OCR ثبت شد و مستقل از این صفحه در پس‌زمینه ادامه پیدا می‌کند. در اولین اجرا مدل زبان با اتصال اینترنت دریافت و با SHA-512 اعتبارسنجی می‌شود.");
       }catch(cause){
         setBusy(false);
