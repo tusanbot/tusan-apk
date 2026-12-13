@@ -9,6 +9,19 @@ import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePas
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
+const ALLOWED_SIGNUP_EMAIL_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
+  "yahoo.com", "yahoo.co.uk", "icloud.com", "me.com", "mac.com", "proton.me",
+  "protonmail.com", "protonmail.ch", "pm.me", "fastmail.com", "gmx.com", "gmx.de",
+  "zoho.com", "yandex.com", "yandex.ru", "tuta.com", "tutanota.com",
+  "iran.ir", "mail.iran.ir", "post.ir", "mail.post.ir", "chmail.ir", "mailfa.com",
+]);
+
+function isAllowedSignupEmail(email: string) {
+  const parts = email.trim().toLowerCase().split("@");
+  return parts.length === 2 && ALLOWED_SIGNUP_EMAIL_DOMAINS.has(parts[1]);
+}
+
 function getAuthRedirectUrl() {
  if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
   return "ir.tusancn.tools://auth/callback";
@@ -141,6 +154,7 @@ export default function AiProfileWorkspace() {
     if (!supabase) return;
     const normalizedEmail=email.trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
+    if(mode==="signup"&&!isAllowedSignupEmail(normalizedEmail)){setNotice("برای ایجاد حساب، از ایمیل‌های معتبر پشتیبانی‌شده مانند Gmail، Outlook، Yahoo، iCloud، Proton یا سرویس‌های ایرانی چاپار، میل‌فا، ایمیل ملی و پست استفاده کنید.");return;}
     if(mode==="signup"&&password.length<8){setNotice("رمز عبور برای حساب جدید باید حداقل ۸ نویسه باشد.");return;}
     if(mode==="signin"&&password.length<6){setNotice("رمز عبور را کامل وارد کنید.");return;}
     setBusy(true); setNotice("");
