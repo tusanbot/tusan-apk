@@ -45,8 +45,8 @@ declare
   v_device public.app_devices%rowtype;
   v_linked_accounts integer;
   v_user_devices integer;
-  -- Policy limits: up to three accounts per device and three devices per account.
-  v_max_accounts_per_device constant integer := 3;
+  -- Policy limits: exactly one account per device and up to three devices per account.
+  v_max_accounts_per_device constant integer := 1;
   v_max_devices_per_account constant integer := 3;
 begin
   if v_user_id is null then
