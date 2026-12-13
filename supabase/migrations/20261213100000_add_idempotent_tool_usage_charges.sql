@@ -65,11 +65,17 @@ begin
 
   v_response := public.consume_tool_usage_bundle(p_feature_code, p_metrics);
 
-  insert into public.tool_usage_idempotency (
-    user_id, operation_id, feature_code, request_metrics, response
-  ) values (
-    v_user, p_operation_id, p_feature_code, p_metrics, v_response
-  );
+  -- Only successful decisions need an idempotency record. A denied request does
+  -- not consume quota, and may become eligible later (for example after the
+  -- quota period resets or the account upgrades). Persisting denials would make
+  -- every retry return the stale denial forever.
+  if coalesce((v_response ->> 'allowed')::boolean, false) then
+    insert into public.tool_usage_idempotency (
+      user_id, operation_id, feature_code, request_metrics, response
+    ) values (
+      v_user, p_operation_id, p_feature_code, p_metrics, v_response
+    );
+  end if;
 
   return v_response;
 end;
