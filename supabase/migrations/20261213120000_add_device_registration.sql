@@ -39,15 +39,13 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $register$
 declare
   v_user_id uuid := auth.uid();
   v_device public.app_devices%rowtype;
   v_linked_accounts integer;
   v_user_devices integer;
-  -- Keep these policy limits centralized here so they can be adjusted without
-  -- changing client code. A device can be shared by up to three accounts; an
-  -- account can use up to three registered devices.
+  -- Policy limits: up to three accounts per device and three devices per account.
   v_max_accounts_per_device constant integer := 3;
   v_max_devices_per_account constant integer := 3;
 begin
@@ -124,7 +122,7 @@ begin
 
   return jsonb_build_object('ok', true, 'registered', true);
 end;
-$$;
+$register$;
 
 revoke all on function public.register_app_device(text, text) from public, anon;
 grant execute on function public.register_app_device(text, text) to authenticated;
@@ -134,10 +132,9 @@ comment on table public.app_devices is
 comment on table public.app_device_accounts is
   'Associates authenticated accounts with registered device fingerprints to limit repeated free-account creation.';
 
-
 -- Device-bound quota entry point. The legacy RPCs are no longer directly
 -- executable by clients; this SECURITY DEFINER wrapper verifies the authenticated
--- user/device association before delegating to the idempotent quota transaction.
+-- user/device association and block status before delegating to the idempotent quota transaction.
 create or replace function public.consume_tool_usage_bundle_device_bound(
   p_feature_code text,
   p_metrics jsonb,
@@ -148,7 +145,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $device_bound$
 declare
   v_user_id uuid := auth.uid();
   v_device_blocked boolean;
@@ -158,35 +155,7 @@ begin
   end if;
 
   if p_device_fingerprint_hash is null
-     or p_device_fingerprint_hash !~ '^[0-9a-f]{64}
-$$;
-
-revoke all on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
-  from public, anon;
-grant execute on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
-  to authenticated;
-
-do $
-declare
-  v_function record;
-begin
-  -- Revoke every public overload, not just one guessed argument signature.
-  -- The device-bound SECURITY DEFINER entry point remains the sole client quota writer.
-  for v_function in
-    select p.oid::pg_catalog.regprocedure as signature
-    from pg_catalog.pg_proc p
-    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and p.proname in ('consume_tool_usage', 'consume_tool_usage_bundle_idempotent')
-  loop
-    execute pg_catalog.format(
-      'revoke all on function %s from public, anon, authenticated',
-      v_function.signature
-    );
-  end loop;
-end;
-$;
- then
+     or p_device_fingerprint_hash !~ '^[0-9a-f]{64}$' then
     return jsonb_build_object('allowed', false, 'reason', 'invalid_device_identity');
   end if;
 
@@ -209,14 +178,14 @@ $;
     p_feature_code, p_metrics, p_operation_id
   );
 end;
-$$;
+$device_bound$;
 
 revoke all on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
   from public, anon;
 grant execute on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
   to authenticated;
 
-do $
+do $revoke_legacy$
 declare
   v_function record;
 begin
@@ -235,4 +204,4 @@ begin
     );
   end loop;
 end;
-$;
+$revoke_legacy$;
