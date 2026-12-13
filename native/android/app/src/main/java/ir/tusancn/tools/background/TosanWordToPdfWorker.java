@@ -170,6 +170,8 @@ public class TosanWordToPdfWorker extends Worker {
         } catch(Exception error) {
             if(partial!=null) partial.delete();
             if(isStopped()) return failure("عملیات لغو شد.");
+            if(error.getMessage()!=null && error.getMessage().contains("DOCX table row exceeds printable page height"))
+                return failure("یکی از ردیف‌های جدول برای قرارگیری در یک صفحه بیش از حد بلند است؛ محتوای جدول را به چند ردیف کوتاه‌تر تقسیم کنید و دوباره تلاش کنید.");
             return failure("خواندن DOCX یا ساخت PDF ناموفق بود؛ فایل ممکن است خراب یا بیش از حد پیچیده باشد.");
         }
     }
@@ -207,8 +209,8 @@ public class TosanWordToPdfWorker extends Worker {
                 if(event==XmlPullParser.START_TAG) {
                     String name=parser.getName();
                     if("tbl".equals(name)){inTable=true;tableDepth++;}
-                    else if("tr".equals(name)&&tableDepth>0){rowCells.clear();inRow=true;}
-                    else if("tc".equals(name)&&tableDepth>0){cellText.setLength(0);}
+                    else if("tr".equals(name)&&tableDepth==1){rowCells.clear();inRow=true;}
+                    else if("tc".equals(name)&&tableDepth==1){cellText.setLength(0);}
                     else if("p".equals(name)){text.setLength(0);size=11;fontFamily="sans-serif";align=Layout.Alignment.ALIGN_NORMAL;bold=false;italic=false;}
                     else if("rFonts".equals(name)){String font=parser.getAttributeValue(WORD_NS,"ascii");if(font==null)font=parser.getAttributeValue(WORD_NS,"hAnsi");if(font!=null&&!font.trim().isEmpty())fontFamily=font;}
                     else if("jc".equals(name)) {
@@ -229,7 +231,7 @@ public class TosanWordToPdfWorker extends Worker {
                     } else if("blip".equals(name)) {
                         String rid=parser.getAttributeValue(REL_NS,"embed");
                         String target=relations.get(rid);
-                        if(target!=null) { if(target.startsWith("/")) target=target.substring(1); else if(!target.startsWith("word/")) target="word/"+target; if(zip.getEntry(target)!=null) blocks.add(new Block(target)); }
+                        if(target!=null) { if(target.startsWith("/")) target=target.substring(1); else if(!target.startsWith("word/")) target="word/"+target; if(zip.getEntry(target)!=null) { if(inTable) text.append("[تصویر]"); else { String before=text.toString().trim(); if(!before.isEmpty()) { Block paragraph=new Block(before,size,bold,italic,align); paragraph.fontFamily=fontFamily; blocks.add(paragraph); } text.setLength(0); blocks.add(new Block(target)); } } }
                     } else if("pageBreakBefore".equals(name)) blocks.add(Block.pageBreak());
                 } else if(event==XmlPullParser.END_TAG) {
                     String name=parser.getName();
@@ -239,9 +241,9 @@ public class TosanWordToPdfWorker extends Worker {
                             if(inTable) { if(cellText.length()>0) cellText.append("\n"); cellText.append(value); }
                             else { Block paragraph=new Block(value,size,bold,italic,align); paragraph.fontFamily=fontFamily; blocks.add(paragraph); }
                         }
-                    } else if("tc".equals(name)&&tableDepth>0) {
+                    } else if("tc".equals(name)&&tableDepth==1) {
                         rowCells.add(cellText.toString().trim());
-                    } else if("tr".equals(name)&&tableDepth>0&&inRow) {
+                    } else if("tr".equals(name)&&tableDepth==1&&inRow) {
                         if(!rowCells.isEmpty()) blocks.add(new Block(rowCells));
                         inRow=false;
                     } else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
