@@ -62,7 +62,7 @@ export default function BackgroundOperationsPanel() {
           const quota = await consumeToolUsageBundle("video-manager", [
             { metricCode: "files", units: 1 },
             { metricCode: "minutes", units: Math.max(1, item.processedMinutes ?? 1) },
-          ]);
+          ], item.id);
           if (quota.allowed) {
             try { window.localStorage.setItem(key, "1"); } catch {}
           } else {
@@ -83,7 +83,7 @@ export default function BackgroundOperationsPanel() {
         try {
           const quota = await consumeToolUsageBundle("image-manager", [
             { metricCode: "images", units: Math.max(1, item.processedImages ?? 1) },
-          ]);
+          ], item.id);
           if (quota.allowed) {
             try { window.localStorage.setItem(key, "1"); } catch {}
           } else {
@@ -105,7 +105,7 @@ export default function BackgroundOperationsPanel() {
           const quota = await consumeToolUsageBundle("pdf-to-word", [
             { metricCode: "files", units: 1 },
             { metricCode: "pages", units: Math.max(1, item.processedPages ?? 1) },
-          ]);
+          ], item.id);
           if (quota.allowed) {
             try { window.localStorage.setItem(key, "1"); } catch {}
           } else {
@@ -124,7 +124,7 @@ export default function BackgroundOperationsPanel() {
         try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
         chargingWordToPdfIds.current.add(item.id);
         try {
-          const quota = await consumeToolUsageBundle("word-to-pdf", [{ metricCode: "files", units: 1 }]);
+          const quota = await consumeToolUsageBundle("word-to-pdf", [{ metricCode: "files", units: 1 }], item.id);
           if (quota.allowed) {
             try { window.localStorage.setItem(key, "1"); } catch {}
           } else {
