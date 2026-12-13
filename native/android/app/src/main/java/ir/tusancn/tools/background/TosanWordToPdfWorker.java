@@ -83,31 +83,36 @@ public class TosanWordToPdfWorker extends Worker {
                 Bitmap page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
                 Canvas canvas=new Canvas(page); Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
                 int y=MARGIN, completed=0, total=Math.max(1,blocks.size());
+                boolean pageHasContent=false;
                 canvas.drawColor(Color.WHITE);
                 for(Block block:blocks) {
                     if(isStopped()) { if(!page.isRecycled())page.recycle(); return failure("عملیات لغو شد."); }
                     if(block.pageBreak) {
-                        addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
-                        canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; continue;
+                        if(pageHasContent) addPage(pdf,page);
+                        else if(!page.isRecycled()) page.recycle();
+                        page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                        canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; pageHasContent=false; continue;
                     }
                     if(block.tableCells!=null) {
                         int nextY=drawTableRow(canvas,block.tableCells,y);
                         if(nextY<0) {
-                            addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
-                            canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                            if(pageHasContent) addPage(pdf,page);
+                            else if(!page.isRecycled()) page.recycle();
+                            page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                            canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; pageHasContent=false;
                             nextY=drawTableRow(canvas,block.tableCells,y);
                             if(nextY<0) throw new Exception("DOCX table row exceeds printable page height");
                         }
-                        y=nextY;
+                        y=nextY; pageHasContent=true;
                     } else if(block.imagePath!=null) {
                         Bitmap image=decodeImage(block.imagePath);
                         if(image!=null) {
                             int maxW=PAGE_W-MARGIN*2, maxH=(PAGE_H-MARGIN*2)/2;
                             float scale=Math.min((float)maxW/image.getWidth(),(float)maxH/image.getHeight());
                             int w=Math.max(1,Math.round(image.getWidth()*scale)), h=Math.max(1,Math.round(image.getHeight()*scale));
-                            if(y+h>PAGE_H-MARGIN) { addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888); canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; }
+                            if(y+h>PAGE_H-MARGIN) { if(pageHasContent) addPage(pdf,page); else if(!page.isRecycled()) page.recycle(); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888); canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; pageHasContent=false; }
                             Bitmap scaled=Bitmap.createScaledBitmap(image,w,h,true);
-                            canvas.drawBitmap(scaled,(PAGE_W-w)/2f,y,paint); y+=h+24;
+                            canvas.drawBitmap(scaled,(PAGE_W-w)/2f,y,paint); y+=h+24; pageHasContent=true;
                             if(scaled!=image) scaled.recycle(); image.recycle();
                         }
                     } else if(block.text!=null&&!block.text.trim().isEmpty()) {
@@ -125,8 +130,10 @@ public class TosanWordToPdfWorker extends Worker {
                             int available=PAGE_H-MARGIN-y;
                             int firstLineHeight=layout.getLineBottom(line)-layout.getLineTop(line);
                             if(available<firstLineHeight) {
-                                addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
-                                canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                                if(pageHasContent) addPage(pdf,page);
+                                else if(!page.isRecycled()) page.recycle();
+                                page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
+                                canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; pageHasContent=false;
                                 available=PAGE_H-MARGIN-y;
                             }
                             int first=line;
@@ -135,10 +142,10 @@ public class TosanWordToPdfWorker extends Worker {
                             int top=layout.getLineTop(first), bottom=layout.getLineBottom(line-1);
                             canvas.save(); canvas.translate(MARGIN,y-top);
                             canvas.clipRect(0,top,width,bottom); layout.draw(canvas); canvas.restore();
-                            y+=bottom-top;
+                            y+=bottom-top; pageHasContent=true;
                             if(line<lineCount) {
                                 addPage(pdf,page); page=Bitmap.createBitmap(PAGE_W,PAGE_H,Bitmap.Config.ARGB_8888);
-                                canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN;
+                                canvas=new Canvas(page); canvas.drawColor(Color.WHITE); y=MARGIN; pageHasContent=false;
                             }
                         }
                         y+=18;
@@ -146,7 +153,8 @@ public class TosanWordToPdfWorker extends Worker {
                     completed++;
                     if(completed%5==0||completed==total) setProgressAsync(new Data.Builder().putInt("progress",Math.min(95,completed*95/total)).build());
                 }
-                addPage(pdf,page);
+                if(pageHasContent || pdf.getNumberOfPages()==0) addPage(pdf,page);
+                else if(!page.isRecycled()) page.recycle();
                 if(pdf.getNumberOfPages()<1||pdf.getNumberOfPages()>100) return failure("تعداد صفحات خروجی باید حداکثر ۱۰۰ صفحه باشد.");
                 pdf.save(partial);
             }
