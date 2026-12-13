@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { backgroundOperations } from "@/lib/background/operations";
 import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
