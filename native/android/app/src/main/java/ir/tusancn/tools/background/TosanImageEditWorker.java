@@ -88,8 +88,14 @@ public class TosanImageEditWorker extends Worker {
                     try {
                         if ("jpg".equals(format) && bitmap.hasAlpha()) {
                             Bitmap opaque = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
-                            Canvas background = new Canvas(opaque); background.drawColor(Color.WHITE);
-                            background.drawBitmap(bitmap, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+                            boolean opaqueReady = false;
+                            try {
+                                Canvas background = new Canvas(opaque); background.drawColor(Color.WHITE);
+                                background.drawBitmap(bitmap, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+                                opaqueReady = true;
+                            } finally {
+                                if (!opaqueReady && !opaque.isRecycled()) opaque.recycle();
+                            }
                             bitmap.recycle(); bitmap = opaque;
                         }
                         String base = inputs[i].getName();
