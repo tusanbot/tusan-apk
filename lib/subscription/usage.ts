@@ -44,18 +44,20 @@ export async function checkToolFeatureAccess(featureCode: string): Promise<Quota
 
 export type UsageMetricRequest = { metricCode: string; units: number };
 
-export async function consumeToolUsageBundle(featureCode: string, metrics: UsageMetricRequest[]): Promise<QuotaResult> {
+export async function consumeToolUsageBundle(featureCode: string, metrics: UsageMetricRequest[], operationId: string): Promise<QuotaResult> {
   const supabase = getAppSupabase();
   if (!supabase) return { allowed: false, reason: "service_unavailable" };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) return { allowed: false, reason: "authentication_required" };
+  if (!operationId || operationId.length > 80) return { allowed: false, reason: "invalid_usage_request" };
   if (!Array.isArray(metrics) || metrics.length < 1 || metrics.length > 8 ||
       metrics.some(item => !item.metricCode || !Number.isInteger(item.units) || item.units < 1)) {
     return { allowed: false, reason: "invalid_usage_request" };
   }
-  const { data, error } = await supabase.rpc("consume_tool_usage_bundle", {
+  const { data, error } = await supabase.rpc("consume_tool_usage_bundle_idempotent", {
     p_feature_code: featureCode,
     p_metrics: metrics.map(item => ({ metric_code: item.metricCode, units: item.units })),
+    p_operation_id: operationId,
   });
   if (error || !data || typeof data !== "object") return { allowed: false, reason: "quota_check_failed" };
   return data as QuotaResult;
