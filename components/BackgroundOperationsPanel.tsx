@@ -32,10 +32,7 @@ export default function BackgroundOperationsPanel() {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
-  const chargingVideoIds = useRef(new Set<string>());
-  const chargingImageIds = useRef(new Set<string>());
-  const chargingPdfToWordIds = useRef(new Set<string>());
-  const chargingWordToPdfIds = useRef(new Set<string>());
+  const [quotaStates, setQuotaStates] = useState<Record<string, "checking" | "allowed" | "denied" | "error">>({});
   const refreshInFlight = useRef(false);
 
   const refresh = useCallback(async (quiet = false) => {
@@ -52,88 +49,57 @@ export default function BackgroundOperationsPanel() {
     try {
       const result = await backgroundOperations.list();
       setError("");
-      // Charge successful native video jobs once, even if the user left the editor while they ran.
+      // A completed metered job must not expose its output until the server confirms the charge.
+      // Persist denied/transient states so the 2.5s refresh loop cannot hammer the quota RPC.
+      const quotaRules: Record<string, { feature: string; key: string; title: string; metrics: { metricCode: string; units: number }[] }> = {
+        "ویرایش ویدیو": { feature: "video-manager", key: "tusan-video-quota:", title: "ویرایش ویدیو", metrics: [{ metricCode: "files", units: 1 }] },
+        "ویرایش عکس": { feature: "image-manager", key: "tusan-image-quota:", title: "ویرایش عکس", metrics: [{ metricCode: "images", units: 1 }] },
+        "تبدیل PDF به Word": { feature: "pdf-to-word", key: "tusan-pdf-to-word-quota:", title: "تبدیل PDF به Word", metrics: [{ metricCode: "files", units: 1 }] },
+        "تبدیل Word به PDF": { feature: "word-to-pdf", key: "tusan-word-to-pdf-quota:", title: "تبدیل Word به PDF", metrics: [{ metricCode: "files", units: 1 }] },
+      };
       for (const item of result.items) {
-        if (item.operationType !== "ویرایش ویدیو" || item.state !== "SUCCEEDED" || chargingVideoIds.current.has(item.id)) continue;
-        const key = "tusan-video-quota:" + item.id;
-        try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
-        chargingVideoIds.current.add(item.id);
+        const rule = quotaRules[item.operationType || ""];
+        if (!rule || item.state !== "SUCCEEDED") continue;
+        const successKey = rule.key + item.id;
+        const stateKey = "tusan-quota-state:" + item.id;
         try {
-          const quota = await consumeToolUsageBundle("video-manager", [
-            { metricCode: "files", units: 1 },
-            { metricCode: "minutes", units: Math.max(1, item.processedMinutes ?? 1) },
-          ], item.id);
-          if (quota.allowed) {
-            try { window.localStorage.setItem(key, "1"); } catch {}
-          } else {
-            setError(quotaErrorMessage(quota, "ویرایش ویدیو"));
+          if (window.localStorage.getItem(successKey) === "1") {
+            setQuotaStates(current => ({ ...current, [item.id]: "allowed" }));
+            continue;
           }
+          const previous = window.localStorage.getItem(stateKey);
+          if (previous === "denied" || previous === "error" || previous === "checking") {
+            const status = previous === "checking" ? "error" : previous;
+            if (previous === "checking") window.localStorage.setItem(stateKey, "error");
+            setQuotaStates(current => ({ ...current, [item.id]: status }));
+            continue;
+          }
+          window.localStorage.setItem(stateKey, "checking");
         } catch {
-          // A transient network failure is retried on the next status refresh.
-        } finally {
-          chargingVideoIds.current.delete(item.id);
+          // Continue with the server-side idempotency key even if local storage is unavailable.
         }
-      }
-      // Charge successful native image jobs once; the count survives WorkManager history pruning.
-      for (const item of result.items) {
-        if (item.operationType !== "ویرایش عکس" || item.state !== "SUCCEEDED" || chargingImageIds.current.has(item.id)) continue;
-        const key = "tusan-image-quota:" + item.id;
-        try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
-        chargingImageIds.current.add(item.id);
+        setQuotaStates(current => ({ ...current, [item.id]: "checking" }));
         try {
-          const quota = await consumeToolUsageBundle("image-manager", [
-            { metricCode: "images", units: Math.max(1, item.processedImages ?? 1) },
-          ], item.id);
+          const metrics = item.operationType === "ویرایش ویدیو"
+            ? [{ metricCode: "files", units: 1 }, { metricCode: "minutes", units: Math.max(1, item.processedMinutes ?? 1) }]
+            : item.operationType === "ویرایش عکس"
+              ? [{ metricCode: "images", units: Math.max(1, item.processedImages ?? 1) }]
+              : item.operationType === "تبدیل PDF به Word"
+                ? [{ metricCode: "files", units: 1 }, { metricCode: "pages", units: Math.max(1, item.processedPages ?? 1) }]
+                : rule.metrics;
+          const quota = await consumeToolUsageBundle(rule.feature, metrics, item.id);
           if (quota.allowed) {
-            try { window.localStorage.setItem(key, "1"); } catch {}
+            try { window.localStorage.setItem(successKey, "1"); window.localStorage.removeItem(stateKey); } catch {}
+            setQuotaStates(current => ({ ...current, [item.id]: "allowed" }));
           } else {
-            setError(quotaErrorMessage(quota, "ویرایش عکس"));
+            try { window.localStorage.setItem(stateKey, "denied"); } catch {}
+            setQuotaStates(current => ({ ...current, [item.id]: "denied" }));
+            setError(quotaErrorMessage(quota, rule.title));
           }
         } catch {
-          // A transient network failure is retried on the next status refresh.
-        } finally {
-          chargingImageIds.current.delete(item.id);
-        }
-      }
-      // Charge successful native PDF-to-Word conversions once, using the durable page count.
-      for (const item of result.items) {
-        if (item.operationType !== "تبدیل PDF به Word" || item.state !== "SUCCEEDED" || chargingPdfToWordIds.current.has(item.id)) continue;
-        const key = "tusan-pdf-to-word-quota:" + item.id;
-        try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
-        chargingPdfToWordIds.current.add(item.id);
-        try {
-          const quota = await consumeToolUsageBundle("pdf-to-word", [
-            { metricCode: "files", units: 1 },
-            { metricCode: "pages", units: Math.max(1, item.processedPages ?? 1) },
-          ], item.id);
-          if (quota.allowed) {
-            try { window.localStorage.setItem(key, "1"); } catch {}
-          } else {
-            setError(quotaErrorMessage(quota, "تبدیل PDF به Word"));
-          }
-        } catch {
-          // A transient network failure is retried on the next status refresh.
-        } finally {
-          chargingPdfToWordIds.current.delete(item.id);
-        }
-      }
-      // Charge successful native Word-to-PDF conversions once.
-      for (const item of result.items) {
-        if (item.operationType !== "تبدیل Word به PDF" || item.state !== "SUCCEEDED" || chargingWordToPdfIds.current.has(item.id)) continue;
-        const key = "tusan-word-to-pdf-quota:" + item.id;
-        try { if (window.localStorage.getItem(key) === "1") continue; } catch {}
-        chargingWordToPdfIds.current.add(item.id);
-        try {
-          const quota = await consumeToolUsageBundle("word-to-pdf", [{ metricCode: "files", units: 1 }], item.id);
-          if (quota.allowed) {
-            try { window.localStorage.setItem(key, "1"); } catch {}
-          } else {
-            setError(quotaErrorMessage(quota, "تبدیل Word به PDF"));
-          }
-        } catch {
-          // A transient network failure is retried on the next status refresh.
-        } finally {
-          chargingWordToPdfIds.current.delete(item.id);
+          try { window.localStorage.setItem(stateKey, "error"); } catch {}
+          setQuotaStates(current => ({ ...current, [item.id]: "error" }));
+          setError("بررسی سهمیه انجام نشد؛ برای تلاش مجدد از دکمه بررسی دوباره استفاده کنید.");
         }
       }
       // Native bridge returns active WorkManager items first, then durable history by last update.
@@ -201,7 +167,15 @@ export default function BackgroundOperationsPanel() {
     }
   }
 
+  async function retryQuota(item: BackgroundOperation) {
+    try { window.localStorage.removeItem("tusan-quota-state:" + item.id); } catch {}
+    setQuotaStates(current => ({ ...current, [item.id]: "checking" }));
+    await refresh(true);
+  }
+
   async function downloadOutput(item: BackgroundOperation) {
+    const metered = ["ویرایش ویدیو", "ویرایش عکس", "تبدیل PDF به Word", "تبدیل Word به PDF"].includes(item.operationType || "");
+    if (metered && quotaStates[item.id] !== "allowed") return;
     if (!item.outputPath) return;
     setBusyId("download-" + item.id);
     try {
@@ -263,8 +237,9 @@ export default function BackgroundOperationsPanel() {
               {item.outputName && <p className="mt-1 break-all text-[11px] text-[var(--text-muted)]">{item.outputName}</p>}
               {(active || item.state === "SUCCEEDED") && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }}/></div>}
               {item.error && <p className="mt-2 text-xs leading-6 text-red-700">{item.error}</p>}
-              {item.outputPath && <p className="mt-2 text-[11px] text-[var(--text-muted)]">فایل خروجی آماده دریافت است.</p>}
-              {item.state === "SUCCEEDED" && item.outputPath && <button type="button" disabled={busyId === "download-" + item.id} onClick={() => void downloadOutput(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{busyId === "download-" + item.id ? "در حال دریافت…" : item.outputName?.toLowerCase().endsWith(".zip") ? "دریافت تصاویر (ZIP)" : item.outputName?.toLowerCase().endsWith(".txt") ? "دریافت متن (TXT)" : item.outputName?.toLowerCase().endsWith(".mp4") ? "ذخیره ویدیو (MP4)" : item.operationType === "ویرایش عکس" ? "دریافت تصاویر (ZIP)" : item.operationType === "تبدیل PDF به Word" ? "دریافت سند Word (DOCX)" : item.operationType === "تبدیل Word به PDF" ? "دریافت فایل PDF" : "دریافت فایل PDF"}</button>}
+              {item.outputPath && <p className="mt-2 text-[11px] text-[var(--text-muted)]">{["ویرایش ویدیو", "ویرایش عکس", "تبدیل PDF به Word", "تبدیل Word به PDF"].includes(item.operationType || "") && quotaStates[item.id] !== "allowed" ? "دریافت خروجی تا تأیید سهمیه غیرفعال است." : "فایل خروجی آماده دریافت است."}</p>}
+              {item.state === "SUCCEEDED" && item.outputPath && ["ویرایش ویدیو", "ویرایش عکس", "تبدیل PDF به Word", "تبدیل Word به PDF"].includes(item.operationType || "") && quotaStates[item.id] !== "allowed" && <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-xs text-amber-700">{quotaStates[item.id] === "checking" || !quotaStates[item.id] ? "در حال بررسی سهمیه…" : quotaStates[item.id] === "denied" ? "سهمیه کافی نیست." : "بررسی سهمیه ناموفق بود."}</span>{(quotaStates[item.id] === "denied" || quotaStates[item.id] === "error") && <button type="button" disabled={refreshing} onClick={() => void retryQuota(item)} className="rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-bold disabled:opacity-50">بررسی دوباره سهمیه</button>}</div>}
+              {item.state === "SUCCEEDED" && item.outputPath && <button type="button" disabled={busyId === "download-" + item.id || (["ویرایش ویدیو", "ویرایش عکس", "تبدیل PDF به Word", "تبدیل Word به PDF"].includes(item.operationType || "") && quotaStates[item.id] !== "allowed")} onClick={() => void downloadOutput(item)} className="mt-2 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><Download size={14}/>{busyId === "download-" + item.id ? "در حال دریافت…" : item.outputName?.toLowerCase().endsWith(".zip") ? "دریافت تصاویر (ZIP)" : item.outputName?.toLowerCase().endsWith(".txt") ? "دریافت متن (TXT)" : item.outputName?.toLowerCase().endsWith(".mp4") ? "ذخیره ویدیو (MP4)" : item.operationType === "ویرایش عکس" ? "دریافت تصاویر (ZIP)" : item.operationType === "تبدیل PDF به Word" ? "دریافت سند Word (DOCX)" : item.operationType === "تبدیل Word به PDF" ? "دریافت فایل PDF" : "دریافت فایل PDF"}</button>}
             </div>
             {active && <button type="button" disabled={busyId === item.id} onClick={() => void cancel(item.id)} className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50">{busyId === item.id ? "در حال لغو…" : "لغو"}</button>}
             {["SUCCEEDED", "FAILED", "CANCELLED"].includes(item.state) && !(item.state === "SUCCEEDED" && item.outputPath) && <button type="button" disabled={busyId === "archive-" + item.id} onClick={() => void archiveOperation(item)} className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-2 text-xs font-bold text-[var(--text-muted)] disabled:opacity-50" aria-label="حذف عملیات از سوابق"><Archive size={13}/>{busyId === "archive-" + item.id ? "در حال حذف…" : "حذف از سوابق"}</button>}
