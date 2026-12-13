@@ -50,7 +50,8 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     try {
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([value], { type: type + ";charset=utf-8" }) });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
-    } catch { setNotice("ساخت یا ذخیره فایل ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); }
+      return true;
+    } catch { setNotice("ساخت یا ذخیره فایل ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); return false; }
   }
   async function saveCalculationResult(name: string, content: string) {
     try {
@@ -120,9 +121,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       if (!invoiceCsvOperationId.current) invoiceCsvOperationId.current = createUsageOperationId();
       const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], invoiceCsvOperationId.current);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
-      invoiceCsvOperationId.current = "";
-      await download("invoice.csv",csv,"text/csv");
-      setNotice("فایل CSV فاکتور آماده شد.");
+      if (await download("invoice.csv",csv,"text/csv")) {
+        invoiceCsvOperationId.current = "";
+        setNotice("فایل CSV فاکتور آماده شد.");
+      }
     } finally { usageActionInFlight.current.delete("invoice-csv"); }
   }
 
@@ -469,7 +471,6 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       setNotice(quotaErrorMessage(quota, "رزومه‌ساز"));
       return false;
     }
-    operationId.current = "";
     return true;
   }
 
@@ -511,6 +512,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       if (!(await consumeResumeQuota(resumePrintOperationId))) return;
       setNotice("");
       setResumeCustomizerOpen(false);
+      resumePrintOperationId.current = "";
       window.setTimeout(() => window.print(), 80);
     } finally { usageActionInFlight.current.delete("resume-print"); }
   }
@@ -549,6 +551,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const blob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
       if (!(await consumeResumeQuota(resumeDocxOperationId))) return;
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob });
+      resumeDocxOperationId.current = "";
       setResumeCustomizerOpen(false);
       setNotice("فایل Word رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } catch {
