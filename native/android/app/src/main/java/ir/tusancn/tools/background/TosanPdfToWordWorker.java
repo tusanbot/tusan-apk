@@ -104,7 +104,7 @@ public class TosanPdfToWordWorker extends Worker {
         // here silently disabled table reconstruction before writeDocx could inspect it.
         return text.replace("\r\n", "\n").replace('\r', '\n')
             .replace('\u064a', '\u06cc').replace('\u0643', '\u06a9')
-            .replace('\u00a0', ' ').replaceAll("[ ]{2,}", "  ").trim();
+            .replace('\u00a0', ' ').trim();
     }
 
     private void writeDocx(File target, List<String> pages, String font, boolean pageBreaks, boolean tables) throws Exception {
