@@ -44,7 +44,16 @@ export async function checkToolFeatureAccess(featureCode: string): Promise<Quota
 
 export type UsageMetricRequest = { metricCode: string; units: number };
 
-export async function consumeToolUsageBundle(featureCode: string, metrics: UsageMetricRequest[], operationId: string): Promise<QuotaResult> {
+/** Generate one stable UUID per user-triggered usage charge. Background jobs should pass their WorkManager UUID. */
+export function createUsageOperationId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+export async function consumeToolUsageBundle(
+  featureCode: string,
+  metrics: UsageMetricRequest[],
+  operationId: string = createUsageOperationId(),
+): Promise<QuotaResult> {
   const supabase = getAppSupabase();
   if (!supabase) return { allowed: false, reason: "service_unavailable" };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
