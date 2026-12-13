@@ -33,8 +33,16 @@ begin
   end if;
 
   if p_operation_id is null or p_feature_code is null or length(p_feature_code) > 120
-     or p_metrics is null or jsonb_typeof(p_metrics) is distinct from 'array'
-     or jsonb_array_length(p_metrics) < 1 or jsonb_array_length(p_metrics) > 8 then
+     or p_metrics is null then
+    return jsonb_build_object('allowed', false, 'reason', 'invalid_usage_request');
+  end if;
+
+  -- Keep type and length checks separate: jsonb_array_length raises on non-arrays.
+  if jsonb_typeof(p_metrics) is distinct from 'array' then
+    return jsonb_build_object('allowed', false, 'reason', 'invalid_usage_request');
+  end if;
+
+  if jsonb_array_length(p_metrics) < 1 or jsonb_array_length(p_metrics) > 8 then
     return jsonb_build_object('allowed', false, 'reason', 'invalid_usage_request');
   end if;
 
