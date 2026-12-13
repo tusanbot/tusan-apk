@@ -32,7 +32,6 @@ export async function consumeToolUsage(featureCode: string, metricCode: string, 
 }
 
 export async function checkToolFeatureAccess(featureCode: string): Promise<QuotaResult> {
-  if (isFreeMediaToolCode(featureCode)) return { allowed: true, tracked: false, reason: "free_tool_exempt", plan_code: "free" };
   const supabase = getAppSupabase();
   if (!supabase) return { allowed: false, reason: "service_unavailable" };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
