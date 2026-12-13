@@ -49,7 +49,7 @@ export async function consumeToolUsageBundle(featureCode: string, metrics: Usage
   if (!supabase) return { allowed: false, reason: "service_unavailable" };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) return { allowed: false, reason: "authentication_required" };
-  if (!operationId || operationId.length > 80) return { allowed: false, reason: "invalid_usage_request" };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId)) return { allowed: false, reason: "invalid_usage_request" };
   if (!Array.isArray(metrics) || metrics.length < 1 || metrics.length > 8 ||
       metrics.some(item => !item.metricCode || !Number.isInteger(item.units) || item.units < 1)) {
     return { allowed: false, reason: "invalid_usage_request" };
