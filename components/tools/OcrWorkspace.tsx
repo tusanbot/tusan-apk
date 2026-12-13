@@ -76,7 +76,9 @@ export default function OcrWorkspace() {
               {metricCode:"pages",units:Math.max(1,operation.processedPages??1)},
             ], operation.id);
             if(!quota.allowed){
-              loadedOutputPath=operation.outputPath;
+              // Keep the operation eligible for a later retry. Marking the output as
+              // loaded here would suppress all subsequent quota checks in this page
+              // session and strand a completed OCR result until the page is remounted.
               setError(quotaErrorMessage(quota,"استخراج متن OCR"));
               setMessage("");
               return;
