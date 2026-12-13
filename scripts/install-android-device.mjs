@@ -26,12 +26,22 @@ let source = await readFile(main, "utf8");
 if (!source.includes("TosanDeviceIdentityPlugin")) {
   if (main.endsWith(".java")) {
     source = source.replace(/(package [^;]+;)/, '$1\nimport ir.tusancn.tools.device.TosanDeviceIdentityPlugin;');
-    source = source.replace(/(class MainActivity extends BridgeActivity\s*\{)/,
-      '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(TosanDeviceIdentityPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
+    if (source.includes("registerPlugin(TosanBackgroundPlugin.class);")) {
+      source = source.replace("registerPlugin(TosanBackgroundPlugin.class);",
+        "registerPlugin(TosanBackgroundPlugin.class);\n        registerPlugin(TosanDeviceIdentityPlugin.class);");
+    } else {
+      source = source.replace(/(class MainActivity extends BridgeActivity\s*\{)/,
+        '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(TosanDeviceIdentityPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
+    }
   } else {
     source = source.replace(/(package [^\n]+)/, '$1\nimport ir.tusancn.tools.device.TosanDeviceIdentityPlugin');
-    source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
-      '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanDeviceIdentityPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
+    if (source.includes("registerPlugin(TosanBackgroundPlugin::class.java)")) {
+      source = source.replace("registerPlugin(TosanBackgroundPlugin::class.java)",
+        "registerPlugin(TosanBackgroundPlugin::class.java)\n        registerPlugin(TosanDeviceIdentityPlugin::class.java)");
+    } else {
+      source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
+        '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanDeviceIdentityPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
+    }
   }
   await writeFile(main, source);
 }
