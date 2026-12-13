@@ -2,21 +2,6 @@
 
 import { getAppSupabase } from "@/lib/supabase/client";
 
-const FREE_MEDIA_TOOL_CODES = new Set([
-  "pdf-to-word", "image-pdf-to-text", "image-manager", "video-manager",
-  "pdf-scan-enhancer", "pdf-merge", "pdf-split", "pdf-compress",
-  "pdf-to-image", "image-to-pdf", "word-to-pdf"
-]);
-
-function isFreeMediaToolCode(featureCode: string) {
-  return FREE_MEDIA_TOOL_CODES.has(featureCode) ||
-    featureCode.startsWith("pdf-to-word.") ||
-    featureCode.startsWith("pdf.") ||
-    featureCode.startsWith("scan.") ||
-    featureCode.startsWith("image.") ||
-    featureCode.startsWith("video.");
-}
-
 export type QuotaResult = {
   allowed: boolean;
   tracked?: boolean;
@@ -33,7 +18,6 @@ export type QuotaResult = {
 };
 
 export async function consumeToolUsage(featureCode: string, metricCode: string, units = 1): Promise<QuotaResult> {
-  if (isFreeMediaToolCode(featureCode)) return { allowed: true, tracked: false, reason: "free_tool_exempt", plan_code: "free" };
   const supabase = getAppSupabase();
   if (!supabase) return { allowed: false, reason: "service_unavailable" };
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
