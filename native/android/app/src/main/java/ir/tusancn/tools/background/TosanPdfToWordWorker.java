@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,21 @@ public class TosanPdfToWordWorker extends Worker {
     private static final long MAX_INPUT = 1024L * 1024 * 1024;
     private static final long MAX_OUTPUT = 100L * 1024 * 1024;
     private static final long MAX_EXTRACTED_TEXT_BYTES = 8L * 1024 * 1024;
+    private static final class BoundedTextWriter extends Writer {
+        private final StringBuilder content = new StringBuilder();
+        private final int maxChars;
+        BoundedTextWriter(int maxChars) { this.maxChars = maxChars; }
+        @Override public void write(char[] buffer, int offset, int length) throws IOException {
+            if (length < 0 || length > maxChars - content.length())
+                throw new IOException("Extracted PDF text exceeds the supported limit");
+            content.append(buffer, offset, length);
+        }
+        @Override public void flush() {}
+        @Override public void close() {}
+        int length() { return content.length(); }
+        @Override public String toString() { return content.toString(); }
+    }
+
     public TosanPdfToWordWorker(@NonNull Context context, @NonNull WorkerParameters params) { super(context, params); }
 
     @NonNull @Override public Result doWork() {
@@ -67,10 +83,18 @@ public class TosanPdfToWordWorker extends Worker {
                 stripper.setLineSeparator("\n");
                 stripper.setWordSeparator(" ");
                 stripper.setShouldSeparateByBeads(false);
+                long extractedTextChars = 0;
                 for (int page = 1; page <= count; page++) {
                     if (isStopped()) return failure("عملیات لغو شد.");
                     stripper.setStartPage(page); stripper.setEndPage(page);
-                    String text = normalize(stripper.getText(pdf));
+                    long remainingChars = MAX_EXTRACTED_TEXT_BYTES - extractedTextChars;
+                    if (remainingChars <= 0) {
+                        return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
+                    }
+                    BoundedTextWriter pageWriter = new BoundedTextWriter((int) remainingChars);
+                    stripper.writeText(pdf, pageWriter);
+                    extractedTextChars += pageWriter.length();
+                    String text = normalize(pageWriter.toString());
                     extractedTextBytes += text.getBytes(StandardCharsets.UTF_8).length;
                     if (extractedTextBytes > MAX_EXTRACTED_TEXT_BYTES) {
                         return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
