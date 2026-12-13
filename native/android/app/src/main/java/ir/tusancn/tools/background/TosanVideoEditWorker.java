@@ -225,7 +225,23 @@ public class TosanVideoEditWorker extends Worker {
                 .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
                 .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
         } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
+            // An interrupt can arrive while the encoder is still active, before the
+            // loop observes isStopped(). Request cancellation and wait for Media3's
+            // terminal callback before fail() releases the staged input and partial.
+            main.post(() -> {
+                Transformer active = transformerRef[0];
+                if (active != null) active.cancel();
+                else finished.countDown();
+            });
+            boolean interrupted = true;
+            while (finished.getCount() > 0) {
+                try {
+                    finished.await(1, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) Thread.currentThread().interrupt();
             return fail("عملیات ویرایش ویدیو متوقف شد.", id, sourcePath, partial);
         } catch (Exception error) {
             return fail("اجرای موتور ویرایش ویدیو با خطا مواجه شد.", id, sourcePath, partial);
