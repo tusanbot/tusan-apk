@@ -313,8 +313,9 @@ public class TosanWordToPdfWorker extends Worker {
                         inRow=false;
                     } else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
                 }
+                if(blocks.size()>MAX_BLOCKS)
+                    throw new Exception("DOCX contains too many content blocks");
             }
-            if(blocks.size()>MAX_BLOCKS) throw new Exception("DOCX contains too many content blocks");
             // Preserve header/footer text even when precise page placement is unavailable.
             List<Block> headerBlocks=readHeaderFooterText(zip,"header");
             List<Block> footerBlocks=readHeaderFooterText(zip,"footer");
