@@ -151,23 +151,58 @@ set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
+  v_device_blocked boolean;
 begin
   if v_user_id is null then
     return jsonb_build_object('allowed', false, 'reason', 'authentication_required');
   end if;
 
   if p_device_fingerprint_hash is null
-     or p_device_fingerprint_hash !~ '^[0-9a-f]{64}$' then
+     or p_device_fingerprint_hash !~ '^[0-9a-f]{64}
+$$;
+
+revoke all on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
+  from public, anon;
+grant execute on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
+  to authenticated;
+
+do $
+declare
+  v_function record;
+begin
+  -- Revoke every public overload, not just one guessed argument signature.
+  -- The device-bound SECURITY DEFINER entry point remains the sole client quota writer.
+  for v_function in
+    select p.oid::pg_catalog.regprocedure as signature
+    from pg_catalog.pg_proc p
+    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('consume_tool_usage', 'consume_tool_usage_bundle_idempotent')
+  loop
+    execute pg_catalog.format(
+      'revoke all on function %s from public, anon, authenticated',
+      v_function.signature
+    );
+  end loop;
+end;
+$;
+ then
     return jsonb_build_object('allowed', false, 'reason', 'invalid_device_identity');
   end if;
 
-  if not exists (
-    select 1
-    from public.app_device_accounts
-    where user_id = v_user_id
-      and device_fingerprint_hash = p_device_fingerprint_hash
-  ) then
+  select d.is_blocked into v_device_blocked
+  from public.app_device_accounts a
+  join public.app_devices d
+    on d.device_fingerprint_hash = a.device_fingerprint_hash
+  where a.user_id = v_user_id
+    and a.device_fingerprint_hash = p_device_fingerprint_hash;
+
+  if not found then
     return jsonb_build_object('allowed', false, 'reason', 'device_not_registered');
+  end if;
+
+  if v_device_blocked then
+    return jsonb_build_object('allowed', false, 'reason', 'device_blocked');
   end if;
 
   return public.consume_tool_usage_bundle_idempotent(
