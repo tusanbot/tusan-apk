@@ -74,7 +74,7 @@ export default function OcrWorkspace() {
             const quota=await consumeToolUsageBundle("image-pdf-to-text",[
               {metricCode:"files",units:1},
               {metricCode:"pages",units:Math.max(1,operation.processedPages??1)},
-            ]);
+            ], operation.id);
             if(!quota.allowed){
               loadedOutputPath=operation.outputPath;
               setError(quotaErrorMessage(quota,"استخراج متن OCR"));
