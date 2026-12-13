@@ -99,9 +99,12 @@ public class TosanPdfToWordWorker extends Worker {
 
     private static String normalize(String text) {
         if (text == null) return "";
+        // Preserve horizontal spacing: the optional table heuristic below relies on
+        // repeated spaces or tab separators to distinguish columns. Collapsing them
+        // here silently disabled table reconstruction before writeDocx could inspect it.
         return text.replace("\r\n", "\n").replace('\r', '\n')
             .replace('\u064a', '\u06cc').replace('\u0643', '\u06a9')
-            .replaceAll("[\\t\\u00a0]+", " ").replaceAll("(?m)[ ]{2,}", " ").trim();
+            .replace('\u00a0', ' ').replaceAll("[ ]{2,}", "  ").trim();
     }
 
     private void writeDocx(File target, List<String> pages, String font, boolean pageBreaks, boolean tables) throws Exception {
