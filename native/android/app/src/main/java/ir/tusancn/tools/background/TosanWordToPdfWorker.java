@@ -212,8 +212,10 @@ public class TosanWordToPdfWorker extends Worker {
                 XmlPullParser rel=Xml.newPullParser(); rel.setInput(zip.getInputStream(relEntry),"UTF-8");
                 for(int event=rel.getEventType();event!=XmlPullParser.END_DOCUMENT;event=rel.next()) {
                     if(event==XmlPullParser.START_TAG&&"Relationship".equals(rel.getName())) {
+                        if(relations.size()>=1000) throw new Exception("DOCX has too many relationships");
                         String id=rel.getAttributeValue(null,"Id"), target=rel.getAttributeValue(null,"Target");
-                        if(id!=null&&target!=null&&!target.contains("..")) relations.put(id,"word/"+target.replace("\\","/"));
+                        if(id!=null&&target!=null&&id.length()<=128&&target.length()<=2048&&!target.contains(".."))
+                            relations.put(id,"word/"+target.replace("\\","/"));
                     }
                 }
             }
@@ -336,11 +338,21 @@ public class TosanWordToPdfWorker extends Worker {
             if(!name.matches("word/"+partType+"[0-9]+\\.xml"))continue;
             XmlPullParser parser=Xml.newPullParser(); parser.setInput(zip.getInputStream(entry),"UTF-8");
             StringBuilder paragraph=new StringBuilder();
+            int totalChars=0;
             for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()){
-                if(event==XmlPullParser.START_TAG&&"t".equals(parser.getName()))paragraph.append(parser.nextText());
-                else if(event==XmlPullParser.END_TAG&&"p".equals(parser.getName())){
+                if(event==XmlPullParser.START_TAG&&"t".equals(parser.getName())){
+                    String value=parser.nextText();
+                    if(value.length()>MAX_PARAGRAPH_CHARS-paragraph.length())
+                        throw new Exception("DOCX header/footer paragraph exceeds the supported limit");
+                    paragraph.append(value);
+                } else if(event==XmlPullParser.END_TAG&&"p".equals(parser.getName())){
                     String value=paragraph.toString().trim();
-                    if(!value.isEmpty())result.add(new Block((partType.equals("header")?"سربرگ: ":"پاصفحه: ")+value,9,false,false,Layout.Alignment.ALIGN_NORMAL));
+                    if(!value.isEmpty()){
+                        totalChars+=value.length();
+                        if(totalChars>MAX_DOCUMENT_TEXT_CHARS||result.size()>=MAX_BLOCKS)
+                            throw new Exception("DOCX header/footer content exceeds the supported limit");
+                        result.add(new Block((partType.equals("header")?"سربرگ: ":"پاصفحه: ")+value,9,false,false,Layout.Alignment.ALIGN_NORMAL));
+                    }
                     paragraph.setLength(0);
                 }
             }
