@@ -184,24 +184,3 @@ revoke all on function public.consume_tool_usage_bundle_device_bound(text, jsonb
   from public, anon;
 grant execute on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
   to authenticated;
-
-do $revoke_legacy$
-declare
-  v_function record;
-begin
-  -- Revoke every public overload, not just one guessed argument signature.
-  -- The device-bound SECURITY DEFINER entry point remains the sole client quota writer.
-  for v_function in
-    select p.oid::pg_catalog.regprocedure as signature
-    from pg_catalog.pg_proc p
-    join pg_catalog.pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and p.proname in ('consume_tool_usage', 'consume_tool_usage_bundle_idempotent')
-  loop
-    execute pg_catalog.format(
-      'revoke all on function %s from public, anon, authenticated',
-      v_function.signature
-    );
-  end loop;
-end;
-$revoke_legacy$;
