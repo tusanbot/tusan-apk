@@ -39,6 +39,11 @@ public class TosanWordToPdfWorker extends Worker {
     private static final long MAX_INPUT = 100L * 1024 * 1024;
     private static final long MAX_UNCOMPRESSED = 200L * 1024 * 1024;
     private static final long MAX_OUTPUT = 100L * 1024 * 1024;
+    private static final int MAX_DOCUMENT_TEXT_CHARS = 8 * 1024 * 1024;
+    private static final int MAX_PARAGRAPH_CHARS = 250_000;
+    private static final int MAX_BLOCKS = 50_000;
+    private static final int MAX_TABLE_COLUMNS = 32;
+    private static final int MAX_TABLE_CELL_CHARS = 100_000;
     private static final int PAGE_W = 1240, PAGE_H = 1754, MARGIN = 90;
     private static final String REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -195,8 +200,11 @@ public class TosanWordToPdfWorker extends Worker {
             while(all.hasMoreElements()) {
                 ZipEntry e=all.nextElement(); entries++;
                 if(entries>5000) throw new Exception("Too many DOCX entries");
-                long size=e.getSize(); if(size>0) expanded+=size;
-                if(expanded>MAX_UNCOMPRESSED) throw new Exception("DOCX expands beyond allowed size");
+                long size=e.getSize();
+                if(size>0) {
+                    if(size>MAX_UNCOMPRESSED-expanded) throw new Exception("DOCX expands beyond allowed size");
+                    expanded+=size;
+                }
             }
             Map<String,String> relations=new HashMap<>();
             ZipEntry relEntry=zip.getEntry("word/_rels/document.xml.rels");
@@ -215,6 +223,7 @@ public class TosanWordToPdfWorker extends Worker {
             StringBuilder text=new StringBuilder(), cellText=new StringBuilder();
             List<String> rowCells=new ArrayList<>();
             int size=11; String fontFamily="sans-serif"; Layout.Alignment align=Layout.Alignment.ALIGN_NORMAL;
+            int totalTextChars=0;
             boolean bold=false,italic=false,inTable=false,inRow=false; int tableDepth=0;
             for(int event=parser.getEventType();event!=XmlPullParser.END_DOCUMENT;event=parser.next()) {
                 if(event==XmlPullParser.START_TAG) {
@@ -233,26 +242,71 @@ public class TosanWordToPdfWorker extends Worker {
                         String v=parser.getAttributeValue(WORD_NS,"val"); try{size=Math.max(8,Math.min(26,Integer.parseInt(v)/2));}catch(Exception ignored){}
                     } else if("b".equals(name)) bold=true;
                     else if("i".equals(name)) italic=true;
-                    else if("t".equals(name)) text.append(parser.nextText());
-                    else if("tab".equals(name)) text.append("    ");
+                    else if("t".equals(name)) {
+                        String value=parser.nextText();
+                        if(value.length()>MAX_PARAGRAPH_CHARS-text.length())
+                            throw new Exception("DOCX paragraph text exceeds the supported limit");
+                        text.append(value);
+                    }
+                    else if("tab".equals(name)) {
+                        if(text.length()>MAX_PARAGRAPH_CHARS-4)
+                            throw new Exception("DOCX paragraph text exceeds the supported limit");
+                        text.append("    ");
+                    }
                     else if("br".equals(name)) {
                         String type=parser.getAttributeValue(WORD_NS,"type");
-                        if("page".equals(type)) { if(text.length()>0) blocks.add(new Block(text.toString(),size,bold,italic,align)); blocks.add(Block.pageBreak()); text.setLength(0); }
-                        else text.append("\n");
+                        if("page".equals(type)) {
+                            if(text.length()>0) blocks.add(new Block(text.toString(),size,bold,italic,align));
+                            blocks.add(Block.pageBreak()); text.setLength(0);
+                        } else {
+                            if(text.length()>=MAX_PARAGRAPH_CHARS)
+                                throw new Exception("DOCX paragraph text exceeds the supported limit");
+                            text.append("\n");
+                        }
                     } else if("blip".equals(name)) {
                         String rid=parser.getAttributeValue(REL_NS,"embed");
                         String target=relations.get(rid);
-                        if(target!=null) { if(target.startsWith("/")) target=target.substring(1); else if(!target.startsWith("word/")) target="word/"+target; if(zip.getEntry(target)!=null) { if(inTable) text.append("[تصویر]"); else { String before=text.toString().trim(); if(!before.isEmpty()) { Block paragraph=new Block(before,size,bold,italic,align); paragraph.fontFamily=fontFamily; blocks.add(paragraph); } text.setLength(0); blocks.add(new Block(target)); } } }
+                        if(target!=null) {
+                            if(target.startsWith("/")) target=target.substring(1);
+                            else if(!target.startsWith("word/")) target="word/"+target;
+                            if(zip.getEntry(target)!=null) {
+                                if(inTable) {
+                                    if(text.length()>MAX_PARAGRAPH_CHARS-6)
+                                        throw new Exception("DOCX paragraph text exceeds the supported limit");
+                                    text.append("[تصویر]");
+                                } else {
+                                    String before=text.toString().trim();
+                                    if(!before.isEmpty()) {
+                                        Block paragraph=new Block(before,size,bold,italic,align);
+                                        paragraph.fontFamily=fontFamily; blocks.add(paragraph);
+                                    }
+                                    text.setLength(0); blocks.add(new Block(target));
+                                }
+                            }
+                        }
                     } else if("pageBreakBefore".equals(name)) blocks.add(Block.pageBreak());
                 } else if(event==XmlPullParser.END_TAG) {
                     String name=parser.getName();
                     if("p".equals(name)) {
                         String value=text.toString().trim();
                         if(!value.isEmpty()) {
-                            if(inTable) { if(cellText.length()>0) cellText.append("\n"); cellText.append(value); }
-                            else { Block paragraph=new Block(value,size,bold,italic,align); paragraph.fontFamily=fontFamily; blocks.add(paragraph); }
+                            totalTextChars+=value.length();
+                            if(totalTextChars>MAX_DOCUMENT_TEXT_CHARS)
+                                throw new Exception("DOCX text exceeds the supported document limit");
+                            if(inTable) {
+                                int separator=cellText.length()>0?1:0;
+                                if(value.length()>MAX_TABLE_CELL_CHARS-cellText.length()-separator)
+                                    throw new Exception("DOCX table cell text exceeds the supported limit");
+                                if(separator>0) cellText.append("\n");
+                                cellText.append(value);
+                            } else {
+                                Block paragraph=new Block(value,size,bold,italic,align);
+                                paragraph.fontFamily=fontFamily; blocks.add(paragraph);
+                            }
                         }
                     } else if("tc".equals(name)&&tableDepth==1) {
+                        if(rowCells.size()>=MAX_TABLE_COLUMNS)
+                            throw new Exception("DOCX table has too many columns");
                         rowCells.add(cellText.toString().trim());
                     } else if("tr".equals(name)&&tableDepth==1&&inRow) {
                         if(!rowCells.isEmpty()) blocks.add(new Block(rowCells));
@@ -260,11 +314,13 @@ public class TosanWordToPdfWorker extends Worker {
                     } else if("tbl".equals(name)){tableDepth=Math.max(0,tableDepth-1);if(tableDepth==0)inTable=false;}
                 }
             }
+            if(blocks.size()>MAX_BLOCKS) throw new Exception("DOCX contains too many content blocks");
             // Preserve header/footer text even when precise page placement is unavailable.
             List<Block> headerBlocks=readHeaderFooterText(zip,"header");
             List<Block> footerBlocks=readHeaderFooterText(zip,"footer");
             blocks.addAll(0,headerBlocks);
             blocks.addAll(footerBlocks);
+            if(blocks.size()>MAX_BLOCKS) throw new Exception("DOCX contains too many content blocks");
             // Decode image references later using the archive-relative path.
             for(Block b:blocks) if(b.imagePath!=null) b.imagePath=source.getAbsolutePath()+"#"+b.imagePath;
         }
