@@ -69,19 +69,12 @@ begin
     pg_catalog.hashtextextended(v_user_id::text, 1)
   );
 
-  insert into public.app_devices (
-    device_fingerprint_hash, platform, first_seen_at, last_seen_at
-  ) values (
-    p_device_fingerprint_hash, p_platform, now(), now()
-  )
-  on conflict (device_fingerprint_hash) do nothing;
-
   select * into v_device
   from public.app_devices
   where device_fingerprint_hash = p_device_fingerprint_hash
   for update;
 
-  if v_device.is_blocked then
+  if found and v_device.is_blocked then
     return jsonb_build_object('ok', false, 'reason', 'device_blocked');
   end if;
 
@@ -108,6 +101,14 @@ begin
   ) and v_user_devices >= v_max_devices_per_account then
     return jsonb_build_object('ok', false, 'reason', 'account_device_limit');
   end if;
+
+  -- Do not create orphan device rows for rejected registrations.
+  insert into public.app_devices (
+    device_fingerprint_hash, platform, first_seen_at, last_seen_at
+  ) values (
+    p_device_fingerprint_hash, p_platform, now(), now()
+  )
+  on conflict (device_fingerprint_hash) do nothing;
 
   insert into public.app_device_accounts (
     device_fingerprint_hash, user_id, first_seen_at, last_seen_at
