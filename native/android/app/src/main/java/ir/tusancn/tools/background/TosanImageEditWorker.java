@@ -138,7 +138,8 @@ public class TosanImageEditWorker extends Worker {
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
         Bitmap source = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
         if (source == null) throw new IOException("Decode failed");
-        Bitmap oriented = null, cropped = null, resized = null;
+        Bitmap oriented = null, cropped = null, resized = null, working = null;
+        boolean handedOff = false;
         try {
             Matrix matrix = new Matrix();
             matrix.postRotate(rotation);
@@ -153,27 +154,31 @@ public class TosanImageEditWorker extends Worker {
             int outW = Math.max(1, Math.round(cropped.getWidth() * scale));
             int outH = Math.max(1, Math.round(cropped.getHeight() * scale));
             resized = Bitmap.createScaledBitmap(cropped, outW, outH, true);
-            Bitmap mutable = resized.copy(Bitmap.Config.ARGB_8888, true);
-            Canvas canvas = new Canvas(mutable);
+            working = resized.copy(Bitmap.Config.ARGB_8888, true);
+            Canvas canvas = new Canvas(working);
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             paint.setColorFilter(filterFor(filter));
             if (!"none".equals(filter)) {
-                Bitmap filtered = Bitmap.createBitmap(mutable.getWidth(), mutable.getHeight(), Bitmap.Config.ARGB_8888);
-                new Canvas(filtered).drawBitmap(mutable, 0, 0, paint);
-                mutable.recycle(); mutable = filtered; canvas = new Canvas(mutable);
+                Bitmap filtered = Bitmap.createBitmap(working.getWidth(), working.getHeight(), Bitmap.Config.ARGB_8888);
+                new Canvas(filtered).drawBitmap(working, 0, 0, paint);
+                working.recycle();
+                working = filtered;
+                canvas = new Canvas(working);
             }
             if (watermark != null && !watermark.trim().isEmpty()) {
-                float size = Math.max(14f, mutable.getWidth() * textScale / 100f);
+                float size = Math.max(14f, working.getWidth() * textScale / 100f);
                 Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 textPaint.setTextAlign(Paint.Align.CENTER); textPaint.setTextSize(size);
                 textPaint.setFakeBoldText(true); textPaint.setColor(Color.WHITE);
                 try { textPaint.setColor(Color.parseColor(color)); } catch (Exception ignored) {}
                 textPaint.setShadowLayer(Math.max(2f, size / 16f), 0, 1, Color.BLACK);
-                canvas.drawText(watermark.trim(), mutable.getWidth() * tx,
-                    mutable.getHeight() * ty, textPaint);
+                canvas.drawText(watermark.trim(), working.getWidth() * tx,
+                    working.getHeight() * ty, textPaint);
             }
-            return mutable;
+            handedOff = true;
+            return working;
         } finally {
+            if (!handedOff && working != null && !working.isRecycled()) working.recycle();
             if (source != null && !source.isRecycled()) source.recycle();
             if (oriented != null && oriented != source && !oriented.isRecycled()) oriented.recycle();
             if (cropped != null && cropped != oriented && cropped != source && !cropped.isRecycled()) cropped.recycle();
