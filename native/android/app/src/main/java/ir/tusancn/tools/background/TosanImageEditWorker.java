@@ -85,13 +85,13 @@ public class TosanImageEditWorker extends Worker {
                     if (isStopped()) throw new IOException("cancelled");
                     Bitmap bitmap = edit(inputs[i], rotation, flipH, flipV, cropX, cropY, cropW, cropH,
                         outputWidth, filter, watermark, watermarkColor, textX, textY, textSize);
-                    if ("jpg".equals(format) && bitmap.hasAlpha()) {
-                        Bitmap opaque = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
-                        Canvas background = new Canvas(opaque); background.drawColor(Color.WHITE);
-                        background.drawBitmap(bitmap, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
-                        bitmap.recycle(); bitmap = opaque;
-                    }
                     try {
+                        if ("jpg".equals(format) && bitmap.hasAlpha()) {
+                            Bitmap opaque = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+                            Canvas background = new Canvas(opaque); background.drawColor(Color.WHITE);
+                            background.drawBitmap(bitmap, 0, 0, new Paint(Paint.FILTER_BITMAP_FLAG));
+                            bitmap.recycle(); bitmap = opaque;
+                        }
                         String base = inputs[i].getName();
                         int dot = base.lastIndexOf('.');
                         if (dot > 0) base = base.substring(0, dot);
