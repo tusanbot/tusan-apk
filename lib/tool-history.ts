@@ -277,7 +277,6 @@ async function blobToBase64(blob: Blob) {
 export async function saveOutputFile(input: SaveHistoryInput) {
   const fileName = timestampedName(input.fileName, input.toolTitle);
   const blob = input.blob;
-  const history = await saveToolHistory({ ...input, fileName }).catch(() => ({ id: "", cloud: false }));
   const { Capacitor } = await import("@capacitor/core");
   if (Capacitor.isNativePlatform()) {
     const { Filesystem, Directory } = await import("@capacitor/filesystem");
@@ -287,6 +286,9 @@ export async function saveOutputFile(input: SaveHistoryInput) {
       directory: Directory.Documents,
       recursive: true,
     });
+    // Record history only after the actual device-file write succeeds. This avoids
+    // leaving a phantom history entry when storage is full or SAF/filesystem fails.
+    const history = await saveToolHistory({ ...input, fileName }).catch(() => ({ id: "", cloud: false }));
     if (input.openAfterSave === true) {
       try {
         const { Share } = await import("@capacitor/share");
@@ -312,6 +314,8 @@ export async function saveOutputFile(input: SaveHistoryInput) {
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+  // A browser download has been handed to the browser before adding its history row.
+  const history = await saveToolHistory({ ...input, fileName }).catch(() => ({ id: "", cloud: false }));
   const result = { fileName, location: "پوشه دانلود مرورگر", message: "دانلود فایل آغاز شد.", historyId: history.id, cloud: history.cloud };
   window.dispatchEvent(new CustomEvent("tusan:file-saved", { detail: result }));
   return result;
