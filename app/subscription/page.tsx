@@ -143,9 +143,18 @@ export default function SubscriptionPage() {
         setBazaarStatus(status);
       }
       if (!status.connected) throw new Error(status.error || "ارتباط با کافه‌بازار برقرار نشد.");
-      const purchases = await restoreBazaarSubscriptions();
+      const allPurchases = await restoreBazaarSubscriptions();
+      const tosanProductIds = new Set([
+        "tosan_plus_1m",
+        "tosan_plus_3m",
+        "tosan_plus_6m",
+        "tosan_plus_12m",
+      ]);
+      // Poolakey returns every subscription owned by the Bazaar account. Only
+      // reconcile Tosan Plus SKUs; unrelated apps must not abort restoration.
+      const purchases = allPurchases.filter(receipt => tosanProductIds.has(receipt.productId));
       if (!purchases.length) {
-        setPaymentNotice("خرید اشتراک فعالی در حساب کافه‌بازار پیدا نشد.");
+        setPaymentNotice("خرید اشتراک توسن پلاس در حساب کافه‌بازار پیدا نشد.");
         return;
       }
       let verifiedCount = 0;

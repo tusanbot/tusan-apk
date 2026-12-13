@@ -341,7 +341,16 @@ async function verifyReceipt(userId: string, body: Json) {
   const orderResponse = await admin(`subscription_orders?${orderQuery}`);
   if (!orderResponse.ok) throw new Error("Could not load Bazaar order");
   const order = (await orderResponse.json())?.[0];
-  if (!order) return json({ error: "سفارش متناظر با این رسید پیدا نشد." }, 404);
+  // Restore queries can include a valid Tosan subscription bought while the
+  // user was signed into a different Tosan account. Return a structured
+  // non-match so the client can continue checking other owned subscriptions.
+  if (!order) {
+    return json({
+      ok: false,
+      reason: "purchase_not_found",
+      error: "سفارش متناظر با این رسید برای حساب کاربری فعلی پیدا نشد.",
+    });
+  }
 
   if (order.metadata?.bazaar_product_id !== signed.productId) {
     return json({ error: "محصول رسید با سفارش ثبت‌شده مطابقت ندارد." }, 400);
