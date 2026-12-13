@@ -192,12 +192,20 @@ public class TosanVideoEditWorker extends Worker {
                 });
             }
             if (cancellationRequested || isStopped()) {
-                boolean cancellationCompleted = false;
-                try { cancellationCompleted = finished.await(15, TimeUnit.SECONDS); }
-                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
-                // If Media3 does not acknowledge cancellation, leave the partial file
-                // for age-based orphan cleanup instead of deleting a file it may own.
-                return fail("عملیات ویرایش ویدیو لغو شد.", id, sourcePath, partial, cancellationCompleted);
+                // Do not return while Media3 may still be reading the staged source or
+                // writing the partial output. WorkManager can interrupt a Worker during
+                // cancellation, so absorb interrupts until the Transformer listener
+                // confirms that its encoder has actually stopped.
+                boolean interrupted = false;
+                while (finished.getCount() > 0) {
+                    try {
+                        finished.await(1, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                        interrupted = true;
+                    }
+                }
+                if (interrupted) Thread.currentThread().interrupt();
+                return fail("عملیات ویرایش ویدیو لغو شد.", id, sourcePath, partial);
             }
             if (failure.get() != null) {
                 String detail = failure.get().getMessage();
