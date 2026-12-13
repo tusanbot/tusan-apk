@@ -64,6 +64,9 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended(p_device_fingerprint_hash, 0)
   );
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_user_id::text, 1)
+  );
 
   insert into public.app_devices (
     device_fingerprint_hash, platform, first_seen_at, last_seen_at
@@ -128,3 +131,61 @@ comment on table public.app_devices is
   'Server-side registry of hashed app installation/device fingerprints. Raw Android identifiers must never be stored.';
 comment on table public.app_device_accounts is
   'Associates authenticated accounts with registered device fingerprints to limit repeated free-account creation.';
+
+
+-- Device-bound quota entry point. The legacy RPCs are no longer directly
+-- executable by clients; this SECURITY DEFINER wrapper verifies the authenticated
+-- user/device association before delegating to the idempotent quota transaction.
+create or replace function public.consume_tool_usage_bundle_device_bound(
+  p_feature_code text,
+  p_metrics jsonb,
+  p_operation_id uuid,
+  p_device_fingerprint_hash text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then
+    return jsonb_build_object('allowed', false, 'reason', 'authentication_required');
+  end if;
+
+  if p_device_fingerprint_hash is null
+     or p_device_fingerprint_hash !~ '^[0-9a-f]{64}$' then
+    return jsonb_build_object('allowed', false, 'reason', 'invalid_device_identity');
+  end if;
+
+  if not exists (
+    select 1
+    from public.app_device_accounts
+    where user_id = v_user_id
+      and device_fingerprint_hash = p_device_fingerprint_hash
+  ) then
+    return jsonb_build_object('allowed', false, 'reason', 'device_not_registered');
+  end if;
+
+  return public.consume_tool_usage_bundle_idempotent(
+    p_feature_code, p_metrics, p_operation_id
+  );
+end;
+$$;
+
+revoke all on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
+  from public, anon;
+grant execute on function public.consume_tool_usage_bundle_device_bound(text, jsonb, uuid, text)
+  to authenticated;
+
+do $$
+begin
+  if pg_catalog.to_regprocedure('public.consume_tool_usage_bundle_idempotent(text,jsonb,uuid)') is not null then
+    execute 'revoke all on function public.consume_tool_usage_bundle_idempotent(text, jsonb, uuid) from public, anon, authenticated';
+  end if;
+  if pg_catalog.to_regprocedure('public.consume_tool_usage(text,text,integer)') is not null then
+    execute 'revoke all on function public.consume_tool_usage(text, text, integer) from public, anon, authenticated';
+  end if;
+end;
+$$;
