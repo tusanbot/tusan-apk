@@ -246,9 +246,11 @@ public final class TosanOperationStore {
             JSONObject record = new JSONObject(value);
             String state = record.optString("state", "");
             if (!("SUCCEEDED".equals(state) || "FAILED".equals(state) || "CANCELLED".equals(state))) return false;
+            // Remove staged inputs while the operation record still exists; cleanupInputs
+            // reads inputPaths from that record. Removing the record first would leak them.
+            cleanupInputs(context, id);
             prefs.edit().putLong(DISMISSED_PREFIX + id, System.currentTimeMillis()).remove(PREFIX + id).commit();
             trimDismissed(prefs);
-            cleanupInputs(context, id);
             return true;
         } catch (Exception ignored) { return false; }
     }
