@@ -79,6 +79,9 @@ jobs:
           BAZAAR_RSA_PUBLIC_KEY: ${{ vars.BAZAAR_RSA_PUBLIC_KEY }}
         run: node scripts/install-android-background.mjs
 
+      - name: Install native device identity bridge
+        run: node scripts/install-android-device.mjs
+
       - name: Sync bundled web assets
         run: npx cap sync android
 
