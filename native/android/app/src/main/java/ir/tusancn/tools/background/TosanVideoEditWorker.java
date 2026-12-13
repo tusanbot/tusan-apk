@@ -168,9 +168,18 @@ public class TosanVideoEditWorker extends Worker {
             });
 
             ProgressHolder holder = new ProgressHolder();
+            boolean cancellationRequested = false;
             while (!finished.await(500, TimeUnit.MILLISECONDS)) {
                 if (isStopped()) {
-                    main.post(() -> { if (transformerRef[0] != null) transformerRef[0].cancel(); });
+                    cancellationRequested = true;
+                    // Cancel on the main thread, then wait for Media3's listener before
+                    // touching the output file. Otherwise the encoder may keep writing
+                    // to a partial file after the Worker has already returned.
+                    main.post(() -> {
+                        Transformer active = transformerRef[0];
+                        if (active != null) active.cancel();
+                        else finished.countDown();
+                    });
                     break;
                 }
                 main.post(() -> {
@@ -182,7 +191,14 @@ public class TosanVideoEditWorker extends Worker {
                     } catch (RuntimeException ignored) {}
                 });
             }
-            if (isStopped()) return fail("عملیات ویرایش ویدیو لغو شد.", id, sourcePath, partial);
+            if (cancellationRequested || isStopped()) {
+                boolean cancellationCompleted = false;
+                try { cancellationCompleted = finished.await(15, TimeUnit.SECONDS); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                // If Media3 does not acknowledge cancellation, leave the partial file
+                // for age-based orphan cleanup instead of deleting a file it may own.
+                return fail("عملیات ویرایش ویدیو لغو شد.", id, sourcePath, partial, cancellationCompleted);
+            }
             if (failure.get() != null) {
                 String detail = failure.get().getMessage();
                 return fail("پردازش ویدیو ناموفق بود: " + (detail == null ? "قالب یا کدک ورودی پشتیبانی نمی‌شود." : detail), id, sourcePath, partial);
@@ -209,10 +225,14 @@ public class TosanVideoEditWorker extends Worker {
     }
 
     private Result fail(String message, String id, String sourcePath, File partial) {
-        if (partial != null && partial.exists()) partial.delete();
+        return fail(message, id, sourcePath, partial, true);
+    }
+
+    private Result fail(String message, String id, String sourcePath, File partial, boolean cleanupPartialFile) {
+        if (cleanupPartialFile && partial != null && partial.exists()) partial.delete();
         TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED",
             0, message, null, null, "ویرایش ویدیو");
-        TosanOperationStore.cleanupPartial(getApplicationContext(), id);
+        if (cleanupPartialFile) TosanOperationStore.cleanupPartial(getApplicationContext(), id);
         TosanOperationStore.deleteStagedInput(getApplicationContext(), sourcePath);
         return Result.failure(new Data.Builder().putString("error", message).build());
     }
