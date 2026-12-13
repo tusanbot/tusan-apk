@@ -41,6 +41,11 @@ type Lesson = Record<string, string>;
 
 function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry; embedded?: boolean }) {
   const [notice, setNotice] = useState("");
+  const invoicePrintOperationId = useRef("");
+  const invoiceCsvOperationId = useRef("");
+  const resumePrintOperationId = useRef("");
+  const resumeDocxOperationId = useRef("");
+  const usageActionInFlight = useRef(new Set<string>());
   async function download(name: string, value: string, type = "text/plain") {
     try {
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([value], { type: type + ";charset=utf-8" }) });
@@ -95,19 +100,30 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     return true;
   }
   async function printInvoice() {
-    if (!validateInvoice()) return;
-    const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }]);
-    if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
-    print();
+    if (!validateInvoice() || usageActionInFlight.current.has("invoice-print")) return;
+    usageActionInFlight.current.add("invoice-print");
+    try {
+      if (!invoicePrintOperationId.current) invoicePrintOperationId.current = createUsageOperationId();
+      const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], invoicePrintOperationId.current);
+      if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
+      invoicePrintOperationId.current = "";
+      print();
+    } finally { usageActionInFlight.current.delete("invoice-print"); }
   }
   async function exportInvoiceCsv() {
-    if (!validateInvoice()) return;
-    const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }]);
-    if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
-    const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
-    const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDate],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
-    download("invoice.csv","\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"),"text/csv");
-    setNotice("فایل CSV فاکتور آماده شد.");
+    if (!validateInvoice() || usageActionInFlight.current.has("invoice-csv")) return;
+    usageActionInFlight.current.add("invoice-csv");
+    try {
+      const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
+      const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDate],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
+      const csv = "\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n");
+      if (!invoiceCsvOperationId.current) invoiceCsvOperationId.current = createUsageOperationId();
+      const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], invoiceCsvOperationId.current);
+      if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
+      invoiceCsvOperationId.current = "";
+      await download("invoice.csv",csv,"text/csv");
+      setNotice("فایل CSV فاکتور آماده شد.");
+    } finally { usageActionInFlight.current.delete("invoice-csv"); }
   }
 
   const [fullName, setFullName] = useState("");
@@ -446,12 +462,14 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     return true;
   }
 
-  async function consumeResumeQuota() {
-    const quota = await consumeToolUsageBundle("resume-builder", [{ metricCode: "resumes", units: 1 }]);
+  async function consumeResumeQuota(operationId: React.MutableRefObject<string>) {
+    if (!operationId.current) operationId.current = createUsageOperationId();
+    const quota = await consumeToolUsageBundle("resume-builder", [{ metricCode: "resumes", units: 1 }], operationId.current);
     if (!quota.allowed) {
       setNotice(quotaErrorMessage(quota, "رزومه‌ساز"));
       return false;
     }
+    operationId.current = "";
     return true;
   }
 
@@ -487,15 +505,19 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   }
 
   async function printResume() {
-    if (!validateResume() || !canExportSelectedResumeStyle()) return;
-    if (!(await consumeResumeQuota())) return;
-    setNotice("");
-    setResumeCustomizerOpen(false);
-    window.setTimeout(() => window.print(), 80);
+    if (!validateResume() || !canExportSelectedResumeStyle() || usageActionInFlight.current.has("resume-print")) return;
+    usageActionInFlight.current.add("resume-print");
+    try {
+      if (!(await consumeResumeQuota(resumePrintOperationId))) return;
+      setNotice("");
+      setResumeCustomizerOpen(false);
+      window.setTimeout(() => window.print(), 80);
+    } finally { usageActionInFlight.current.delete("resume-print"); }
   }
 
   async function exportResumeDocx() {
-    if (!validateResume() || !canExportSelectedResumeStyle()) return;
+    if (!validateResume() || !canExportSelectedResumeStyle() || usageActionInFlight.current.has("resume-docx")) return;
+    usageActionInFlight.current.add("resume-docx");
     try {
       const { Document, Packer, Paragraph, HeadingLevel, ImageRun } = await import("docx");
       const sectionRows: [string, string][] = [
@@ -525,13 +547,13 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
         ] : [])
       ];
       const blob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
-      if (!(await consumeResumeQuota())) return;
+      if (!(await consumeResumeQuota(resumeDocxOperationId))) return;
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob });
       setResumeCustomizerOpen(false);
       setNotice("فایل Word رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } catch {
       setNotice("ساخت فایل Word ناموفق بود؛ دوباره تلاش کنید.");
-    }
+    } finally { usageActionInFlight.current.delete("resume-docx"); }
   }
 
   function updateResumeLevel(setter: (value: React.SetStateAction<ResumeLevel[]>) => void, id: number, patch: Partial<ResumeLevel>) {
