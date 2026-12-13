@@ -33,6 +33,12 @@ export default function BackgroundOperationsPanel() {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [quotaStates, setQuotaStates] = useState<Record<string, "checking" | "allowed" | "denied" | "error">>({});
+  const quotaStatesRef = useRef<Record<string, "checking" | "allowed" | "denied" | "error">>({});
+  const setQuotaStatus = (id: string, status?: "checking" | "allowed" | "denied" | "error") => {
+    if (status) quotaStatesRef.current[id] = status;
+    else delete quotaStatesRef.current[id];
+    setQuotaStates(current => { const next = { ...current }; if (status) next[id] = status; else delete next[id]; return next; });
+  };
   const refreshInFlight = useRef(false);
 
   const refresh = useCallback(async (quiet = false) => {
@@ -62,23 +68,25 @@ export default function BackgroundOperationsPanel() {
         if (!rule || item.state !== "SUCCEEDED") continue;
         const successKey = rule.key + item.id;
         const stateKey = "tusan-quota-state:" + item.id;
+        const inMemory = quotaStatesRef.current[item.id];
+        if (inMemory === "allowed" || inMemory === "denied" || inMemory === "error") continue;
         try {
           if (window.localStorage.getItem(successKey) === "1") {
-            setQuotaStates(current => ({ ...current, [item.id]: "allowed" }));
+            setQuotaStatus(item.id, "allowed");
             continue;
           }
           const previous = window.localStorage.getItem(stateKey);
           if (previous === "denied" || previous === "error" || previous === "checking") {
             const status = previous === "checking" ? "error" : previous;
             if (previous === "checking") window.localStorage.setItem(stateKey, "error");
-            setQuotaStates(current => ({ ...current, [item.id]: status }));
+            setQuotaStatus(item.id, status);
             continue;
           }
           window.localStorage.setItem(stateKey, "checking");
         } catch {
           // Continue with the server-side idempotency key even if local storage is unavailable.
         }
-        setQuotaStates(current => ({ ...current, [item.id]: "checking" }));
+        setQuotaStatus(item.id, "checking");
         try {
           const metrics = item.operationType === "ویرایش ویدیو"
             ? [{ metricCode: "files", units: 1 }, { metricCode: "minutes", units: Math.max(1, item.processedMinutes ?? 1) }]
@@ -90,15 +98,15 @@ export default function BackgroundOperationsPanel() {
           const quota = await consumeToolUsageBundle(rule.feature, metrics, item.id);
           if (quota.allowed) {
             try { window.localStorage.setItem(successKey, "1"); window.localStorage.removeItem(stateKey); } catch {}
-            setQuotaStates(current => ({ ...current, [item.id]: "allowed" }));
+            setQuotaStatus(item.id, "allowed");
           } else {
             try { window.localStorage.setItem(stateKey, "denied"); } catch {}
-            setQuotaStates(current => ({ ...current, [item.id]: "denied" }));
+            setQuotaStatus(item.id, "denied");
             setError(quotaErrorMessage(quota, rule.title));
           }
         } catch {
           try { window.localStorage.setItem(stateKey, "error"); } catch {}
-          setQuotaStates(current => ({ ...current, [item.id]: "error" }));
+          setQuotaStatus(item.id, "error");
           setError("بررسی سهمیه انجام نشد؛ برای تلاش مجدد از دکمه بررسی دوباره استفاده کنید.");
         }
       }
@@ -169,7 +177,7 @@ export default function BackgroundOperationsPanel() {
 
   async function retryQuota(item: BackgroundOperation) {
     try { window.localStorage.removeItem("tusan-quota-state:" + item.id); } catch {}
-    setQuotaStates(current => ({ ...current, [item.id]: "checking" }));
+    setQuotaStatus(item.id, "checking");
     await refresh(true);
   }
 
