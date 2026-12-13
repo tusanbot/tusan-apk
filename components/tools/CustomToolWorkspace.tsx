@@ -34,6 +34,11 @@ function Section({ title, children, onOpen, onClose, direct = false }: { title: 
  </section>;
 }
 const print = () => window.print();
+type UsageOperationRef = React.MutableRefObject<{ signature: string; id: string }>;
+function stableUsageOperationId(ref: UsageOperationRef, signature: string) {
+  if (ref.current.signature !== signature) ref.current = { signature, id: createUsageOperationId() };
+  return ref.current.id;
+}
 
 type Line = { title: string; qty: string; price: string };
 type FormField = { id: number; label: string; type: string; required: boolean; options: string };
@@ -41,10 +46,10 @@ type Lesson = Record<string, string>;
 
 function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry; embedded?: boolean }) {
   const [notice, setNotice] = useState("");
-  const invoicePrintOperationId = useRef("");
-  const invoiceCsvOperationId = useRef("");
-  const resumePrintOperationId = useRef("");
-  const resumeDocxOperationId = useRef("");
+  const invoicePrintOperationId = useRef({signature:"",id:""});
+  const invoiceCsvOperationId = useRef({signature:"",id:""});
+  const resumePrintOperationId = useRef({signature:"",id:""});
+  const resumeDocxOperationId = useRef({signature:"",id:""});
   const usageActionInFlight = useRef(new Set<string>());
   async function download(name: string, value: string, type = "text/plain") {
     try {
@@ -104,10 +109,11 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     if (!validateInvoice() || usageActionInFlight.current.has("invoice-print")) return;
     usageActionInFlight.current.add("invoice-print");
     try {
-      if (!invoicePrintOperationId.current) invoicePrintOperationId.current = createUsageOperationId();
-      const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], invoicePrintOperationId.current);
+      const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment});
+      const operationId = stableUsageOperationId(invoicePrintOperationId, signature);
+      const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
-      invoicePrintOperationId.current = "";
+      invoicePrintOperationId.current = {signature:"",id:""};
       print();
     } finally { usageActionInFlight.current.delete("invoice-print"); }
   }
@@ -118,11 +124,12 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
       const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDate],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
       const csv = "\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n");
-      if (!invoiceCsvOperationId.current) invoiceCsvOperationId.current = createUsageOperationId();
-      const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], invoiceCsvOperationId.current);
+      const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment});
+      const operationId = stableUsageOperationId(invoiceCsvOperationId, signature);
+      const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
       if (await download("invoice.csv",csv,"text/csv")) {
-        invoiceCsvOperationId.current = "";
+        invoiceCsvOperationId.current = {signature:"",id:""};
         setNotice("فایل CSV فاکتور آماده شد.");
       }
     } finally { usageActionInFlight.current.delete("invoice-csv"); }
@@ -296,7 +303,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     } catch { setNotice("ساخت گروهی QR ناموفق بود؛ ورودی‌ها را بررسی کنید."); }
   }
 
-  const qrOperationId = useRef("");
+  const qrOperationId = useRef({signature:"",id:""});
   async function makeQr() {
     setQrImage("");
     const value = qrType === "url" ? (qrValue.match(/^https?:\/\//i) ? qrValue : "https://" + qrValue)
@@ -318,10 +325,11 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
         color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" } });
       // Charge only after QR rendering succeeds, and reuse the operation ID if the
       // server response is lost so a retry cannot charge the same user action twice.
-      if (!qrOperationId.current) qrOperationId.current = createUsageOperationId();
-      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: 1 }], qrOperationId.current);
+      const signature = JSON.stringify({qrType,value,qrExtra,dark:featureAccess["qr.branding"]?qrForeground:"#000000",light:featureAccess["qr.branding"]?qrBackground:"#ffffff"});
+      const operationId = stableUsageOperationId(qrOperationId, signature);
+      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: 1 }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "تولید QR")); return; }
-      qrOperationId.current = "";
+      qrOperationId.current = {signature:"",id:""};
       setQrImage(image); setNotice("QR Code با موفقیت ساخته شد.");
       await saveQrImage(image);
     } catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
@@ -464,9 +472,12 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     return true;
   }
 
-  async function consumeResumeQuota(operationId: React.MutableRefObject<string>) {
-    if (!operationId.current) operationId.current = createUsageOperationId();
-    const quota = await consumeToolUsageBundle("resume-builder", [{ metricCode: "resumes", units: 1 }], operationId.current);
+  function resumeUsageSignature() {
+    return JSON.stringify({fullName,jobTitle,phone,email,city,website,summary,experience,education,courses,projects,achievements,interests,resumeSkills,resumeLanguages,resumePhoto,resumeTemplate,resumeAccent});
+  }
+  async function consumeResumeQuota(operationRef: UsageOperationRef) {
+    const operationId = stableUsageOperationId(operationRef, resumeUsageSignature());
+    const quota = await consumeToolUsageBundle("resume-builder", [{ metricCode: "resumes", units: 1 }], operationId);
     if (!quota.allowed) {
       setNotice(quotaErrorMessage(quota, "رزومه‌ساز"));
       return false;
@@ -512,7 +523,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       if (!(await consumeResumeQuota(resumePrintOperationId))) return;
       setNotice("");
       setResumeCustomizerOpen(false);
-      resumePrintOperationId.current = "";
+      resumePrintOperationId.current = {signature:"",id:""};
       window.setTimeout(() => window.print(), 80);
     } finally { usageActionInFlight.current.delete("resume-print"); }
   }
@@ -551,7 +562,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const blob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
       if (!(await consumeResumeQuota(resumeDocxOperationId))) return;
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob });
-      resumeDocxOperationId.current = "";
+      resumeDocxOperationId.current = {signature:"",id:""};
       setResumeCustomizerOpen(false);
       setNotice("فایل Word رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } catch {
