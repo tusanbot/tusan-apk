@@ -329,8 +329,11 @@ public final class TosanOperationStore {
             // remain available for export independently of the history record.
             cleanupInputs(context, id);
             cleanupPartial(context, id);
-            editor.remove(PREFIX + id);
+            // WorkManager may still return this completed WorkInfo from its tag query.
+            // Keep a tombstone so trimmed history entries do not reappear in the UI.
+            editor.putLong(DISMISSED_PREFIX + id, System.currentTimeMillis()).remove(PREFIX + id);
         }
         editor.apply();
+        trimDismissed(prefs);
     }
 }
