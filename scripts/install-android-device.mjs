@@ -15,34 +15,66 @@ async function findMainActivity(dir) {
     if (entry.isDirectory()) {
       const found = await findMainActivity(full);
       if (found) return found;
-    } else if (/^MainActivity\.(java|kt)$/.test(entry.name)) return full;
+    } else if (/^MainActivity\.(java|kt)$/.test(entry.name)) {
+      return full;
+    }
   }
   return null;
 }
 
+function addImport(source, language) {
+  const importLine = language === "java"
+    ? "import ir.tusancn.tools.device.TosanDeviceIdentityPlugin;"
+    : "import ir.tusancn.tools.device.TosanDeviceIdentityPlugin";
+  if (source.split(/\r?\n/).some(line => line.trim() === importLine)) return source;
+
+  const packagePattern = language === "java" ? /(package\s+[^;]+;)/ : /(package\s+[^\n]+)/;
+  if (!packagePattern.test(source)) {
+    throw new Error("Could not safely locate the MainActivity package declaration");
+  }
+  return source.replace(packagePattern, `$1\n${importLine}`);
+}
+
+function registerPluginInMainActivity(source, language) {
+  const statement = language === "java"
+    ? "registerPlugin(TosanDeviceIdentityPlugin.class);"
+    : "registerPlugin(TosanDeviceIdentityPlugin::class.java)";
+  if (source.includes(statement)) return source;
+
+  const onCreatePattern = /\bonCreate\s*\([^)]*\)\s*\{/;
+  const onCreate = onCreatePattern.exec(source);
+  if (onCreate) {
+    const openingBrace = source.indexOf("{", onCreate.index);
+    return source.slice(0, openingBrace + 1) + `\n        ${statement}` + source.slice(openingBrace + 1);
+  }
+
+  const classPattern = language === "java"
+    ? /(class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)/
+    : /(class\s+MainActivity\s*:\s*BridgeActivity\(\)\s*\{)/;
+  if (!classPattern.test(source)) {
+    throw new Error("Could not safely locate the Capacitor MainActivity class");
+  }
+
+  const method = language === "java"
+    ? `\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        ${statement}\n        super.onCreate(savedInstanceState);\n    }\n`
+    : `\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        ${statement}\n        super.onCreate(savedInstanceState)\n    }\n`;
+  return source.replace(classPattern, `$1${method}`);
+}
+
 const main = await findMainActivity(path.join(androidRoot, "app/src/main/java"));
 if (!main) throw new Error("Capacitor MainActivity source was not found");
+
+const language = main.endsWith(".java") ? "java" : "kotlin";
 let source = await readFile(main, "utf8");
-if (!source.includes("TosanDeviceIdentityPlugin")) {
-  if (main.endsWith(".java")) {
-    source = source.replace(/(package [^;]+;)/, '$1\nimport ir.tusancn.tools.device.TosanDeviceIdentityPlugin;');
-    if (source.includes("registerPlugin(TosanBackgroundPlugin.class);")) {
-      source = source.replace("registerPlugin(TosanBackgroundPlugin.class);",
-        "registerPlugin(TosanBackgroundPlugin.class);\n        registerPlugin(TosanDeviceIdentityPlugin.class);");
-    } else {
-      source = source.replace(/(class MainActivity extends BridgeActivity\s*\{)/,
-        '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(TosanDeviceIdentityPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
-    }
-  } else {
-    source = source.replace(/(package [^\n]+)/, '$1\nimport ir.tusancn.tools.device.TosanDeviceIdentityPlugin');
-    if (source.includes("registerPlugin(TosanBackgroundPlugin::class.java)")) {
-      source = source.replace("registerPlugin(TosanBackgroundPlugin::class.java)",
-        "registerPlugin(TosanBackgroundPlugin::class.java)\n        registerPlugin(TosanDeviceIdentityPlugin::class.java)");
-    } else {
-      source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
-        '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanDeviceIdentityPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
-    }
-  }
-  await writeFile(main, source);
+source = addImport(source, language);
+source = registerPluginInMainActivity(source, language);
+
+const registration = language === "java"
+  ? "registerPlugin(TosanDeviceIdentityPlugin.class);"
+  : "registerPlugin(TosanDeviceIdentityPlugin::class.java)";
+if (!source.includes(registration)) {
+  throw new Error("Device identity plugin registration could not be verified");
 }
-console.log("Installed the native Tosan device identity bridge.");
+
+await writeFile(main, source);
+console.log("Installed and verified the native Tosan device identity bridge.");
