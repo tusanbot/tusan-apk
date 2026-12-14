@@ -273,10 +273,15 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const [featureAccess, setFeatureAccess] = useState<Record<string, boolean>>({});
   const qrBatchOperationId = useRef({signature:"",id:""});
   async function makeQrBatch() {
-    if (!featureAccess["qr.batch_generation"]) {
+    const batchAccess = await checkToolFeatureAccess("qr.batch_generation").catch(() => ({ allowed: false }));
+    if (!batchAccess.allowed) {
       setNotice("تولید گروهی QR از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
       return;
     }
+    const brandingAccess = featureAccess["qr.branding"]
+      ? await checkToolFeatureAccess("qr.branding").catch(() => ({ allowed: false }))
+      : { allowed: false };
+    const useBranding = brandingAccess.allowed;
     const values = qrBatchText.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
     if (!values.length || values.length > 20) {
       setNotice("بین ۱ تا ۲۰ متن یا نشانی، هرکدام در یک خط، وارد کنید.");
@@ -287,9 +292,9 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const { jsPDF } = await import("jspdf");
       const images = await Promise.all(values.map(value => QR.toDataURL(value, {
         width: 420, margin: 2, errorCorrectionLevel: "H",
-        color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" }
+        color: { dark: useBranding ? qrForeground : "#000000", light: useBranding ? qrBackground : "#ffffff" }
       })));
-      const batchSignature = JSON.stringify({ values, branding: !!featureAccess["qr.branding"], foreground: featureAccess["qr.branding"] ? qrForeground : "#000000", background: featureAccess["qr.branding"] ? qrBackground : "#ffffff" });
+      const batchSignature = JSON.stringify({ values, branding: useBranding, foreground: useBranding ? qrForeground : "#000000", background: useBranding ? qrBackground : "#ffffff" });
       const operationId = stableUsageOperationId(qrBatchOperationId, batchSignature);
       const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: values.length }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "تولید گروهی QR")); return; }
