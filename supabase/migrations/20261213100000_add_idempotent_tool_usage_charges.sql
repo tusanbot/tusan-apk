@@ -81,5 +81,8 @@ begin
 end;
 $$;
 
-revoke all on function public.consume_tool_usage_bundle_idempotent(text, jsonb, uuid) from public, anon;
-grant execute on function public.consume_tool_usage_bundle_idempotent(text, jsonb, uuid) to authenticated;
+-- This helper is intentionally not a client-facing RPC. The device-bound
+-- SECURITY DEFINER wrapper is its only application entry point; granting it
+-- directly to authenticated users would let them bypass device registration.
+revoke all on function public.consume_tool_usage_bundle_idempotent(text, jsonb, uuid)
+  from public, anon, authenticated;
