@@ -375,8 +375,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       }
     } catch { setSellerProfiles([]); }
   }, [isInvoice, canUseInvoiceProfiles]);
-  function saveSellerProfile() {
-    if (!canUseInvoiceProfiles) {
+  async function saveSellerProfile() {
+    const access = await checkToolFeatureAccess("invoice.saved_profiles").catch(() => ({ allowed: false }));
+    setCanUseInvoiceProfiles(access.allowed);
+    if (!access.allowed) {
       setNotice("ذخیره پروفایل فروشنده از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
       return;
     }
@@ -511,22 +513,31 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     reader.readAsDataURL(file);
   }
 
-  function canExportSelectedResumeStyle() {
+  async function canExportSelectedResumeStyle() {
     const premiumTemplates = ["hero", "sidebar", "gradient", "striped"];
     const premiumColors = ["#be123c", "#c2410c", "#a16207", "#0e7490", "#4f46e5"];
-    if (premiumTemplates.includes(resumeTemplate) && !featureAccess["resume.premium_templates"]) {
-      setNotice("برای اعمال و دریافت این قالب، اشتراک توسن پلاس لازم است. پیش‌نمایش آن همچنان در دسترس شماست.");
-      return false;
+    if (premiumTemplates.includes(resumeTemplate)) {
+      const access = await checkToolFeatureAccess("resume.premium_templates").catch(() => ({ allowed: false }));
+      setFeatureAccess(current => ({ ...current, "resume.premium_templates": access.allowed }));
+      if (!access.allowed) {
+        setNotice("برای اعمال و دریافت این قالب، اشتراک توسن پلاس لازم است. پیش‌نمایش آن همچنان در دسترس شماست.");
+        return false;
+      }
     }
-    if (premiumColors.includes(resumeAccent.toLowerCase()) && !featureAccess["resume.custom_colors"]) {
-      setNotice("برای دریافت رزومه با این رنگ‌بندی، اشتراک توسن پلاس لازم است. می‌توانید رنگ را در پیش‌نمایش مشاهده کنید.");
-      return false;
+    if (premiumColors.includes(resumeAccent.toLowerCase())) {
+      const access = await checkToolFeatureAccess("resume.custom_colors").catch(() => ({ allowed: false }));
+      setFeatureAccess(current => ({ ...current, "resume.custom_colors": access.allowed }));
+      if (!access.allowed) {
+        setNotice("برای دریافت رزومه با این رنگ‌بندی، اشتراک توسن پلاس لازم است. می‌توانید رنگ را در پیش‌نمایش مشاهده کنید.");
+        return false;
+      }
     }
     return true;
   }
 
+
   async function printResume() {
-    if (!validateResume() || !canExportSelectedResumeStyle() || usageActionInFlight.current.has("resume-print")) return;
+    if (!validateResume() || usageActionInFlight.current.has("resume-print") || !(await canExportSelectedResumeStyle())) return;
     usageActionInFlight.current.add("resume-print");
     try {
       if (!(await consumeResumeQuota(resumePrintOperationId))) return;
@@ -538,7 +549,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   }
 
   async function exportResumeDocx() {
-    if (!validateResume() || !canExportSelectedResumeStyle() || usageActionInFlight.current.has("resume-docx")) return;
+    if (!validateResume() || usageActionInFlight.current.has("resume-docx") || !(await canExportSelectedResumeStyle())) return;
     usageActionInFlight.current.add("resume-docx");
     try {
       const { Document, Packer, Paragraph, HeadingLevel, ImageRun } = await import("docx");
@@ -583,8 +594,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     setter(items => items.map(item => item.id === id ? { ...item, ...patch } : item));
   }
 
-  function saveResumeProfile() {
-    if (!featureAccess["resume.saved_profiles"]) {
+  async function saveResumeProfile() {
+    const access = await checkToolFeatureAccess("resume.saved_profiles").catch(() => ({ allowed: false }));
+    setFeatureAccess(current => ({ ...current, "resume.saved_profiles": access.allowed }));
+    if (!access.allowed) {
       setNotice("ذخیره پروفایل رزومه از امکانات توسن پلاس است.");
       return;
     }
@@ -619,8 +632,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     setNotice("پروفایل رزومه بارگذاری شد.");
   }
 
-  function saveFormTemplate() {
-    if (!featureAccess["forms.saved_templates"]) {
+  async function saveFormTemplate() {
+    const access = await checkToolFeatureAccess("forms.saved_templates").catch(() => ({ allowed: false }));
+    setFeatureAccess(current => ({ ...current, "forms.saved_templates": access.allowed }));
+    if (!access.allowed) {
       setNotice("ذخیره الگوهای فرم از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
       return;
     }
@@ -635,8 +650,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     catch { setNotice("فضای ذخیره‌سازی دستگاه در دسترس نیست."); }
   }
 
-  function exportFormCsv() {
-    if (!featureAccess["forms.advanced_export"]) {
+  async function exportFormCsv() {
+    const access = await checkToolFeatureAccess("forms.advanced_export").catch(() => ({ allowed: false }));
+    setFeatureAccess(current => ({ ...current, "forms.advanced_export": access.allowed }));
+    if (!access.allowed) {
       setNotice("خروجی پیشرفته فرم از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
       return;
     }
