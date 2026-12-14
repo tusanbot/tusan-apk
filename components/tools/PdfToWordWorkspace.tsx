@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { useEffect, useMemo, useState } from "react";
+import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableRow, TextRun, WidthType
@@ -302,15 +302,51 @@ export default function PdfToWordWorkspace() {
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
   const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
-  const canUseFontControls = true;
-  const canReconstructTables = true;
+  const [featuresReady, setFeaturesReady] = useState(false);
+  const [canUseFontControls, setCanUseFontControls] = useState(false);
+  const [canReconstructTables, setCanReconstructTables] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      checkToolFeatureAccess("pdf-to-word.font_controls"),
+      checkToolFeatureAccess("pdf-to-word.table_reconstruction"),
+    ]).then(([fontAccess, tableAccess]) => {
+      if (!active) return;
+      setCanUseFontControls(fontAccess.allowed);
+      setCanReconstructTables(tableAccess.allowed);
+      if (!fontAccess.allowed) setFont("Tahoma");
+      if (!tableAccess.allowed) setPreserveTables(false);
+    }).catch(() => {
+      if (!active) return;
+      setCanUseFontControls(false);
+      setCanReconstructTables(false);
+      setFont("Tahoma");
+      setPreserveTables(false);
+    }).finally(() => {
+      if (active) setFeaturesReady(true);
+    });
+    return () => { active = false; };
+  }, []);
 
   const totalLines = useMemo(() => pages.reduce((sum, page) => sum + page.lines.length, 0), [pages]);
+
+  async function ensureRequestedFeatures() {
+    if (font !== "Tahoma") {
+      const access = await checkToolFeatureAccess("pdf-to-word.font_controls");
+      if (!access.allowed) throw new Error(quotaErrorMessage(access, "انتخاب فونت اختصاصی"));
+    }
+    if (preserveTables) {
+      const access = await checkToolFeatureAccess("pdf-to-word.table_reconstruction");
+      if (!access.allowed) throw new Error(quotaErrorMessage(access, "بازسازی جدول‌ها"));
+    }
+  }
 
   async function analyze() {
     if (!file) return;
     setBusy(true); setError(""); setMessage(""); setPages([]); setProgress(0);
     try {
+      await ensureRequestedFeatures();
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
         const staged = await backgroundOperations.stageFile(file);
         try {
@@ -343,6 +379,7 @@ export default function PdfToWordWorkspace() {
     if (!pages.length) return;
     setBusy(true); setError(""); setMessage("در حال ساخت سند Word...");
     try {
+      await ensureRequestedFeatures();
       const doc = buildDocx(pages, font, includePageBreaks, preserveTables);
       const blob = await Packer.toBlob(doc);
       const quota = await consumeToolUsageBundle("pdf-to-word", [
@@ -392,9 +429,9 @@ export default function PdfToWordWorkspace() {
         </div>
 
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
-          پردازش، انتخاب فونت و بازسازی جدول در این ابزار رایگان است و به اشتراک توسن پلاس نیاز ندارد.
+          پردازش و استخراج متن در پلن رایگان در دسترس است. انتخاب فونت دلخواه و بازسازی جدول‌ها از امکانات توسن پلاس هستند.
         </div>
-        <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
+        <button type="button" disabled={!file || busy || !featuresReady} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}{Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" ? "شروع تبدیل PDF به Word در پس‌زمینه" : "تحلیل PDF و نمایش پیش‌نمایش"}
         </button>
         {busy && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }} /></div>}
