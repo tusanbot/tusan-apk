@@ -15,7 +15,11 @@ begin
     from pg_catalog.pg_proc p
     join pg_catalog.pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
-      and p.proname in ('consume_tool_usage', 'consume_tool_usage_bundle_idempotent')
+      and p.proname in (
+        'consume_tool_usage',
+        'consume_tool_usage_bundle',
+        'consume_tool_usage_bundle_idempotent'
+      )
   loop
     execute pg_catalog.format(
       'revoke all on function %s from public, anon, authenticated',
