@@ -109,6 +109,13 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     if (!validateInvoice() || usageActionInFlight.current.has("invoice-print")) return;
     usageActionInFlight.current.add("invoice-print");
     try {
+      const [branding, watermark] = await Promise.all([
+        checkToolFeatureAccess("invoice.branding").catch(() => ({ allowed: false })),
+        checkToolFeatureAccess("invoice.remove_watermark").catch(() => ({ allowed: false }))
+      ]);
+      setCanUseInvoiceBranding(branding.allowed);
+      setCanRemoveInvoiceWatermark(watermark.allowed);
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment});
       const operationId = stableUsageOperationId(invoicePrintOperationId, signature);
       const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], operationId);
