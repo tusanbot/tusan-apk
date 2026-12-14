@@ -260,7 +260,7 @@ export default function SubscriptionPage() {
 
     <section className="subscription-policy">
       <div className="subscription-section-heading"><div><span>جزئیات دسترسی</span><h2>سهمیه ابزارها و امکانات پلاس</h2></div></div>
-      <p className="subscription-note">این مقادیر سیاست پایه و قابل تنظیم هستند. سهمیه ساخت رزومه، فاکتورساز و تولید QR اعمال می‌شود؛ ابزارهای PDF، مدیریت عکس و مدیریت ویدیو رایگان و بدون سهمیه محصولی هستند.</p>
+      <p className="subscription-note">این جدول سقف رایگان روزانه و ماهانه ابزارهای سهمیه‌دار را نشان می‌دهد. توسن پلاس برای این ابزارها سهمیه محصولی ندارد؛ محدودیت فنی حجم فایل، حافظه و توان دستگاه همچنان برقرار است.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-right text-sm">
           <thead><tr><th className="p-3">ابزار و معیار</th><th className="p-3">رایگان روزانه</th><th className="p-3">رایگان ماهانه</th><th className="p-3">توسن پلاس</th></tr></thead>
