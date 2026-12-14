@@ -271,6 +271,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const [formTemplateName, setFormTemplateName] = useState("");
   const [savedFormTemplates, setSavedFormTemplates] = useState<{name:string;title:string;description:string;fields:FormField[]}[]>([]);
   const [featureAccess, setFeatureAccess] = useState<Record<string, boolean>>({});
+  const qrBatchOperationId = useRef({signature:"",id:""});
   async function makeQrBatch() {
     if (!featureAccess["qr.batch_generation"]) {
       setNotice("تولید گروهی QR از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
@@ -288,7 +289,9 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
         width: 420, margin: 2, errorCorrectionLevel: "H",
         color: { dark: featureAccess["qr.branding"] ? qrForeground : "#000000", light: featureAccess["qr.branding"] ? qrBackground : "#ffffff" }
       })));
-      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: values.length }]);
+      const batchSignature = JSON.stringify({ values, branding: !!featureAccess["qr.branding"], foreground: featureAccess["qr.branding"] ? qrForeground : "#000000", background: featureAccess["qr.branding"] ? qrBackground : "#ffffff" });
+      const operationId = stableUsageOperationId(qrBatchOperationId, batchSignature);
+      const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: values.length }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "تولید گروهی QR")); return; }
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       for (let i = 0; i < images.length; i++) {
@@ -299,6 +302,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
         pdf.setFontSize(9); pdf.text(pdf.splitTextToSize(label, 165), 105, 170, { align: "center" });
       }
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-qr-batch.pdf", blob: pdf.output("blob") });
+      qrBatchOperationId.current = {signature:"",id:""};
       setNotice("فایل PDF شامل " + fa(values.length) + " کد QR ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } catch { setNotice("ساخت گروهی QR ناموفق بود؛ ورودی‌ها را بررسی کنید."); }
   }
