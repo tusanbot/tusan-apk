@@ -537,9 +537,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
 
 
   async function printResume() {
-    if (!validateResume() || usageActionInFlight.current.has("resume-print") || !(await canExportSelectedResumeStyle())) return;
+    if (!validateResume() || usageActionInFlight.current.has("resume-print")) return;
     usageActionInFlight.current.add("resume-print");
     try {
+      if (!(await canExportSelectedResumeStyle())) return;
       if (!(await consumeResumeQuota(resumePrintOperationId))) return;
       setNotice("");
       setResumeCustomizerOpen(false);
@@ -549,9 +550,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   }
 
   async function exportResumeDocx() {
-    if (!validateResume() || usageActionInFlight.current.has("resume-docx") || !(await canExportSelectedResumeStyle())) return;
+    if (!validateResume() || usageActionInFlight.current.has("resume-docx")) return;
     usageActionInFlight.current.add("resume-docx");
     try {
+      if (!(await canExportSelectedResumeStyle())) return;
       const { Document, Packer, Paragraph, HeadingLevel, ImageRun } = await import("docx");
       const sectionRows: [string, string][] = [
         ["خلاصه حرفه‌ای", summary], ["سوابق شغلی", experience], ["تحصیلات", education],
@@ -651,18 +653,22 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   }
 
   async function exportFormCsv() {
-    const access = await checkToolFeatureAccess("forms.advanced_export").catch(() => ({ allowed: false }));
-    setFeatureAccess(current => ({ ...current, "forms.advanced_export": access.allowed }));
-    if (!access.allowed) {
-      setNotice("خروجی پیشرفته فرم از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
-      return;
-    }
-    const cell = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
-    const rows = [["عنوان فیلد", "نوع", "اجباری", "پاسخ"], ...formFields.map(field => [
-      field.label, field.type, field.required ? "بله" : "خیر", formResponses[field.id] ?? ""
-    ])];
-    download("form-responses.csv", "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n"), "text/csv");
-    setNotice("خروجی CSV پاسخ‌های فرم آماده شد.");
+    if (usageActionInFlight.current.has("form-csv")) return;
+    usageActionInFlight.current.add("form-csv");
+    try {
+      const access = await checkToolFeatureAccess("forms.advanced_export").catch(() => ({ allowed: false }));
+      setFeatureAccess(current => ({ ...current, "forms.advanced_export": access.allowed }));
+      if (!access.allowed) {
+        setNotice("خروجی پیشرفته فرم از امکانات توسن پلاس است. برای بررسی دسترسی، وارد حساب کاربری شوید.");
+        return;
+      }
+      const cell = (value: unknown) => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+      const rows = [["عنوان فیلد", "نوع", "اجباری", "پاسخ"], ...formFields.map(field => [
+        field.label, field.type, field.required ? "بله" : "خیر", formResponses[field.id] ?? ""
+      ])];
+      await download("form-responses.csv", "\uFEFF" + rows.map(row => row.map(cell).join(",")).join("\r\n"), "text/csv");
+      setNotice("خروجی CSV پاسخ‌های فرم آماده شد.");
+    } finally { usageActionInFlight.current.delete("form-csv"); }
   }
 
   function captureDraft() {
