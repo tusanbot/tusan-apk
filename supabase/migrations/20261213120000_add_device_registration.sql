@@ -164,7 +164,8 @@ begin
   join public.app_devices d
     on d.device_fingerprint_hash = a.device_fingerprint_hash
   where a.user_id = v_user_id
-    and a.device_fingerprint_hash = p_device_fingerprint_hash;
+    and a.device_fingerprint_hash = p_device_fingerprint_hash
+  for share of a, d;
 
   if not found then
     return jsonb_build_object('allowed', false, 'reason', 'device_not_registered');
