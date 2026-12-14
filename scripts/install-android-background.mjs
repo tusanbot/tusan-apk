@@ -93,39 +93,57 @@ async function findMainActivity(dir) {
 const main = await findMainActivity(path.join(androidRoot, "app/src/main/java"));
 if (!main) throw new Error("Capacitor MainActivity source was not found");
 let source = await readFile(main, "utf8");
-if (!source.includes("TosanBackgroundPlugin")) {
-  if (main.endsWith(".java")) {
-    source = source.replace(/(package [^;]+;)/, '$1\n\nimport ir.tusancn.tools.background.TosanBackgroundPlugin;');
-    source = source.replace(/(class MainActivity extends BridgeActivity\s*\{)/,
-      '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(TosanBackgroundPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
-  } else {
-    source = source.replace(/(package [^\n]+)/, '$1\n\nimport ir.tusancn.tools.background.TosanBackgroundPlugin');
-    source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
-      '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanBackgroundPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
-  }
+const language = main.endsWith(".java") ? "java" : "kotlin";
+
+function ensurePluginImport(source, className, packageName) {
+  const importLine = language === "java"
+    ? `import ${packageName}.${className};`
+    : `import ${packageName}.${className}`;
+  if (source.split(/\\r?\\n/).some(line => line.trim() === importLine)) return source;
+  const packagePattern = language === "java" ? /(package\\s+[^;]+;)/ : /(package\\s+[^\\n]+)/;
+  if (!packagePattern.test(source)) throw new Error("Could not safely locate the MainActivity package declaration");
+  return source.replace(packagePattern, `$1\\n${importLine}`);
 }
-if (!source.includes("TosanBazaarBillingPlugin")) {
-  if (main.endsWith(".java")) {
-    source = source.replace(/(package [^;]+;)/, '$1\nimport ir.tusancn.tools.billing.TosanBazaarBillingPlugin;');
-    if (source.includes("registerPlugin(TosanBackgroundPlugin.class);")) {
-      source = source.replace("registerPlugin(TosanBackgroundPlugin.class);",
-        "registerPlugin(TosanBackgroundPlugin.class);\n        registerPlugin(TosanBazaarBillingPlugin.class);");
-    } else {
-      source = source.replace(/(class MainActivity extends BridgeActivity\s*\{)/,
-        '$1\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(TosanBazaarBillingPlugin.class);\n        super.onCreate(savedInstanceState);\n    }');
-    }
-  } else {
-    source = source.replace(/(package [^\n]+)/, '$1\nimport ir.tusancn.tools.billing.TosanBazaarBillingPlugin');
-    if (source.includes("registerPlugin(TosanBackgroundPlugin::class.java)")) {
-      source = source.replace("registerPlugin(TosanBackgroundPlugin::class.java)",
-        "registerPlugin(TosanBackgroundPlugin::class.java)\n        registerPlugin(TosanBazaarBillingPlugin::class.java)");
-    } else {
-      source = source.replace(/(class MainActivity : BridgeActivity\(\)\s*\{)/,
-        '$1\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        registerPlugin(TosanBazaarBillingPlugin::class.java)\n        super.onCreate(savedInstanceState)\n    }');
-    }
+
+function ensurePluginRegistration(source, className) {
+  const statement = language === "java"
+    ? `registerPlugin(${className}.class);`
+    : `registerPlugin(${className}::class.java)`;
+  if (source.includes(statement)) return source;
+
+  const onCreatePattern = /\\bonCreate\\s*\\([^)]*\\)\\s*\\{/;
+  const onCreate = onCreatePattern.exec(source);
+  if (onCreate) {
+    const openingBrace = source.indexOf("{", onCreate.index);
+    return source.slice(0, openingBrace + 1) + `\\n        ${statement}` + source.slice(openingBrace + 1);
   }
-  await writeFile(main, source);
+
+  const classPattern = language === "java"
+    ? /(class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{)/
+    : /(class\\s+MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{)/;
+  if (!classPattern.test(source)) throw new Error("Could not safely locate the Capacitor MainActivity class");
+  const method = language === "java"
+    ? `\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        ${statement}\\n        super.onCreate(savedInstanceState);\\n    }\\n`
+    : `\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        ${statement}\\n        super.onCreate(savedInstanceState)\\n    }\\n`;
+  return source.replace(classPattern, `$1${method}`);
 }
+
+const plugins = [
+  { className: "TosanBackgroundPlugin", packageName: "ir.tusancn.tools.background" },
+  { className: "TosanBazaarBillingPlugin", packageName: "ir.tusancn.tools.billing" },
+];
+for (const plugin of plugins) {
+  source = ensurePluginImport(source, plugin.className, plugin.packageName);
+  source = ensurePluginRegistration(source, plugin.className);
+}
+for (const plugin of plugins) {
+  const registration = language === "java"
+    ? `registerPlugin(${plugin.className}.class);`
+    : `registerPlugin(${plugin.className}::class.java)`;
+  if (!source.includes(registration)) throw new Error(`Registration verification failed for ${plugin.className}`);
+}
+await writeFile(main, source);
+
 const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
 let manifest = await readFile(manifestPath, "utf8");
 if (!manifest.includes('android:name="com.farsitel.bazaar"')) {
