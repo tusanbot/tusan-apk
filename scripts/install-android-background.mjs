@@ -99,10 +99,10 @@ function ensurePluginImport(source, className, packageName) {
   const importLine = language === "java"
     ? `import ${packageName}.${className};`
     : `import ${packageName}.${className}`;
-  if (source.split(/\\r?\\n/).some(line => line.trim() === importLine)) return source;
-  const packagePattern = language === "java" ? /(package\\s+[^;]+;)/ : /(package\\s+[^\\n]+)/;
+  if (source.split(/\r?\n/).some(line => line.trim() === importLine)) return source;
+  const packagePattern = language === "java" ? /(package\s+[^;]+;)/ : /(package\s+[^\n]+)/;
   if (!packagePattern.test(source)) throw new Error("Could not safely locate the MainActivity package declaration");
-  return source.replace(packagePattern, `$1\\n${importLine}`);
+  return source.replace(packagePattern, `$1\n${importLine}`);
 }
 
 function ensurePluginRegistration(source, className) {
@@ -111,20 +111,20 @@ function ensurePluginRegistration(source, className) {
     : `registerPlugin(${className}::class.java)`;
   if (source.includes(statement)) return source;
 
-  const onCreatePattern = /\\bonCreate\\s*\\([^)]*\\)\\s*\\{/;
+  const onCreatePattern = /\bonCreate\s*\([^)]*\)\s*\{/;
   const onCreate = onCreatePattern.exec(source);
   if (onCreate) {
     const openingBrace = source.indexOf("{", onCreate.index);
-    return source.slice(0, openingBrace + 1) + `\\n        ${statement}` + source.slice(openingBrace + 1);
+    return source.slice(0, openingBrace + 1) + `\n        ${statement}` + source.slice(openingBrace + 1);
   }
 
   const classPattern = language === "java"
-    ? /(class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{)/
-    : /(class\\s+MainActivity\\s*:\\s*BridgeActivity\\(\\)\\s*\\{)/;
+    ? /(class\s+MainActivity\s+extends\s+BridgeActivity\s*\{)/
+    : /(class\s+MainActivity\s*:\s*BridgeActivity\(\)\s*\{)/;
   if (!classPattern.test(source)) throw new Error("Could not safely locate the Capacitor MainActivity class");
   const method = language === "java"
-    ? `\\n    @Override\\n    public void onCreate(android.os.Bundle savedInstanceState) {\\n        ${statement}\\n        super.onCreate(savedInstanceState);\\n    }\\n`
-    : `\\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\\n        ${statement}\\n        super.onCreate(savedInstanceState)\\n    }\\n`;
+    ? `\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        ${statement}\n        super.onCreate(savedInstanceState);\n    }\n`
+    : `\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        ${statement}\n        super.onCreate(savedInstanceState)\n    }\n`;
   return source.replace(classPattern, `$1${method}`);
 }
 
