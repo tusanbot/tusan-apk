@@ -161,6 +161,7 @@ public class TosanOcrWorker extends Worker {
             if (isStopped()) return failure("عملیات OCR لغو شد.");
             if (!TosanOperationStore.commitOutput(partial, output)) return failure("ذخیره نتیجه OCR ناموفق بود.");
             updateProgress(100);
+            TosanOperationStore.saveProcessedPages(getApplicationContext(), operationId, processedPages);
             TosanOperationStore.save(getApplicationContext(), operationId, "SUCCEEDED", 100,
                 null, output.getAbsolutePath(), outputName, OPERATION_TYPE);
             TosanOperationStore.deleteStagedInput(getApplicationContext(), sourcePath);
