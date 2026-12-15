@@ -28,6 +28,7 @@ export default function SubscriptionPage() {
   const [paymentNotice, setPaymentNotice] = useState("");
   const [nativeAndroid, setNativeAndroid] = useState(false);
   const [bazaarStatus, setBazaarStatus] = useState<BazaarBillingStatus | null>(null);
+  const [bazaarSubscription, setBazaarSubscription] = useState<{ autoRenewing: boolean; periodEnd: string | null } | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
   useEffect(() => {
     const native = isNativeAndroid();
@@ -56,6 +57,21 @@ export default function SubscriptionPage() {
       if (sessionResult.data.session) {
         const result = await supabase.rpc("get_my_entitlements");
         if (alive && !result.error) setEntitlements(result.data as Entitlements);
+        if (native) {
+          // Reconcile against Bazaar's Developer API before displaying renewal state.
+          // A client-side receipt flag alone is not authoritative.
+          const { data: billing } = await supabase.functions.invoke("bazaar-payment", {
+            body: { action: "refresh_my_subscription" },
+          });
+          if (alive && billing?.ok && billing.refreshed === true && typeof billing.autoRenewing === "boolean") {
+            setBazaarSubscription({
+              autoRenewing: billing.autoRenewing,
+              periodEnd: typeof billing.periodEnd === "string" ? billing.periodEnd : null,
+            });
+            const refreshedEntitlements = await supabase.rpc("get_my_entitlements");
+            if (alive && !refreshedEntitlements.error) setEntitlements(refreshedEntitlements.data as Entitlements);
+          }
+        }
       } else setEntitlements({ authenticated: false, plan_code: "free", plan_title: "رایگان", ads_free: false });
       if (alive) setLoading(false);
     }
@@ -199,6 +215,14 @@ export default function SubscriptionPage() {
         <span className="subscription-current-label">وضعیت حساب شما</span>
         {loading ? <strong>در حال بررسی…</strong> : <strong>{activePlus ? "توسن پلاس فعال" : "پلن رایگان"}</strong>}
         {activePlus && endDate && <small>اعتبار تا {endDate}</small>}
+        {activePlus && nativeAndroid && bazaarSubscription && <small>
+          {bazaarSubscription.autoRenewing
+            ? "تمدید خودکار فعال است."
+            : "تمدید خودکار غیرفعال است؛ پس از پایان اعتبار، حساب به پلن رایگان برمی‌گردد."}
+        </small>}
+        {activePlus && nativeAndroid && bazaarSubscription?.autoRenewing === true && <small>
+          برای لغو تمدید خودکار، در برنامه کافه‌بازار به بخش «اشتراک‌های من» بروید. دسترسی توسن پلاس تا پایان دوره فعلی حفظ می‌شود.
+        </small>}
       </div>
     </section>
 
@@ -286,7 +310,7 @@ export default function SubscriptionPage() {
 
     <section className="subscription-faq">
       <h2>چند نکته درباره اشتراک</h2>
-      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. تمدید یا لغو اشتراک پس از اتصال درگاه، از همین بخش مدیریت خواهد شد. ابزارهای هوش مصنوعی با کلید شخصی کاربر مستقل از اشتراک باقی می‌مانند.</p>
+      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. اشتراک‌های خریداری‌شده از کافه‌بازار از بخش «اشتراک‌های من» در خود بازار مدیریت می‌شوند؛ لغو تمدید خودکار، دسترسی دوره فعلی را قطع نمی‌کند. خریدهای زرین‌پال تمدید خودکار ندارند و برای ادامه استفاده باید پس از پایان دوره، خرید تازه انجام شود. ابزارهای هوش مصنوعی با کلید شخصی کاربر مستقل از اشتراک باقی می‌مانند.</p>
       {!entitlements?.authenticated && !loading && <Link href="/tools/ai-profile">برای مشاهده وضعیت حساب، وارد حساب کاربری اپ شوید <ArrowLeftFallback/></Link>}
     </section>
   </main>;
