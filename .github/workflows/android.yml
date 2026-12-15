@@ -82,6 +82,9 @@ jobs:
       - name: Install native device identity bridge
         run: node scripts/install-android-device.mjs
 
+      - name: Install Tosan brand assets
+        run: node scripts/install-android-branding.mjs
+
       - name: Sync bundled web assets
         run: npx cap sync android
 
@@ -128,11 +131,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease bundleRelease \
-            -Pandroid.injected.signing.store.file="$PWD/app/tusan-release.keystore" \
-            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
-            -Pandroid.injected.signing.key.alias="tusan" \
-            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          gradle --no-daemon assembleRelease bundleRelease             -Pandroid.injected.signing.store.file="$PWD/app/tusan-release.keystore"             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD"             -Pandroid.injected.signing.key.alias="tusan"             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload release APK and AAB
         if: env.BUILD_TYPE == 'release'
