@@ -47,14 +47,14 @@ let colors = "";
 try { colors = await readFile(colorsPath, "utf8"); } catch {}
 const color = '<color name="tosan_icon_background">#117C76</color>';
 if (!colors.includes('name="tosan_icon_background"')) {
-  if (colors.includes("</resources>")) colors = colors.replace("</resources>", `    ${color}\\n</resources>`);
-  else colors = `<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n    ${color}\\n</resources>\\n`;
+  if (colors.includes("</resources>")) colors = colors.replace("</resources>", `    ${color}\n</resources>`);
+  else colors = `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    ${color}\n</resources>\n`;
   await writeFile(colorsPath, colors);
 }
 
 const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
 let manifest = await readFile(manifestPath, "utf8");
-const appTag = /<application\\b[^>]*>/;
+const appTag = /<application\b[^>]*>/;
 if (!appTag.test(manifest)) throw new Error("Android application element was not found");
 manifest = manifest.replace(appTag, tag => {
   let next = tag;
