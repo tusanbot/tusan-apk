@@ -64,13 +64,14 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
     } catch { setNotice("ثبت نتیجه در سوابق ناموفق بود."); }
   }
-  async function saveQrImage(source = qrImage) {
-    if (!source) return;
+  async function saveQrImage(source = qrImage): Promise<boolean> {
+    if (!source) return false;
     try {
       const blob = await (await fetch(source)).blob();
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "tusan-qr.png", blob });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
-    } catch { setNotice("ذخیره تصویر QR ناموفق بود."); }
+      return true;
+    } catch { setNotice("ذخیره تصویر QR ناموفق بود؛ همان عملیات را دوباره ذخیره کنید تا سهمیه دوباره کسر نشود."); return false; }
   }
   const [draftSnapshot, setDraftSnapshot] = useState<Record<string, unknown> | null>(null);
   const [canRemoveInvoiceWatermark, setCanRemoveInvoiceWatermark] = useState(false);
@@ -345,9 +346,8 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const operationId = stableUsageOperationId(qrOperationId, signature);
       const quota = await consumeToolUsageBundle("qr-code-generator", [{ metricCode: "codes", units: 1 }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "تولید QR")); return; }
-      qrOperationId.current = {signature:"",id:""};
       setQrImage(image); setNotice("QR Code با موفقیت ساخته شد.");
-      await saveQrImage(image);
+      if (await saveQrImage(image)) qrOperationId.current = {signature:"",id:""};
     } catch { setNotice("ساخت QR ناموفق بود. ورودی را بررسی کنید."); }
   }
 
