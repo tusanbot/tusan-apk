@@ -38,6 +38,8 @@ export default function OcrWorkspace() {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState("");
   const [error,setError]=useState("");
+  const [quotaBlocked,setQuotaBlocked]=useState(false);
+  const [quotaRetry,setQuotaRetry]=useState(0);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [savedLanguage,setSavedLanguage]=useState<"fas+eng"|"eng">("fas+eng");
   const activeOperationId=useRef("");
@@ -71,21 +73,41 @@ export default function OcrWorkspace() {
         if(operation.state==="SUCCEEDED"&&operation.outputPath&&loadedOutputPath!==operation.outputPath){
           const extracted=await backgroundOperations.readTextOutput(operation.outputPath);
           const usageKey="tusan-ocr-quota:"+operation.id;
-          if(localStorage.getItem(usageKey)!=="consumed"){
-            const quota=await consumeToolUsageBundle("image-pdf-to-text",[
-              {metricCode:"files",units:1},
-              {metricCode:"pages",units:Math.max(1,operation.processedPages??1)},
-            ], operation.id);
+          const quotaStateKey="tusan-quota-state:"+operation.id;
+          const savedQuotaState=localStorage.getItem(quotaStateKey);
+          if(savedQuotaState==="denied"||savedQuotaState==="error"){
+            setQuotaBlocked(true);
+            setError(savedQuotaState==="denied"
+              ?"سهمیه OCR کافی نیست؛ برای ادامه سهمیه را ارتقا دهید یا پس از بازنشانی دوباره تلاش کنید."
+              :"بررسی سهمیه OCR ناموفق بود؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
+            setMessage("");
+            return;
+          }
+          if(!["consumed","1"].includes(localStorage.getItem(usageKey)??"")){
+            let quota;
+            try{
+              quota=await consumeToolUsageBundle("image-pdf-to-text",[
+                {metricCode:"files",units:1},
+                {metricCode:"pages",units:Math.max(1,operation.processedPages??1)},
+              ], operation.id);
+            }catch{
+              localStorage.setItem(quotaStateKey,"error");
+              setQuotaBlocked(true);
+              setError("بررسی سهمیه OCR ناموفق بود؛ اتصال اینترنت را بررسی و دوباره تلاش کنید.");
+              setMessage("");
+              return;
+            }
             if(!quota.allowed){
-              // Keep the operation eligible for a later retry. Marking the output as
-              // loaded here would suppress all subsequent quota checks in this page
-              // session and strand a completed OCR result until the page is remounted.
+              localStorage.setItem(quotaStateKey,"denied");
+              setQuotaBlocked(true);
               setError(quotaErrorMessage(quota,"استخراج متن OCR"));
               setMessage("");
               return;
             }
             localStorage.setItem(usageKey,"consumed");
+            localStorage.removeItem(quotaStateKey);
           }
+          setQuotaBlocked(false);
           if(!active)return;
           await saveOutputFile({toolId:"image-pdf-to-text",toolTitle:"عکس و PDF به متن",fileName:operation.outputName||"tusan-ocr.txt",blob:new Blob([extracted],{type:"text/plain;charset=utf-8"}),openAfterSave:false});
           await backgroundOperations.dismiss(operation.id).catch(()=>undefined);
@@ -108,7 +130,7 @@ export default function OcrWorkspace() {
     void refresh();
     timer=setInterval(()=>void refresh(),2500);
     return()=>{active=false;if(timer)clearInterval(timer);};
-  },[]);
+  },[quotaRetry]);
 
   function openSettings(){setSavedLanguage(language);setSettingsOpen(true)}
   function closeSettings(commit:boolean){if(!commit)setLanguage(savedLanguage);setSettingsOpen(false)}
@@ -122,7 +144,7 @@ export default function OcrWorkspace() {
       setError(native?"حجم فایل نباید بیشتر از یک گیگابایت باشد.":"در نسخه وب حجم فایل نباید بیشتر از ۲۵ مگابایت باشد.");return;
     }
     if(!isPdf&&!isSupportedImage(file)){setError("فقط تصویرهای JPG، PNG، WEBP و فایل PDF پشتیبانی می‌شوند.");return;}
-    setBusy(true);setProgress(0);setText("");setError("");
+    setBusy(true);setProgress(0);setText("");setError("");setQuotaBlocked(false);
     if(native){
       setMessage("در حال انتقال فایل به فضای خصوصی و ثبت عملیات پایدار OCR...");
       try{
@@ -277,6 +299,7 @@ export default function OcrWorkspace() {
       {busy&&<div className="mt-4"><div className="mb-2 flex justify-between text-xs"><span>پیشرفت پردازش</span><span>{fa(progress)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{width:progress+"%"}}/></div></div>}
       {message&&<p aria-live="polite" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm leading-7 text-emerald-900">{message}</p>}
       {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm leading-7 text-red-800">{error}</p>}
+      {quotaBlocked&&activeOperationId.current&&<button type="button" onClick={()=>{localStorage.removeItem("tusan-quota-state:"+activeOperationId.current);setQuotaBlocked(false);setError("");setQuotaRetry(value=>value+1)}} className="mt-2 min-h-10 rounded-xl border border-[var(--border)] px-4 text-sm font-bold">بررسی دوباره سهمیه</button>}
       {text!==""&&<div className="ocr-result-panel mt-6 overflow-hidden rounded-2xl border border-[var(--border)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-muted)] p-3"><div><strong className="text-sm font-black">متن استخراج‌شده</strong><p className="mt-1 text-[11px] text-[var(--text-muted)]">{fa(text.length)} نویسه · {fa(text.trim()?text.trim().split(/\s+/).length:0)} واژه</p></div><span className="rounded-full bg-[var(--success)]/10 px-3 py-1 text-[11px] font-bold text-[var(--success)]">قابل ویرایش</span></div>
         <div className="p-3 sm:p-4"><textarea dir="auto" value={text} onChange={e=>setText(e.target.value)} rows={14} className="ocr-result-text w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 leading-8 outline-none focus:border-[var(--primary)]"/></div>
