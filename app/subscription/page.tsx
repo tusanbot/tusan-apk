@@ -117,6 +117,11 @@ export default function SubscriptionPage() {
 
       const {data,error:invokeError}=await supabase.functions.invoke("zarinpal-payment",{body:{months,idempotencyKey:crypto.randomUUID()}});
       if(invokeError)throw invokeError;
+      if(data?.alreadyPaid===true){
+        await refreshEntitlements();
+        setPaymentNotice("این سفارش قبلاً تأیید شده است؛ وضعیت اشتراک به‌روزرسانی شد.");
+        return;
+      }
       if(typeof data?.paymentUrl!=="string"||!data.paymentUrl.startsWith("https://"))throw new Error(data?.error??"لینک پرداخت معتبر دریافت نشد.");
       window.location.assign(data.paymentUrl);
     } catch(e) {
