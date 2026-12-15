@@ -7,7 +7,7 @@ import { Capacitor } from "@capacitor/core";
 import { backgroundOperations } from "@/lib/background/operations";
 import { Download, FileText, Loader2, Upload } from "lucide-react";
 import { jsPDF } from "jspdf";
-import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const MAX_FILE_SIZE=25*1024*1024;
@@ -20,6 +20,7 @@ export default function WordToPdfWorkspace(){
  const [progress,setProgress]=useState(0);
  const [message,setMessage]=useState("");
  const [error,setError]=useState("");
+ const quotaOperation=useRef({signature:"",id:""});
 
  async function convert(){
   if(!file||busy)return;
@@ -97,9 +98,12 @@ export default function WordToPdfWorkspace(){
    if(!output)throw new Error("هیچ صفحه‌ای برای ساخت PDF وجود ندارد.");
    const base=file.name.replace(/\.docx$/i,"").trim()||"document";
    const blob=output.output("blob");
-   const quota=await consumeToolUsageBundle("word-to-pdf",[{metricCode:"files",units:1}]);
-   if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل Word به PDF"));
+   const signature=JSON.stringify({file:[file.name,file.size,file.lastModified],pages:pages.length});
+   if(quotaOperation.current.signature!==signature)quotaOperation.current={signature,id:createUsageOperationId()};
+   const quota=await consumeToolUsageBundle("word-to-pdf",[{metricCode:"files",units:1}],quotaOperation.current.id);
+   if(!quota.allowed){quotaOperation.current={signature:"",id:""};throw new Error(quotaErrorMessage(quota,"تبدیل Word به PDF"));}
    const saved=await saveOutputFile({toolId:"word-to-pdf",toolTitle:"تبدیل Word به PDF",fileName:base+".pdf",blob});
+   quotaOperation.current={signature:"",id:""};
    setMessage(saved.message+" مسیر ذخیره‌سازی: "+saved.location+" تبدیل "+fa(pages.length)+" صفحه انجام شد. چیدمان و تصاویر تا حد پشتیبانی مرورگر بازسازی شده‌اند؛ خروجی تصویری است و متن PDF قابل انتخاب یا جست‌وجو نیست.");
   }catch(cause){
    setError(cause instanceof Error?cause.message:"تبدیل فایل Word ناموفق بود.");
