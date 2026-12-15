@@ -833,6 +833,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                     </div></Section>
           )}
           {resumeStep===3&&(
+            <>
                     <Section onOpen={captureDraft} onClose={closeDraft} title="زبان‌ها و میزان تسلط"><div className="space-y-3">
                       {resumeLanguages.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
                         <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{name:e.target.value})} placeholder="مثلاً فارسی، انگلیسی، آلمانی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف زبان" onClick={()=>setResumeLanguages(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
@@ -844,6 +845,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                     {featureAccess["resume.saved_profiles"]&&<Section title="پروفایل‌های ذخیره‌شده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={resumeProfileName} onChange={setResumeProfileName} placeholder="مثلاً رزومه برنامه‌نویسی"/><button type="button" onClick={saveResumeProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره اطلاعات فعلی</button>{savedResumeProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>loadResumeProfile(profile)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه و مرورگر ذخیره می‌شوند.</p></Section>}
             
 
+            </>
           )}
           <div className="mt-4 flex gap-2 border-t border-[var(--border)] pt-3">
             <button type="button" disabled={resumeStep===0} onClick={()=>setResumeStep(s=>Math.max(0,s-1))} className="min-h-11 flex-1 rounded-xl border border-[var(--border)] font-bold disabled:opacity-40">مرحله قبل</button>
