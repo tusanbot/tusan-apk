@@ -45,6 +45,7 @@ export default function SubscriptionPage() {
   useEffect(() => {
     let alive = true;
     async function load() {
+      const native = isNativeAndroid();
       const supabase = getAppSupabase();
       if (!supabase) { if (alive) { setError("اتصال حساب کاربری در دسترس نیست."); setLoading(false); } return; }
       const [periodResult, sessionResult] = await Promise.all([
