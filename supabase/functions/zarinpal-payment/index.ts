@@ -47,11 +47,12 @@ async function createOrder(req:Request){
   const months=Number(body.months);
   if(![1,3,6,12].includes(months))return json({error:"دوره اشتراک معتبر نیست."},400);
   const idempotencyKey=typeof body.idempotencyKey==="string"&&/^[0-9a-f-]{36}$/i.test(body.idempotencyKey)?body.idempotencyKey:crypto.randomUUID();
-  const existingQuery=new URLSearchParams({select:"id,provider_order_id,status,duration_months",user_id:"eq."+user.id,payment_provider:"eq.zarinpal",idempotency_key:"eq."+idempotencyKey,limit:"1"});
+  const existingQuery=new URLSearchParams({select:"id,provider_order_id,status,duration_months,payment_provider",user_id:"eq."+user.id,idempotency_key:"eq."+idempotencyKey,limit:"1"});
   const existingResponse=await admin("subscription_orders?"+existingQuery);
   if(!existingResponse.ok)throw new Error("Could not check existing order");
   const existing=(await existingResponse.json())?.[0];
   if(existing){
+    if(existing.payment_provider!=="zarinpal")return json({error:"این کلید سفارش قبلاً برای روش پرداخت دیگری استفاده شده است."},409);
     if(Number(existing.duration_months)!==months)return json({error:"این کلید قبلاً برای دوره اشتراک دیگری استفاده شده است."},409);
     if(existing.status==="paid")return json({alreadyPaid:true,orderId:existing.id});
     if(existing.status==="pending"){
