@@ -119,7 +119,7 @@ async function callback(req:Request){
   if(order.status==="paid")return Response.redirect(resultUrl("success"),303);
   if(order.status!=="pending")return Response.redirect(resultUrl("failed"),303);
   if(status!=="OK"){
-    await admin("subscription_orders?id=eq."+order.id,{method:"PATCH",body:JSON.stringify({status:"failed"})});
+    await admin("subscription_orders?id=eq."+order.id+"&status=eq.pending",{method:"PATCH",body:JSON.stringify({status:"failed"})});
     return Response.redirect(resultUrl("cancelled"),303);
   }
   const verifyResponse=await fetch(apiBase()+"/pg/v4/payment/verify.json",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({
@@ -128,9 +128,9 @@ async function callback(req:Request){
   const verification=await verifyResponse.json().catch(()=>null);
   const code=Number(verification?.data?.code);
   const refId=verification?.data?.ref_id;
-  if(!verifyResponse.ok||![100,101].includes(code)||refId===undefined||refId===null){
+  if(!verifyResponse.ok||![100,101].includes(code)||refId===undefined||refId===null||String(refId).trim().length===0||String(refId).length>128){
     console.error("ZARINPAL_VERIFY_FAILED",order.id,verification?.data?.code);
-    await admin("subscription_orders?id=eq."+order.id,{method:"PATCH",body:JSON.stringify({status:"failed",metadata:{verification_code:Number.isFinite(code)?code:null}})});
+    await admin("subscription_orders?id=eq."+order.id+"&status=eq.pending",{method:"PATCH",body:JSON.stringify({status:"failed",metadata:{verification_code:Number.isFinite(code)?code:null}})});
     return Response.redirect(resultUrl("verification-failed"),303);
   }
   const complete=await admin("rpc/complete_zarinpal_subscription",{method:"POST",body:JSON.stringify({p_order_id:order.id,p_authority:authority,p_ref_id:String(refId)})});
