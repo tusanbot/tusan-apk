@@ -4,7 +4,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { jsPDF } from "jspdf";
-import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import { detectPaperQuad, enhanceScannedCanvas, warpPaperToA4, type ScanPreset, type PaperQuad } from "@/lib/pdf-scan-enhancer";
 import { saveOutputFile } from "@/lib/tool-history";
 import { Download, FileText, Image as ImageIcon, Loader2, RotateCcw, ShieldCheck, Trash2, Upload, ChevronRight, ChevronLeft, Crop, SlidersHorizontal, ScanText, Check, X, WandSparkles, Sun, Contrast, Type, Palette, Moon } from "lucide-react";
@@ -13,11 +13,17 @@ import { backgroundOperations } from "@/lib/background/operations";
 
 type Mode = "manager" | "merge" | "split" | "compress" | "image-to-pdf" | "pdf-to-image" | "highlight" | "remove-watermark";
 type Entry = { file: File; id: string };
+type UsageOperationState = Record<string, { signature: string; id: string }>;
+function stableUsageOperationId(state: UsageOperationState, key: string, signature: string) {
+ const current = state[key];
+ if (!current || current.signature !== signature) state[key] = { signature, id: createUsageOperationId() };
+ return state[key].id;
+}
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const size=(n:number)=>n<1024?(n+" بایت"):n<1048576?((n/1024).toFixed(1)+" کیلوبایت"):((n/1048576).toFixed(2)+" مگابایت");
 const getMode=(path:string):Mode=>path.endsWith("/merge-pdf")?"merge":path.endsWith("/split-pdf")?"split":path.endsWith("/compress-pdf")?"compress":path.endsWith("/image-to-pdf")?"image-to-pdf":path.endsWith("/pdf-to-image")?"pdf-to-image":path.endsWith("/highlight-pdf")?"highlight":path.endsWith("/remove-watermark")?"remove-watermark":"manager";
 async function loadPdfJs(){const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs",import.meta.url).toString();return pdfjs;}
-function download(blob:Blob,name:string,openAfterSave=false){void saveOutputFile({toolId:"pdf-manager",toolTitle:"مدیریت PDF",fileName:name,blob,openAfterSave}).catch(()=>undefined);}
+async function download(blob:Blob,name:string,openAfterSave=false){await saveOutputFile({toolId:"pdf-manager",toolTitle:"مدیریت PDF",fileName:name,blob,openAfterSave});}
 function readImage(file:File):Promise<{data:string;width:number;height:number;type:string}>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("خواندن تصویر ناموفق بود."));reader.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error("فایل تصویر معتبر نیست."));img.onload=()=>resolve({data:String(reader.result),width:img.naturalWidth,height:img.naturalHeight,type:file.type});img.src=String(reader.result)};reader.readAsDataURL(file)});}
 function normalizedQuad(q:PaperQuad,w:number,h:number):PaperQuad{return {tl:{x:q.tl.x/w,y:q.tl.y/h},tr:{x:q.tr.x/w,y:q.tr.y/h},br:{x:q.br.x/w,y:q.br.y/h},bl:{x:q.bl.x/w,y:q.bl.y/h}};}
 function scaledQuad(q:PaperQuad,w:number,h:number):PaperQuad{return {tl:{x:q.tl.x*w,y:q.tl.y*h},tr:{x:q.tr.x*w,y:q.tr.y*h},br:{x:q.br.x*w,y:q.br.y*h},bl:{x:q.bl.x*w,y:q.bl.y*h}};}
@@ -48,7 +54,7 @@ function UploadBox({accept,multiple,onFiles,children}:{accept:string;multiple?:b
 
 export default function PdfToolsWorkspace({path}:{path:string}){
  const mode=useMemo(()=>getMode(path),[path]);
- const previewToken=useRef(0),filterDrag=useRef<{x:number;scrollLeft:number}|null>(null),filterDragged=useRef(false),ocrQuotaOperation=useRef({fileScope:"",fileId:"",fileCharged:false,pageScope:"",pageId:""});
+ const previewToken=useRef(0),filterDrag=useRef<{x:number;scrollLeft:number}|null>(null),filterDragged=useRef(false),ocrQuotaOperation=useRef({fileScope:"",fileId:"",fileCharged:false,pageScope:"",pageId:""}),usageOperations=useRef<UsageOperationState>({});
  const [files,setFiles]=useState<Entry[]>([]),[fileName,setFileName]=useState(""),[currentPage,setCurrentPage]=useState(1),[scanTab,setScanTab]=useState<"adjust"|"crop"|"ocr">("adjust"),[intensityEnabled,setIntensityEnabled]=useState(true),[ocrText,setOcrText]=useState(""),[ocrBusy,setOcrBusy]=useState(false),[ocrStatus,setOcrStatus]=useState(""),[ocrProgress,setOcrProgress]=useState(0),[start,setStart]=useState("1"),[end,setEnd]=useState("1"),[pageCount,setPageCount]=useState(0),[preset,setPreset]=useState("balanced"),[rotation,setRotation]=useState(0),[cropTop,setCropTop]=useState(0),[cropRight,setCropRight]=useState(0),[cropBottom,setCropBottom]=useState(0),[cropLeft,setCropLeft]=useState(0),[backgroundStrength,setBackgroundStrength]=useState(88),[textStrength,setTextStrength]=useState(72),[noiseReduction,setNoiseReduction]=useState(36),[autoCrop,setAutoCrop]=useState(true),[scanPreset,setScanPreset]=useState<ScanPreset>("auto"),[fineRotation,setFineRotation]=useState(0),[manualQuad,setManualQuad]=useState<PaperQuad|null>(null),[dragCorner,setDragCorner]=useState<number|null>(null),[panelSnapshot,setPanelSnapshot]=useState<any>(null),[panelOpen,setPanelOpen]=useState(false),[scanPreview,setScanPreview]=useState<{source:string;before:string;after:string;width:number;height:number;quad:PaperQuad}|null>(null),[scanPreviewMode,setScanPreviewMode]=useState<"before"|"after">("after"),[scanFilterPreviews,setScanFilterPreviews]=useState<{id:ScanPreset;label:string;url:string}[]>([]),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[preview,setPreview]=useState<string[]>([]),[previewPageNumbers,setPreviewPageNumbers]=useState<number[]>([]);
  const [featureAccess,setFeatureAccess]=useState<Record<string,boolean>>({"pdf.batch_processing":false,"pdf.advanced_export":false,"scan.batch_processing":false,"scan.advanced_cleanup":false});
  const [exportFormat,setExportFormat]=useState<"png"|"jpeg">("png"),[exportScale,setExportScale]=useState(1.6);
@@ -63,6 +69,9 @@ export default function PdfToolsWorkspace({path}:{path:string}){
  const canBatchScan=featureAccess["scan.batch_processing"]===true;
  const canAdvancedExport=featureAccess["pdf.advanced_export"]===true;
  const canAdvancedCleanup=featureAccess["scan.advanced_cleanup"]===true;
+ const usageId=(key:string,signature:string)=>stableUsageOperationId(usageOperations.current,key,signature);
+ const completeUsage=(key:string)=>{delete usageOperations.current[key];};
+ const fileIdentity=(entry:Entry)=>({id:entry.id,name:entry.file.name,size:entry.file.size,lastModified:entry.file.lastModified,type:entry.file.type});
  useEffect(()=>()=>{preview.forEach(url=>URL.revokeObjectURL(url));if(scanPreview){URL.revokeObjectURL(scanPreview.before);URL.revokeObjectURL(scanPreview.after)}},[preview,scanPreview]);
  const title=mode==="merge"?"ادغام PDF":mode==="split"?"تقسیم PDF":mode==="compress"?"کاهش حجم PDF":mode==="image-to-pdf"?"تبدیل عکس به PDF":mode==="pdf-to-image"?"تبدیل PDF به عکس":mode==="highlight"?"بهبود اسکن PDF":mode==="remove-watermark"?"حذف واترمارک PDF":"مدیریت PDF";
  const add=(incoming:File[])=>{
@@ -153,13 +162,14 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   try{
    const staged=await backgroundOperations.stageFile(file);
    stagedPath=staged.sourcePath;
-   const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}]);
+   const operationId=usageId("pdf-split-background",JSON.stringify({file:fileIdentity(files[0]),from,to,fileName}));const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}],operationId);
    if(!quota.allowed){await backgroundOperations.deleteStagedFile(stagedPath);stagedPath="";throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));}
    const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"document")).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,70)||"document";
    const operation=await backgroundOperations.enqueuePdfSplit(stagedPath,base+"-pages-"+from+"-"+to+".pdf",from,to);
    stagedPath="";
    setMessage("عملیات تقسیم PDF در صف پایدار اندروید ثبت شد. حتی با خروج از این صفحه، سیستم‌عامل اجرای آن را مدیریت می‌کند.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
+   completeUsage("pdf-split-background");
   }catch(cause){if(stagedPath)await backgroundOperations.deleteStagedFile(stagedPath).catch(()=>{});setError(cause instanceof Error?cause.message:"ثبت عملیات پس‌زمینه PDF ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
@@ -173,7 +183,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   try{
    const staged=await backgroundOperations.stageFile(file);
    stagedPath=staged.sourcePath;
-   const quota=await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:1}]);
+   const operationId=usageId("pdf-compress-background",JSON.stringify({file:fileIdentity(files[0]),preset:selectedPreset,fileName}));const quota=await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:1}],operationId);
    if(!quota.allowed){await backgroundOperations.deleteStagedFile(stagedPath);stagedPath="";throw new Error(quotaErrorMessage(quota,"فشرده‌سازی PDF"));}
    const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"")||"document").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,65)||"document";
    const outputName=base+"-compressed-"+Date.now()+".pdf";
@@ -181,6 +191,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    stagedPath="";
    setMessage("فشرده‌سازی تصویری PDF در صف پایدار اندروید ثبت شد. متن قابل انتخاب، لینک‌ها و فرم‌های PDF در این روش حفظ نمی‌شوند.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
+   completeUsage("pdf-compress-background");
   }catch(cause){if(stagedPath)await backgroundOperations.deleteStagedFile(stagedPath).catch(()=>{});setError(cause instanceof Error?cause.message:"ثبت فشرده‌سازی پس‌زمینه ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
@@ -197,13 +208,14 @@ export default function PdfToolsWorkspace({path}:{path:string}){
     const staged=await backgroundOperations.stageFile(files[index].file);
     stagedPaths.push(staged.sourcePath);
    }
-   const quota=await consumeToolUsageBundle("pdf-merge",[{metricCode:"operations",units:1}]);
+   const operationId=usageId("pdf-merge-background",JSON.stringify({files:files.map(fileIdentity),fileName}));const quota=await consumeToolUsageBundle("pdf-merge",[{metricCode:"operations",units:1}],operationId);
    if(!quota.allowed){await Promise.all(stagedPaths.map(path=>backgroundOperations.deleteStagedFile(path).catch(()=>{})));stagedPaths.length=0;throw new Error(quotaErrorMessage(quota,"ادغام PDF"));}
    const base=(fileName.trim()||"tusan-merged").replace(/\.pdf$/i,"").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,70)||"tusan-merged";
    const operation=await backgroundOperations.enqueuePdfMerge(stagedPaths,base+"-merged.pdf");
    stagedPaths.length=0;
    setMessage("ادغام PDF در صف پایدار اندروید ثبت شد. ترتیب فایل‌ها مطابق فهرست انتخاب‌شده حفظ می‌شود.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
+   completeUsage("pdf-merge-background");
   }catch(cause){await Promise.all(stagedPaths.map(path=>backgroundOperations.deleteStagedFile(path).catch(()=>{})));setError(cause instanceof Error?cause.message:"ثبت عملیات ادغام پس‌زمینه ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
@@ -220,7 +232,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
     const staged=await backgroundOperations.stageFile(files[index].file);
     stagedPaths.push(staged.sourcePath);
    }
-   const quota=await consumeToolUsageBundle("image-to-pdf",[{metricCode:"operations",units:1}]);
+   const operationId=usageId("image-to-pdf-background",JSON.stringify({files:files.map(fileIdentity),fileName}));const quota=await consumeToolUsageBundle("image-to-pdf",[{metricCode:"operations",units:1}],operationId);
    if(!quota.allowed){await Promise.all(stagedPaths.map(path=>backgroundOperations.deleteStagedFile(path).catch(()=>{})));stagedPaths.length=0;throw new Error(quotaErrorMessage(quota,"تبدیل تصویر به PDF"));}
    const base=(fileName.trim()||"tusan-images").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,65)||"tusan-images";
    const outputName=base+"-"+Date.now()+".pdf";
@@ -228,6 +240,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    stagedPaths.length=0;
    setMessage("تبدیل تصاویر به PDF در صف پایدار اندروید ثبت شد. ترتیب صفحات مطابق ترتیب انتخاب تصاویر حفظ می‌شود.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
+   completeUsage("image-to-pdf-background");
   }catch(cause){await Promise.all(stagedPaths.map(path=>backgroundOperations.deleteStagedFile(path).catch(()=>{})));setError(cause instanceof Error?cause.message:"ثبت تبدیل تصاویر به PDF ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
@@ -244,7 +257,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   try{
    const staged=await backgroundOperations.stageFile(file);
    stagedPath=staged.sourcePath;
-   const quota=await consumeToolUsageBundle("pdf-to-image",[{metricCode:"files",units:1}]);
+   const operationId=usageId("pdf-to-image-background",JSON.stringify({file:fileIdentity(files[0]),from,to,format,scale,fileName}));const quota=await consumeToolUsageBundle("pdf-to-image",[{metricCode:"files",units:1}],operationId);
    if(!quota.allowed){await backgroundOperations.deleteStagedFile(stagedPath);stagedPath="";throw new Error(quotaErrorMessage(quota,"تبدیل PDF به تصویر"));}
    const base=(fileName.trim()||file.name.replace(/\.pdf$/i,"")||"document").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,65)||"document";
    const outputName=base+"-images-"+Date.now()+".zip";
@@ -252,6 +265,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    stagedPath="";
    setMessage("تبدیل صفحات به تصاویر در صف پایدار اندروید ثبت شد. خروجی به‌صورت فایل ZIP شامل تصاویر هر صفحه آماده می‌شود.");
    window.dispatchEvent(new CustomEvent("tusan-background-operation-enqueued",{detail:{id:operation.id}}));
+   completeUsage("pdf-to-image-background");
   }catch(cause){if(stagedPath)await backgroundOperations.deleteStagedFile(stagedPath).catch(()=>{});setError(cause instanceof Error?cause.message:"ثبت تبدیل PDF به تصویر ناموفق بود.");setMessage("");}
   finally{setBusy(false);}
  }
@@ -263,14 +277,14 @@ export default function PdfToolsWorkspace({path}:{path:string}){
    if(mode==="merge"){
     if(files.length<2)throw new Error("برای ادغام حداقل دو فایل PDF لازم است.");
     const output=await PDFDocument.create();for(const entry of files){const source=await PDFDocument.load(await entry.file.arrayBuffer());const pages=await output.copyPages(source,source.getPageIndices());pages.forEach(page=>output.addPage(page));}
-    const bytes=await output.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("pdf-merge",[{metricCode:"operations",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"ادغام PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-merged.pdf");setMessage("فایل‌های PDF با حفظ ترتیب انتخاب‌شده ادغام شدند.");
+    const bytes=await output.save({useObjectStreams:true});const operationId=usageId("pdf-merge",JSON.stringify({files:files.map(fileIdentity)}));const quota=await consumeToolUsageBundle("pdf-merge",[{metricCode:"operations",units:1}],operationId);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"ادغام PDF"));await download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-merged.pdf");completeUsage("pdf-merge");setMessage("فایل‌های PDF با حفظ ترتیب انتخاب‌شده ادغام شدند.");
    }else if(mode==="split"){
     const source=await PDFDocument.load(await files[0].file.arrayBuffer());const total=source.getPageCount();
     const from=Number(start),to=Number(end);
     if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to>total)throw new Error("بازه صفحات معتبر نیست؛ شماره شروع و پایان باید عدد صحیح و در محدوده تعداد صفحات فایل باشند.");
 
     const output=await PDFDocument.create();const pages=await output.copyPages(source,Array.from({length:to-from+1},(_,i)=>from-1+i));pages.forEach(page=>output.addPage(page));
-    const bytes=await output.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-pages-"+from+"-"+to+".pdf");setMessage(fa(to-from+1)+" صفحه استخراج شد.");
+    const bytes=await output.save({useObjectStreams:true});const operationId=usageId("pdf-split",JSON.stringify({file:fileIdentity(files[0]),from,to}));const quota=await consumeToolUsageBundle("pdf-split",[{metricCode:"operations",units:1}],operationId);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تقسیم PDF"));await download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-pages-"+from+"-"+to+".pdf");completeUsage("pdf-split");setMessage(fa(to-from+1)+" صفحه استخراج شد.");
    }else if(mode==="image-to-pdf"){
     const output=await PDFDocument.create();
     for(const entry of files){
@@ -283,7 +297,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
      const w=embedded.width*scale,h=embedded.height*scale;
      page.drawImage(embedded,{x:(pageWidth-w)/2,y:(pageHeight-h)/2,width:w,height:h});
     }
-    const bytes=await output.save({useObjectStreams:true});const quota=await consumeToolUsageBundle("image-to-pdf",[{metricCode:"operations",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل تصویر به PDF"));download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-images.pdf");setMessage(fa(files.length)+" تصویر با حفظ جهت افقی یا عمودی در یک PDF قرار گرفت.");
+    const bytes=await output.save({useObjectStreams:true});const operationId=usageId("image-to-pdf",JSON.stringify({files:files.map(fileIdentity)}));const quota=await consumeToolUsageBundle("image-to-pdf",[{metricCode:"operations",units:1}],operationId);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل تصویر به PDF"));await download(new Blob([Uint8Array.from(bytes).buffer as ArrayBuffer],{type:"application/pdf"}),"tusan-images.pdf");completeUsage("image-to-pdf");setMessage(fa(files.length)+" تصویر با حفظ جهت افقی یا عمودی در یک PDF قرار گرفت.");
    }else if(mode==="pdf-to-image"){
     const pdfjs=await loadPdfJs();const pdf=await pdfjs.getDocument({data:await files[0].file.arrayBuffer()}).promise;const urls:string[]=[];
     try{
@@ -306,7 +320,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
        }finally{canvas.width=1;canvas.height=1;}
       }finally{page.cleanup();}
      }
-     const quota=await consumeToolUsageBundle("pdf-to-image",[{metricCode:"files",units:1}]);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل PDF به تصویر"));setPreview(urls);setPreviewPageNumbers(Array.from({length:urls.length},(_,i)=>from+i));setMessage(fa(urls.length)+" صفحه به تصویر PNG تبدیل شد. هر صفحه را جداگانه ذخیره کنید.");
+     const operationId=usageId("pdf-to-image",JSON.stringify({file:fileIdentity(files[0]),from,to,format:canAdvancedExport?exportFormat:"png",scale:canAdvancedExport?exportScale:1.6}));const quota=await consumeToolUsageBundle("pdf-to-image",[{metricCode:"files",units:1}],operationId);if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"تبدیل PDF به تصویر"));setPreview(urls);setPreviewPageNumbers(Array.from({length:urls.length},(_,i)=>from+i));completeUsage("pdf-to-image");setMessage(fa(urls.length)+" صفحه به تصویر PNG تبدیل شد. هر صفحه را جداگانه ذخیره کنید.");
     }catch(error){urls.forEach(url=>URL.revokeObjectURL(url));throw error;}
     finally{await pdf.destroy();}
    }else if(mode==="compress"||mode==="highlight"){
@@ -357,11 +371,15 @@ export default function PdfToolsWorkspace({path}:{path:string}){
      await pdf.destroy();
     }
     const totalPages=outputs.reduce((sum,item)=>sum+item.pages,0);
+    const usageFeature=mode==="highlight"?"pdf-scan-enhancer":"pdf-compress";
+    const signature=JSON.stringify({mode,files:files.map(fileIdentity),preset,rotation,fineRotation,autoCrop,manualQuad,cropTop,cropRight,cropBottom,cropLeft,backgroundStrength,textStrength,noiseReduction,scanPreset,intensityEnabled,exportedPages:outputs.map(item=>item.pages)});
+    const operationId=usageId(usageFeature,signature);
     const quota=mode==="highlight"
-      ?await consumeToolUsageBundle("pdf-scan-enhancer",[{metricCode:"files",units:outputs.length},{metricCode:"pages",units:totalPages}])
-      :await consumeToolUsageBundle("pdf-compress",[{metricCode:"files",units:outputs.length}]);
+      ?await consumeToolUsageBundle(usageFeature,[{metricCode:"files",units:outputs.length},{metricCode:"pages",units:totalPages}],operationId)
+      :await consumeToolUsageBundle(usageFeature,[{metricCode:"files",units:outputs.length}],operationId);
     if(!quota.allowed)throw new Error(quotaErrorMessage(quota,mode==="highlight"?"بهبود اسکن PDF":"فشرده‌سازی PDF"));
-    outputs.forEach(item=>download(item.blob,item.name,false));
+    await Promise.all(outputs.map(item=>download(item.blob,item.name,false)));
+    completeUsage(usageFeature);
     setMessage(mode==="highlight"?fa(outputs.length)+" فایل و "+fa(totalPages)+" صفحه با تنظیمات اسکن پردازش شد. خروجی تصویری است و متن آن مانند PDF اصلی قابل انتخاب نیست.":"فشرده‌سازی "+fa(outputs.length)+" فایل PDF انجام شد.");
    }else if(mode==="remove-watermark"){
     const source=await PDFDocument.load(await files[0].file.arrayBuffer());let removed=0;
