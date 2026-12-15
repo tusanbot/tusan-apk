@@ -49,6 +49,10 @@ begin
   end if;
 
   v_event_id := p_authority || ':' || p_ref_id;
+  -- Serialize this provider reference globally, even if duplicate callbacks target different accounts.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_event_id, 1)
+  );
   if exists (
     select 1
     from public.subscription_payment_events
