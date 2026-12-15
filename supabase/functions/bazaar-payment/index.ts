@@ -464,7 +464,7 @@ async function refreshMySubscription(userId: string) {
   if (!resultResponse.ok) throw new Error("Could not refresh Bazaar subscription entitlement");
   const result = await resultResponse.json();
   if (!result?.ok) return json({ ok: false, reason: result?.reason }, 409);
-  return json({ ok: true, refreshed: true, expired: result.expired === true, periodEnd: result.period_end ?? null });
+  return json({ ok: true, refreshed: true, expired: result.expired === true, periodEnd: result.period_end ?? null, autoRenewing: validity.autoRenewing });
 }
 
 Deno.serve(async (req: Request) => {
