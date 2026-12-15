@@ -46,7 +46,7 @@ if (!colors.includes('name="tosan_icon_background"')) {
 
 const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
 let manifest = await readFile(manifestPath, "utf8");
-const appTag = /<application\\b[^>]*>/;
+const appTag = /<application\b[^>]*>/;
 if (!appTag.test(manifest)) throw new Error("Android application element was not found");
 manifest = manifest.replace(appTag, tag => {
   let next = tag;
