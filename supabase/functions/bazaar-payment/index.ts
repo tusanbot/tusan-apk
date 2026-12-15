@@ -419,7 +419,9 @@ async function refreshMySubscription(userId: string) {
     select: "provider_subscription_id",
     user_id: `eq.${userId}`,
     payment_provider: "eq.bazaar",
-    status: "in.(active,trialing)",
+    // Include locally expired rows: the same Bazaar purchase token can be
+    // renewed after a gap, and must remain discoverable for server validation.
+    status: "in.(active,trialing,expired)",
     limit: "1",
   });
   const subscriptionResponse = await admin(`app_subscriptions?${subscriptionQuery}`);
