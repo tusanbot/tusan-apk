@@ -146,7 +146,8 @@ begin
     v_event_type := 'subscription_renewal_verified';
 
     update public.app_subscriptions
-    set status = 'active',
+    set plan_code = 'plus',
+        status = 'active',
         current_period_end = p_valid_until,
         metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
           'last_order_id', p_order_id,
