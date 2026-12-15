@@ -71,7 +71,8 @@ begin
     return pg_catalog.jsonb_build_object('ok', false, 'reason', 'order_state_changed');
   end if;
 
-  if found and v_subscription.payment_provider = 'bazaar'
+  if v_subscription.user_id is not null
+     and v_subscription.payment_provider = 'bazaar'
      and v_subscription.provider_subscription_id = p_purchase_token
      and v_subscription.status in ('active', 'trialing') then
     update public.app_subscriptions
