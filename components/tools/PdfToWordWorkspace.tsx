@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableRow, TextRun, WidthType
@@ -305,6 +305,7 @@ export default function PdfToWordWorkspace() {
   const [featuresReady, setFeaturesReady] = useState(false);
   const [canUseFontControls, setCanUseFontControls] = useState(false);
   const [canReconstructTables, setCanReconstructTables] = useState(false);
+  const quotaOperation = useRef({ signature: "", id: "" });
 
   useEffect(() => {
     let active = true;
@@ -382,16 +383,20 @@ export default function PdfToWordWorkspace() {
       await ensureRequestedFeatures();
       const doc = buildDocx(pages, font, includePageBreaks, preserveTables);
       const blob = await Packer.toBlob(doc);
+      const signature = JSON.stringify({ file: file ? [file.name, file.size, file.lastModified] : null, pages: pages.length });
+      if (quotaOperation.current.signature !== signature) quotaOperation.current = { signature, id: createUsageOperationId() };
       const quota = await consumeToolUsageBundle("pdf-to-word", [
         { metricCode: "files", units: 1 },
         { metricCode: "pages", units: pages.length },
-      ]);
+      ], quotaOperation.current.id);
       if (!quota.allowed) {
+        quotaOperation.current = { signature: "", id: "" };
         setError(quotaErrorMessage(quota, "تبدیل PDF به Word"));
         setMessage("");
         return;
       }
       const saved = await saveOutputFile({ toolId: "pdf-to-word", toolTitle: "تبدیل PDF به Word", fileName: (file?.name.replace(/\.pdf$/i, "") || "document") + ".docx", blob });
+      quotaOperation.current = { signature: "", id: "" };
       setMessage(saved.message + " مسیر ذخیره‌سازی: " + saved.location + " برای نمایش دقیق فونت انتخابی، همان فونت باید روی دستگاه مقصد نصب باشد.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ساخت فایل Word ناموفق بود.");
