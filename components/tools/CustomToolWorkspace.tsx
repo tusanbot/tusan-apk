@@ -164,6 +164,8 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const [nextResumeLevelId, setNextResumeLevelId] = useState(3);
   const [resumeTemplate, setResumeTemplate] = useState<"classic" | "minimal" | "hero" | "sidebar" | "gradient" | "striped">("classic");
   const [resumeAccent, setResumeAccent] = useState("#0f766e");
+  const [resumeFont, setResumeFont] = useState<"Vazirmatn" | "Tahoma" | "Arial" | "Georgia">("Vazirmatn");
+  const [resumeStep, setResumeStep] = useState(0);
   const [resumeCustomizerOpen, setResumeCustomizerOpen] = useState(false);
   const [resumeProfileName, setResumeProfileName] = useState("");
   const [savedResumeProfiles, setSavedResumeProfiles] = useState<{ name: string; data: Record<string, unknown> }[]>([]);
@@ -522,7 +524,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   }
 
   function resumeUsageSignature() {
-    return JSON.stringify({fullName,jobTitle,phone,email,city,website,summary,experience,education,courses,projects,achievements,interests,resumeSkills,resumeLanguages,resumePhoto,resumeTemplate,resumeAccent});
+    return JSON.stringify({fullName,jobTitle,phone,email,city,website,summary,experience,education,courses,projects,achievements,interests,resumeSkills,resumeLanguages,resumePhoto,resumeTemplate,resumeAccent,resumeFont});
   }
   async function consumeResumeQuota(operationRef: UsageOperationRef) {
     const operationId = stableUsageOperationId(operationRef, resumeUsageSignature());
@@ -646,7 +648,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       setNotice("برای ذخیره پروفایل، نام پروفایل و نام صاحب رزومه را وارد کنید.");
       return;
     }
-    const data = { fullName, jobTitle, phone, email, city, summary, experience, education, skills, courses, languages, projects, achievements, interests, website, resumePhoto, resumeSkills, resumeLanguages, resumeTemplate, resumeAccent };
+    const data = { fullName, jobTitle, phone, email, city, summary, experience, education, skills, courses, languages, projects, achievements, interests, website, resumePhoto, resumeSkills, resumeLanguages, resumeTemplate, resumeAccent, resumeFont };
     const next = [...savedResumeProfiles.filter(item => item.name !== name), { name, data }];
     try {
       localStorage.setItem("tusan-resume-profiles-v1", JSON.stringify(next));
@@ -664,6 +666,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     setWebsite(String(d.website ?? "")); setResumePhoto(String(d.resumePhoto ?? ""));
     if (["classic", "minimal", "hero", "sidebar", "gradient", "striped"].includes(String(d.resumeTemplate))) setResumeTemplate(d.resumeTemplate as typeof resumeTemplate);
     if (typeof d.resumeAccent === "string" && /^#[0-9a-f]{6}$/i.test(d.resumeAccent)) setResumeAccent(d.resumeAccent);
+    if (["Vazirmatn","Tahoma","Arial","Georgia"].includes(String(d.resumeFont))) setResumeFont(d.resumeFont as typeof resumeFont);
     const loadedSkills = Array.isArray(d.resumeSkills) ? d.resumeSkills as ResumeLevel[] : [];
     const loadedLanguages = Array.isArray(d.resumeLanguages) ? d.resumeLanguages as ResumeLevel[] : [];
     setResumeSkills(loadedSkills);
@@ -732,6 +735,42 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     setDraftSnapshot(null);
   }
 
+  const resumePreview = (
+          <div className="resume-print-area">
+            <article className="resume-document mx-auto mt-4 w-full max-w-[820px] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-xl" dir="rtl" style={{fontFamily:resumeFont==="Vazirmatn"?"Vazirmatn, sans-serif":resumeFont, "--resume-accent":resumeAccent} as React.CSSProperties}>
+              {resumeTemplate==="sidebar" ? <div className="grid min-h-[900px] grid-cols-[minmax(190px,0.72fr)_minmax(0,1.8fr)] max-sm:grid-cols-1">
+                <aside className="p-6 text-white" style={{background:resumeAccent}}>
+                  {resumePhoto&&<img src={resumePhoto} alt="تصویر شخصی" className="mx-auto mb-4 h-32 w-32 rounded-full border-4 border-white/70 object-cover"/>}
+                  <h1 className="text-2xl font-black">{fullName||"نام و نام خانوادگی"}</h1><p className="mt-2 text-sm opacity-90">{jobTitle||"عنوان شغلی"}</p>
+                  <h2 className="mt-8 border-b border-white/40 pb-2 text-sm font-black">اطلاعات تماس</h2>
+                  {[phone,email,city,website].filter(Boolean).map((value,i)=><p key={i} className="mt-2 break-all text-xs leading-6">{value}</p>)}
+                  <h2 className="mt-8 border-b border-white/40 pb-2 text-sm font-black">مهارت‌ها</h2>
+                  {resumeSkills.filter(x=>x.name.trim()).map(item=><div key={item.id} className="mt-3"><div className="flex justify-between gap-2 text-xs"><span>{item.name}</span><span>{item.level}٪</span></div><div className="mt-1 h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{width:item.level+"%"}}/></div></div>)}
+                  <h2 className="mt-8 border-b border-white/40 pb-2 text-sm font-black">زبان‌ها</h2>
+                  {resumeLanguages.filter(x=>x.name.trim()).map(item=><div key={item.id} className="mt-3"><div className="flex justify-between gap-2 text-xs"><span>{item.name}</span><span>{item.level}٪</span></div><div className="mt-1 h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{width:item.level+"%"}}/></div></div>)}
+                </aside>
+                <main className="space-y-5 p-7">
+                  {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses],["پروژه‌ها و نمونه‌کارها",projects],["دستاوردها و افتخارات",achievements],["علایق و فعالیت‌های تکمیلی",interests]].filter(([,v])=>String(v).trim()).map(([heading,value])=><section key={String(heading)}><h2 className="mb-2 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
+                </main>
+              </div> : <>
+                <header className="flex items-center gap-5 p-7" style={resumeTemplate==="hero"?{background:resumeAccent,color:"#fff"}:resumeTemplate==="gradient"?{background:"linear-gradient(120deg,"+resumeAccent+",#101d35)",color:"#fff"}:{borderTop:"7px solid "+resumeAccent}}>
+                  {resumePhoto&&<img src={resumePhoto} alt="تصویر شخصی" className="h-28 w-28 shrink-0 rounded-2xl object-cover" style={resumeTemplate==="hero"?{border:"3px solid #ffffffaa"}:{}}/>}
+                  <div className="min-w-0"><h1 className="text-3xl font-black">{fullName||"نام و نام خانوادگی"}</h1><p className="mt-2 text-lg font-bold opacity-90">{jobTitle||"عنوان شغلی"}</p>
+                    {resumeTemplate==="hero"||resumeTemplate==="gradient"?<p className="mt-3 text-xs leading-6 opacity-90">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>:null}
+                  </div>
+                </header>
+                <div className="p-7">
+                  {resumeTemplate==="striped"&&<table className="mb-6 w-full border-collapse text-sm"><tbody>{[["تلفن",phone],["ایمیل",email],["شهر",city],["وب‌سایت",website]].filter(([,v])=>String(v).trim()).map(([label,value],i)=><tr key={String(label)} style={{background:i%2===0?"#edf2f7":"#fff"}}><th className="w-1/4 p-3 text-right">{label}</th><td className="p-3">{value}</td></tr>)}</tbody></table>}
+                  {resumeTemplate!=="hero"&&resumeTemplate!=="gradient"&&resumeTemplate!=="striped"&&<p className="mb-6 text-xs leading-7 text-slate-600">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>}
+                  {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses]].filter(([,v])=>String(v).trim()).map(([heading,value],i)=><section key={String(heading)} className="mb-5 p-3" style={resumeTemplate==="striped"?{background:i%2===0?"#f1f5f9":"#fff",borderRight:"4px solid "+resumeAccent}:{}}><h2 className="mb-2 text-lg font-black" style={{color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
+                  {<div className="grid gap-5 sm:grid-cols-2">
+                    {[{heading:"مهارت‌ها",items:resumeSkills},{heading:"زبان‌ها",items:resumeLanguages}].map(({heading,items})=><section key={heading}><h2 className="mb-3 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2>{items.filter(item=>item.name.trim()).map(item=><div key={item.id} className="mb-3"><div className="mb-1 flex justify-between gap-2 text-xs"><strong>{item.name}</strong><span>{fa(item.level)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full" style={{width:item.level+"%",background:resumeAccent}}/></div></div>)}</section>)}
+                  </div>}
+                </div>
+              </>}
+            </article>
+          </div>
+  );
   const Root = embedded ? "div" : "main";
   return <Root dir="rtl" className={embedded ? "space-y-4" : "mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6"}>
     {!embedded && <header className={"tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7 "+(isResume?"print:hidden":"")}><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><div className="flex items-center gap-3"><ToolIcon toolId={tool.id} mode={tool.mode} size={25} className="workspace-hero-icon"/><h1 className="text-2xl font-black">{tool.title}</h1></div><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p></header>}
@@ -748,103 +787,95 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
 
     {isResume && <>
       <div className="print:hidden space-y-4">
-        <Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تصویر"><div className="grid gap-3 sm:grid-cols-2">
-          <Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/>
-          <Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/>
-          <Field label="شماره تماس" value={phone} onChange={setPhone}/>
-          <Field label="ایمیل" value={email} onChange={setEmail}/>
-          <Field label="شهر محل سکونت" value={city} onChange={setCity}/>
-          <Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/>
+        <div className="mb-3 grid grid-cols-4 gap-2" aria-label="مراحل تکمیل رزومه">
+          {["اطلاعات فردی","سوابق و تحصیلات","مهارت‌ها","زبان‌ها"].map((label,index)=><button key={label} type="button" onClick={()=>setResumeStep(index)} className={"rounded-xl border px-2 py-3 text-center text-xs font-black transition "+(resumeStep===index?"border-[var(--primary)] bg-[var(--primary)] text-white":"border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]")}><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full border border-current">{fa(index+1)}</span>{label}</button>)}
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-[var(--surface-muted)] p-3">
-          {resumePhoto ? <img src={resumePhoto} alt="تصویر رزومه" className="h-20 w-20 rounded-2xl object-cover"/> : <div className="grid h-20 w-20 place-items-center rounded-2xl bg-[var(--surface)] text-2xl">👤</div>}
-          <div className="min-w-0 flex-1"><label className="block text-sm font-bold">تصویر پروفایل (حداکثر ۳ مگابایت)<input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={e=>selectResumePhoto(e.target.files?.[0])} className="mt-2 block w-full text-xs"/></label><p className="mt-1 text-xs text-[var(--text-muted)]">تصویر در پیش‌نمایش، چاپ و خروجی Word استفاده می‌شود.</p></div>
-          {resumePhoto&&<button type="button" onClick={()=>setResumePhoto("")} className="rounded-lg px-3 py-2 text-xs font-bold text-red-600">حذف تصویر</button>}
-        </div></Section>
-
-        <Section onOpen={captureDraft} onClose={closeDraft} title="خلاصه، سوابق و تحصیلات"><div className="space-y-3">
-          <Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/>
-          <Area label="سوابق شغلی (هر تجربه در یک خط یا چند خط)" value={experience} onChange={setExperience}/>
-          <Area label="تحصیلات" value={education} onChange={setEducation}/>
-          <Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/>
-          <Area label="پروژه‌ها و نمونه‌کارها" value={projects} onChange={setProjects}/>
-          <Area label="دستاوردها و افتخارات" value={achievements} onChange={setAchievements}/>
-          <Area label="علایق و فعالیت‌های تکمیلی" value={interests} onChange={setInterests}/>
-        </div></Section>
-
-        <Section onOpen={captureDraft} onClose={closeDraft} title="مهارت‌ها و میزان تسلط"><div className="space-y-3">
-          {resumeSkills.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
-            <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeSkills,item.id,{name:e.target.value})} placeholder="مثلاً مدیریت پروژه، Excel، طراحی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف مهارت" onClick={()=>setResumeSkills(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
-            <div className="mt-3 flex items-center gap-3"><input type="range" min="0" max="100" step="5" value={item.level} onChange={e=>updateResumeLevel(setResumeSkills,item.id,{level:Number(e.target.value)})} className="min-w-0 flex-1 accent-[var(--primary)]" aria-label={"درصد تسلط "+item.name}/><strong className="w-12 text-left text-sm tabular-nums">{fa(item.level)}٪</strong></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--primary)]" style={{width:item.level+"%"}}/></div>
-          </div>)}
-          <button type="button" onClick={()=>{setResumeSkills(old=>[...old,{id:nextResumeLevelId,name:"",level:70}]);setNextResumeLevelId(x=>x+1);}} className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن مهارت</button>
-        </div></Section>
-
-        <Section onOpen={captureDraft} onClose={closeDraft} title="زبان‌ها و میزان تسلط"><div className="space-y-3">
-          {resumeLanguages.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
-            <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{name:e.target.value})} placeholder="مثلاً فارسی، انگلیسی، آلمانی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف زبان" onClick={()=>setResumeLanguages(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
-            <div className="mt-3 flex items-center gap-3"><input type="range" min="0" max="100" step="5" value={item.level} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{level:Number(e.target.value)})} className="min-w-0 flex-1 accent-[var(--primary)]" aria-label={"درصد تسلط "+item.name}/><strong className="w-12 text-left text-sm tabular-nums">{fa(item.level)}٪</strong></div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--primary)]" style={{width:item.level+"%"}}/></div>
-          </div>)}
-          <button type="button" onClick={()=>{setResumeLanguages(old=>[...old,{id:nextResumeLevelId,name:"",level:70}]);setNextResumeLevelId(x=>x+1);}} className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن زبان</button>
-        </div></Section>
-
-        {featureAccess["resume.saved_profiles"]&&<Section title="پروفایل‌های ذخیره‌شده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={resumeProfileName} onChange={setResumeProfileName} placeholder="مثلاً رزومه برنامه‌نویسی"/><button type="button" onClick={saveResumeProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره اطلاعات فعلی</button>{savedResumeProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>loadResumeProfile(profile)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه و مرورگر ذخیره می‌شوند.</p></Section>}
-
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="font-black">پیش‌نمایش زنده رزومه</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با تغییر اطلاعات، مهارت‌ها و درصد زبان‌ها، پیش‌نمایش به‌روزرسانی می‌شود.</p><p className="mt-1 text-[11px] text-[var(--text-muted)]">سهمیه رایگان: روزانه ۲ رزومه و ماهانه ۱۰ رزومه؛ برای ثبت سهمیه باید وارد حساب رایگان شوید.</p></div><button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-black text-white">انتخاب قالب و دریافت</button></div>
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
+          <div className="mb-3 flex items-center justify-between"><strong className="font-black">{["مرحله اول: اطلاعات فردی","مرحله دوم: سوابق و تحصیلات","مرحله سوم: مهارت‌ها","مرحله چهارم: زبان‌ها"][resumeStep]}</strong><span className="text-xs text-[var(--text-muted)]">{fa(resumeStep+1)} از ۴</span></div>
+          {resumeStep===0&&(
+                    <Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تصویر"><div className="grid gap-3 sm:grid-cols-2">
+                      <Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/>
+                      <Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/>
+                      <Field label="شماره تماس" value={phone} onChange={setPhone}/>
+                      <Field label="ایمیل" value={email} onChange={setEmail}/>
+                      <Field label="شهر محل سکونت" value={city} onChange={setCity}/>
+                      <Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/>
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-[var(--surface-muted)] p-3">
+                      {resumePhoto ? <img src={resumePhoto} alt="تصویر رزومه" className="h-20 w-20 rounded-2xl object-cover"/> : <div className="grid h-20 w-20 place-items-center rounded-2xl bg-[var(--surface)] text-2xl">👤</div>}
+                      <div className="min-w-0 flex-1"><label className="block text-sm font-bold">تصویر پروفایل (حداکثر ۳ مگابایت)<input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" onChange={e=>selectResumePhoto(e.target.files?.[0])} className="mt-2 block w-full text-xs"/></label><p className="mt-1 text-xs text-[var(--text-muted)]">تصویر در پیش‌نمایش، چاپ و خروجی Word استفاده می‌شود.</p></div>
+                      {resumePhoto&&<button type="button" onClick={()=>setResumePhoto("")} className="rounded-lg px-3 py-2 text-xs font-bold text-red-600">حذف تصویر</button>}
+                    </div></Section>
+          )}
+          {resumeStep===1&&(
+                    <Section onOpen={captureDraft} onClose={closeDraft} title="خلاصه، سوابق و تحصیلات"><div className="space-y-3">
+                      <Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/>
+                      <Area label="سوابق شغلی (هر تجربه در یک خط یا چند خط)" value={experience} onChange={setExperience}/>
+                      <Area label="تحصیلات" value={education} onChange={setEducation}/>
+                      <Area label="دوره‌ها و گواهی‌نامه‌ها" value={courses} onChange={setCourses}/>
+                      <Area label="پروژه‌ها و نمونه‌کارها" value={projects} onChange={setProjects}/>
+                      <Area label="دستاوردها و افتخارات" value={achievements} onChange={setAchievements}/>
+                      <Area label="علایق و فعالیت‌های تکمیلی" value={interests} onChange={setInterests}/>
+                    </div></Section>
+          )}
+          {resumeStep===2&&(
+                    <Section onOpen={captureDraft} onClose={closeDraft} title="مهارت‌ها و میزان تسلط"><div className="space-y-3">
+                      {resumeSkills.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+                        <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeSkills,item.id,{name:e.target.value})} placeholder="مثلاً مدیریت پروژه، Excel، طراحی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف مهارت" onClick={()=>setResumeSkills(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
+                        <div className="mt-3 flex items-center gap-3"><input type="range" min="0" max="100" step="5" value={item.level} onChange={e=>updateResumeLevel(setResumeSkills,item.id,{level:Number(e.target.value)})} className="min-w-0 flex-1 accent-[var(--primary)]" aria-label={"درصد تسلط "+item.name}/><strong className="w-12 text-left text-sm tabular-nums">{fa(item.level)}٪</strong></div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--primary)]" style={{width:item.level+"%"}}/></div>
+                      </div>)}
+                      <button type="button" onClick={()=>{setResumeSkills(old=>[...old,{id:nextResumeLevelId,name:"",level:70}]);setNextResumeLevelId(x=>x+1);}} className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن مهارت</button>
+                    </div></Section>
+          )}
+          {resumeStep===3&&(
+                    <Section onOpen={captureDraft} onClose={closeDraft} title="زبان‌ها و میزان تسلط"><div className="space-y-3">
+                      {resumeLanguages.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
+                        <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{name:e.target.value})} placeholder="مثلاً فارسی، انگلیسی، آلمانی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف زبان" onClick={()=>setResumeLanguages(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
+                        <div className="mt-3 flex items-center gap-3"><input type="range" min="0" max="100" step="5" value={item.level} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{level:Number(e.target.value)})} className="min-w-0 flex-1 accent-[var(--primary)]" aria-label={"درصد تسلط "+item.name}/><strong className="w-12 text-left text-sm tabular-nums">{fa(item.level)}٪</strong></div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]"><div className="h-full rounded-full bg-[var(--primary)]" style={{width:item.level+"%"}}/></div>
+                      </div>)}
+                      <button type="button" onClick={()=>{setResumeLanguages(old=>[...old,{id:nextResumeLevelId,name:"",level:70}]);setNextResumeLevelId(x=>x+1);}} className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن زبان</button>
+                    </div></Section>
+                    {featureAccess["resume.saved_profiles"]&&<Section title="پروفایل‌های ذخیره‌شده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={resumeProfileName} onChange={setResumeProfileName} placeholder="مثلاً رزومه برنامه‌نویسی"/><button type="button" onClick={saveResumeProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره اطلاعات فعلی</button>{savedResumeProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>loadResumeProfile(profile)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه و مرورگر ذخیره می‌شوند.</p></Section>}
+            
+                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="font-black">پیش‌نمایش زنده رزومه</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با تغییر اطلاعات، مهارت‌ها و درصد زبان‌ها، پیش‌نمایش به‌روزرسانی می‌شود.</p><p className="mt-1 text-[11px] text-[var(--text-muted)]">سهمیه رایگان: روزانه ۲ رزومه و ماهانه ۱۰ رزومه؛ برای ثبت سهمیه باید وارد حساب رایگان شوید.</p></div><button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-black text-white">انتخاب قالب و دریافت</button></div>
+                    </div>
+                  </div>
+          )}
+          <div className="mt-4 flex gap-2 border-t border-[var(--border)] pt-3">
+            <button type="button" disabled={resumeStep===0} onClick={()=>setResumeStep(s=>Math.max(0,s-1))} className="min-h-11 flex-1 rounded-xl border border-[var(--border)] font-bold disabled:opacity-40">مرحله قبل</button>
+            {resumeStep<3?<button type="button" onClick={()=>setResumeStep(s=>Math.min(3,s+1))} className="min-h-11 flex-1 rounded-xl bg-[var(--primary)] font-bold text-white">مرحله بعد</button>:<button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="min-h-11 flex-1 rounded-xl bg-[var(--primary)] font-black text-white">انتخاب قالب و دریافت</button>}
+          </div>
         </div>
+        <p className="mt-2 text-center text-[11px] text-[var(--text-muted)]">سهمیه رایگان: روزانه ۲ رزومه و ماهانه ۱۰ رزومه؛ برای ثبت سهمیه باید وارد حساب رایگان شوید.</p>
       </div>
 
-      {resumeCustomizerOpen&&<div className="print:hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xl sm:p-6">
-        <section aria-label="انتخاب قالب و رنگ رزومه" className="mx-auto max-w-5xl">
-          <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-black">قالب و رنگ رزومه</h2><p className="mt-1 text-xs text-[var(--text-muted)]">انتخاب‌ها را تغییر دهید تا پیش‌نمایش زنده به‌روزرسانی شود.</p></div><button type="button" onClick={()=>setResumeCustomizerOpen(false)} className="rounded-xl border border-[var(--border)] p-2"><X size={18}/></button></div>
-          <div className="mt-5 grid gap-2 sm:grid-cols-3">
-            {([["classic","کلاسیک","ساده و رسمی",false],["minimal","مینیمال","خلوت و خوانا",false],["hero","Hero","سربرگ تصویری و برجسته",true],["sidebar","Sidebar","ستون کناری رنگی",true],["gradient","Gradient","سربرگ گرادیانی",true],["striped","جدول هاشور‌دار","ردیف‌های یکی‌درمیان",true]] as [string,string,string,boolean][]).map(([id,label,description,premium])=><button key={id} type="button" onClick={()=>{setResumeTemplate(id as typeof resumeTemplate);setNotice(premium&&!featureAccess["resume.premium_templates"]?"پیش‌نمایش این قالب پلاس فعال شد؛ برای اعمال و دریافت آن اشتراک لازم است.":"قالب انتخاب شد؛ پیش‌نمایش به‌روزرسانی شد.")}} className={"rounded-2xl border p-3 text-right "+(resumeTemplate===id?"border-[var(--primary)] bg-[var(--surface-muted)] ring-2 ring-[var(--primary)]":"border-[var(--border)]")}><div className="flex items-center justify-between gap-2"><strong className="text-sm">{label}</strong>{premium?<span className="rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800">پلاس</span>:<span className="rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-black text-emerald-800">رایگان</span>}</div><p className="mt-2 text-xs text-[var(--text-muted)]">{description}</p></button>)}
+      {resumeCustomizerOpen&&<div className="print:hidden fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/70 p-2 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-label="انتخاب قالب رزومه">
+        <section className="my-auto w-full max-w-5xl rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-2xl sm:p-5">
+          <header className="mb-3 flex items-center justify-between gap-3"><div><h2 className="text-lg font-black sm:text-xl">شخصی‌سازی و دریافت رزومه</h2><p className="mt-1 text-xs text-[var(--text-muted)]">قالب، رنگ و فونت را انتخاب کنید؛ پیش‌نمایش هم‌زمان تغییر می‌کند.</p></div><button type="button" aria-label="بستن پنجره" onClick={()=>setResumeCustomizerOpen(false)} className="rounded-xl border border-[var(--border)] p-2"><X size={18}/></button></header>
+          <div className="max-h-[42vh] overflow-y-auto rounded-2xl bg-slate-100 p-2 sm:max-h-[48vh] sm:p-3">{resumePreview}</div>
+          <div className="mt-4"><div className="flex items-center justify-between gap-2"><strong className="text-sm">قالب رزومه</strong><span className="text-[10px] text-[var(--text-muted)]">برای مشاهده همه قالب‌ها افقی پیمایش کنید</span></div>
+            <div className="mt-2 flex gap-2 overflow-x-auto pb-2">
+              {([["classic","کلاسیک",false],["minimal","مینیمال",false],["hero","Hero",true],["sidebar","ستون کناری",true],["gradient","گرادیانی",true],["striped","جدولی",true]] as [string,string,boolean][]).map(([id,label,premium])=><button key={id} type="button" onClick={()=>setResumeTemplate(id as typeof resumeTemplate)} aria-pressed={resumeTemplate===id} className={"w-[104px] shrink-0 rounded-xl border p-2 text-center "+(resumeTemplate===id?"border-[var(--primary)] bg-[var(--surface-muted)] ring-2 ring-[var(--primary)]":"border-[var(--border)]")}>
+                <span className="mx-auto flex h-16 w-16 flex-col gap-1 overflow-hidden rounded-md border border-slate-300 bg-white p-1">
+                  {id==="hero"||id==="gradient"?<span className="h-5 rounded-sm" style={{background:id==="gradient"?"linear-gradient(90deg,"+resumeAccent+",#1e293b)":resumeAccent}}/>:id==="sidebar"?<span className="flex h-full gap-1"><i className="w-5 rounded-sm" style={{background:resumeAccent}}/><i className="flex-1 space-y-1 pt-1"><b className="block h-1 rounded bg-slate-300"/><b className="block h-1 w-3/4 rounded bg-slate-200"/><b className="block h-1 rounded bg-slate-200"/></i></span>:id==="striped"?<span className="space-y-1">{[0,1,2].map(n=><i key={n} className="block h-3 rounded-sm" style={{background:n%2? "#fff":"#e2e8f0",borderRight:"3px solid "+resumeAccent}}/>)}</span>:<><span className="h-1 rounded" style={{background:resumeAccent}}/><span className="mt-1 h-1 w-3/4 rounded bg-slate-300"/><span className="h-1 w-full rounded bg-slate-200"/><span className="h-1 w-2/3 rounded bg-slate-200"/></>}
+                </span><strong className="mt-2 block text-xs">{label}</strong>{premium&&<small className="text-[9px] font-bold text-amber-700">پلاس</small>}
+              </button>)}
+            </div>
           </div>
-          {!featureAccess["resume.premium_templates"]&&<p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">قالب‌های Hero، Sidebar، Gradient و جدول هاشور‌دار در توسن پلاس فعال می‌شوند. <Link href="/subscription" className="font-black underline">مشاهده توسن پلاس</Link></p>}
-          <div className="mt-5 rounded-2xl border border-[var(--border)] p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">رنگ‌بندی</strong>{!featureAccess["resume.custom_colors"]&&<span className="text-[10px] text-[var(--text-muted)]">پالت‌های ویژه برای توسن پلاس</span>}</div><div className="mt-3 flex flex-wrap gap-3">{[["سبز", "#0f766e",false],["آبی","#1d4ed8",false],["بنفش","#7c3aed",false],["ذغالی","#334155",false],["زرشکی","#be123c",true],["نارنجی","#c2410c",true],["طلایی","#a16207",true],["فیروزه‌ای","#0e7490",true],["نیلی","#4f46e5",true]].map(([label,color,premium])=><button key={color as string} type="button" aria-label={"رنگ "+label} title={label as string} onClick={()=>{setResumeAccent(color as string);setNotice(premium&&!featureAccess["resume.custom_colors"]?"پیش‌نمایش این رنگ پلاس فعال شد؛ برای اعمال و دریافت آن اشتراک لازم است.":"رنگ رزومه تغییر کرد.")}} className={"h-10 w-10 rounded-full border-4 "+(resumeAccent===color?"border-slate-900 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color as string}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-4 flex items-center gap-3 text-sm font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-10 w-14 rounded-lg border border-[var(--border)] bg-transparent"/></label>}</div>
-          <div className="mt-5 rounded-2xl bg-[var(--surface-muted)] p-3"><strong className="text-sm">پیش‌نمایش زنده</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با انتخاب هر قالب یا رنگ، نمونه واقعی رزومه در پایین همین صفحه به‌روزرسانی می‌شود. قالب‌ها و رنگ‌های پلاس برای مشاهده آزادند؛ محدودیت فقط هنگام دریافت اعمال می‌شود.</p></div>
-          <div className="mt-5 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF / چاپ</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
-          <p className="mt-3 text-center text-[11px] leading-6 text-[var(--text-muted)]">قالب‌های Hero، Sidebar، Gradient و جدول هاشور‌دار و پالت‌های ویژه برای مشترکان توسن پلاس هستند. سهمیه ساخت رزومه پس از انتخاب دریافت ثبت می‌شود.</p>
+          {!featureAccess["resume.premium_templates"]&&<p className="mt-1 rounded-xl bg-amber-50 p-2 text-[11px] leading-5 text-amber-900">قالب‌های Hero، ستون کناری، گرادیانی و جدولی ویژه توسن پلاس هستند. <Link href="/subscription" className="font-black underline">مشاهده پلاس</Link></p>}
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">رنگ قالب</strong><div className="mt-3 flex flex-wrap gap-3">{[["سبز","#0f766e"],["آبی","#1d4ed8"],["بنفش","#7c3aed"],["ذغالی","#334155"],["زرشکی","#be123c"],["نارنجی","#c2410c"],["طلایی","#a16207"],["فیروزه‌ای","#0e7490"],["نیلی","#4f46e5"]].map(([label,color])=><button key={color} type="button" aria-label={"رنگ "+label} title={label} onClick={()=>setResumeAccent(color)} className={"h-8 w-8 rounded-full border-2 "+(resumeAccent===color?"border-slate-950 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-3 flex items-center gap-2 text-xs font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-9 w-12 rounded-lg"/></label>}</div>
+            <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">فونت رزومه</strong><Select label="انتخاب فونت" value={resumeFont} onChange={v=>setResumeFont(v as typeof resumeFont)} options={[["Vazirmatn","وزیرمتن"],["Tahoma","Tahoma"],["Arial","Arial"],["Georgia","Georgia"]]}/><p className="mt-2 text-[10px] text-[var(--text-muted)]">فونت انتخابی در پیش‌نمایش و چاپ PDF اعمال می‌شود.</p></div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF / چاپ</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
+          <p className="mt-2 text-center text-[10px] leading-5 text-[var(--text-muted)]">سهمیه رزومه فقط هنگام دریافت ثبت می‌شود. قالب‌ها و رنگ‌های ویژه فقط هنگام خروجی گرفتن نیازمند پلاس هستند.</p>
         </section>
       </div>}
 
-      <div className="resume-print-area">
-        <article className="resume-document mx-auto mt-4 w-full max-w-[820px] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-xl" dir="rtl" style={{fontFamily:"Vazirmatn, sans-serif", "--resume-accent":resumeAccent} as React.CSSProperties}>
-          {resumeTemplate==="sidebar" ? <div className="grid min-h-[900px] grid-cols-[minmax(190px,0.72fr)_minmax(0,1.8fr)] max-sm:grid-cols-1">
-            <aside className="p-6 text-white" style={{background:resumeAccent}}>
-              {resumePhoto&&<img src={resumePhoto} alt="تصویر شخصی" className="mx-auto mb-4 h-32 w-32 rounded-full border-4 border-white/70 object-cover"/>}
-              <h1 className="text-2xl font-black">{fullName||"نام و نام خانوادگی"}</h1><p className="mt-2 text-sm opacity-90">{jobTitle||"عنوان شغلی"}</p>
-              <h2 className="mt-8 border-b border-white/40 pb-2 text-sm font-black">اطلاعات تماس</h2>
-              {[phone,email,city,website].filter(Boolean).map((value,i)=><p key={i} className="mt-2 break-all text-xs leading-6">{value}</p>)}
-              <h2 className="mt-8 border-b border-white/40 pb-2 text-sm font-black">مهارت‌ها</h2>
-              {resumeSkills.filter(x=>x.name.trim()).map(item=><div key={item.id} className="mt-3"><div className="flex justify-between gap-2 text-xs"><span>{item.name}</span><span>{item.level}٪</span></div><div className="mt-1 h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{width:item.level+"%"}}/></div></div>)}
-              <h2 className="mt-8 border-b border-white/40 pb-2 text-sm font-black">زبان‌ها</h2>
-              {resumeLanguages.filter(x=>x.name.trim()).map(item=><div key={item.id} className="mt-3"><div className="flex justify-between gap-2 text-xs"><span>{item.name}</span><span>{item.level}٪</span></div><div className="mt-1 h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{width:item.level+"%"}}/></div></div>)}
-            </aside>
-            <main className="space-y-5 p-7">
-              {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses],["پروژه‌ها و نمونه‌کارها",projects],["دستاوردها و افتخارات",achievements],["علایق و فعالیت‌های تکمیلی",interests]].filter(([,v])=>String(v).trim()).map(([heading,value])=><section key={String(heading)}><h2 className="mb-2 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
-            </main>
-          </div> : <>
-            <header className="flex items-center gap-5 p-7" style={resumeTemplate==="hero"?{background:resumeAccent,color:"#fff"}:resumeTemplate==="gradient"?{background:"linear-gradient(120deg,"+resumeAccent+",#101d35)",color:"#fff"}:{borderTop:"7px solid "+resumeAccent}}>
-              {resumePhoto&&<img src={resumePhoto} alt="تصویر شخصی" className="h-28 w-28 shrink-0 rounded-2xl object-cover" style={resumeTemplate==="hero"?{border:"3px solid #ffffffaa"}:{}}/>}
-              <div className="min-w-0"><h1 className="text-3xl font-black">{fullName||"نام و نام خانوادگی"}</h1><p className="mt-2 text-lg font-bold opacity-90">{jobTitle||"عنوان شغلی"}</p>
-                {resumeTemplate==="hero"||resumeTemplate==="gradient"?<p className="mt-3 text-xs leading-6 opacity-90">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>:null}
-              </div>
-            </header>
-            <div className="p-7">
-              {resumeTemplate==="striped"&&<table className="mb-6 w-full border-collapse text-sm"><tbody>{[["تلفن",phone],["ایمیل",email],["شهر",city],["وب‌سایت",website]].filter(([,v])=>String(v).trim()).map(([label,value],i)=><tr key={String(label)} style={{background:i%2===0?"#edf2f7":"#fff"}}><th className="w-1/4 p-3 text-right">{label}</th><td className="p-3">{value}</td></tr>)}</tbody></table>}
-              {resumeTemplate!=="hero"&&resumeTemplate!=="gradient"&&resumeTemplate!=="striped"&&<p className="mb-6 text-xs leading-7 text-slate-600">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>}
-              {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses]].filter(([,v])=>String(v).trim()).map(([heading,value],i)=><section key={String(heading)} className="mb-5 p-3" style={resumeTemplate==="striped"?{background:i%2===0?"#f1f5f9":"#fff",borderRight:"4px solid "+resumeAccent}:{}}><h2 className="mb-2 text-lg font-black" style={{color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
-              {<div className="grid gap-5 sm:grid-cols-2">
-                {[{heading:"مهارت‌ها",items:resumeSkills},{heading:"زبان‌ها",items:resumeLanguages}].map(({heading,items})=><section key={heading}><h2 className="mb-3 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2>{items.filter(item=>item.name.trim()).map(item=><div key={item.id} className="mb-3"><div className="mb-1 flex justify-between gap-2 text-xs"><strong>{item.name}</strong><span>{fa(item.level)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full" style={{width:item.level+"%",background:resumeAccent}}/></div></div>)}</section>)}
-              </div>}
-            </div>
-          </>}
-        </article>
-      </div>
+      {resumePreview}
 
 
     </>}
