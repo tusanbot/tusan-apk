@@ -116,7 +116,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       setCanUseInvoiceBranding(branding.allowed);
       setCanRemoveInvoiceWatermark(watermark.allowed);
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment});
+      const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceLogo,invoiceSeal,invoiceSignature,invoiceSealImage,invoiceSignatureImage});
       const operationId = stableUsageOperationId(invoicePrintOperationId, signature);
       const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
