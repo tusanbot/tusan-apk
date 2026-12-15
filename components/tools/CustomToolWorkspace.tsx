@@ -403,13 +403,44 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   }
   function selectInvoiceAsset(file:File|undefined,target:"seal"|"signature") {
     if(!file)return;
-    if(!file.type.startsWith("image/")||file.size>2*1024*1024){setNotice("تصویر مهر یا امضا باید حداکثر ۲ مگابایت باشد.");return;}
-    const reader=new FileReader();reader.onload=()=>{if(typeof reader.result!=="string")return;const img=new Image();img.onload=()=>{const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;const ctx=canvas.getContext("2d");if(!ctx)return;ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<data.data.length;i+=4){const r=data.data[i],g=data.data[i+1],b=data.data[i+2];const min=Math.min(r,g,b),max=Math.max(r,g,b);if(r>222&&g>222&&b>222&&max-min<28)data.data[i+3]=0;}ctx.putImageData(data,0,0);const cleaned=canvas.toDataURL("image/png");if(target==="seal")setInvoiceSealImage(cleaned);else setInvoiceSignatureImage(cleaned);setNotice("زمینه روشن تصویر تا حد ممکن شفاف شد؛ نتیجه را در پیش‌نمایش چاپ بررسی کنید.");};img.onerror=()=>setNotice("خواندن تصویر مهر یا امضا ناموفق بود.");img.src=reader.result;};reader.onerror=()=>setNotice("خواندن فایل تصویر ناموفق بود.");reader.readAsDataURL(file);
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>2*1024*1024){setNotice("تصویر مهر یا امضا باید PNG، JPG یا WebP و حداکثر ۲ مگابایت باشد.");return;}
+    const reader=new FileReader();
+    reader.onload=()=>{
+      if(typeof reader.result!=="string")return;
+      const img=new Image();
+      img.onload=()=>{
+        const sourceWidth=img.naturalWidth,sourceHeight=img.naturalHeight;
+        if(!sourceWidth||!sourceHeight){setNotice("ابعاد تصویر مهر یا امضا معتبر نیست.");return;}
+        const scale=Math.min(1,1600/Math.max(sourceWidth,sourceHeight),Math.sqrt(2560000/(sourceWidth*sourceHeight)));
+        const canvas=document.createElement("canvas");
+        canvas.width=Math.max(1,Math.round(sourceWidth*scale));
+        canvas.height=Math.max(1,Math.round(sourceHeight*scale));
+        const ctx=canvas.getContext("2d");
+        if(!ctx){setNotice("آماده‌سازی تصویر مهر یا امضا ناموفق بود.");return;}
+        try{
+          ctx.drawImage(img,0,0,canvas.width,canvas.height);
+          const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+          for(let i=0;i<data.data.length;i+=4){
+            const r=data.data[i],g=data.data[i+1],b=data.data[i+2];
+            const max=Math.max(r,g,b);
+            if(r>222&&g>222&&b>222&&max-Math.min(r,g,b)<28)data.data[i+3]=0;
+          }
+          ctx.putImageData(data,0,0);
+          const cleaned=canvas.toDataURL("image/png");
+          if(target==="seal")setInvoiceSealImage(cleaned);else setInvoiceSignatureImage(cleaned);
+          setNotice("زمینه روشن تصویر تا حد ممکن شفاف شد؛ نتیجه را در پیش‌نمایش چاپ بررسی کنید.");
+        }catch{setNotice("پردازش تصویر مهر یا امضا ناموفق بود؛ تصویر کوچک‌تری انتخاب کنید.");}
+      };
+      img.onerror=()=>setNotice("خواندن تصویر مهر یا امضا ناموفق بود.");
+      img.src=reader.result;
+    };
+    reader.onerror=()=>setNotice("خواندن فایل تصویر ناموفق بود.");
+    reader.readAsDataURL(file);
   }
   function selectInvoiceLogo(file?: File) {
     if (!file) return;
-    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
-      setNotice("لوگو باید تصویر و حداکثر ۲ مگابایت باشد.");
+    if (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 2 * 1024 * 1024) {
+      setNotice("لوگو باید PNG، JPG یا WebP و حداکثر ۲ مگابایت باشد.");
       return;
     }
     const reader = new FileReader();
