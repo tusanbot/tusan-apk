@@ -621,7 +621,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
           ...resumeLanguages.filter(item => item.name.trim()).map(item => new Paragraph({ text: item.name + " — " + item.level + "٪", bidirectional: true }))
         ] : [])
       ];
-      const blob = await Packer.toBlob(new Document({ sections: [{ properties: {}, children }] }));
+      const blob = await Packer.toBlob(new Document({ styles: { default: { document: { run: { font: resumeFont } } } }, sections: [{ properties: {}, children }] }));
       if (!(await consumeResumeQuota(resumeDocxOperationId))) return;
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob });
       resumeDocxOperationId.current = {signature:"",id:""};
@@ -737,7 +737,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
 
   const resumePreview = (
           <div className="resume-print-area">
-            <article className="resume-document mx-auto mt-4 w-full max-w-[820px] overflow-hidden rounded-2xl bg-white text-slate-900 shadow-xl" dir="rtl" style={{fontFamily:resumeFont==="Vazirmatn"?"Vazirmatn, sans-serif":resumeFont, "--resume-accent":resumeAccent} as React.CSSProperties}>
+            <article className={"resume-document mx-auto mt-4 w-full max-w-[820px] overflow-hidden bg-white text-slate-900 shadow-xl "+(resumeTemplate==="minimal"?"rounded-none border border-slate-200":resumeTemplate==="sidebar"?"rounded-xl":"rounded-2xl")} dir="rtl" style={{fontFamily:resumeFont==="Vazirmatn"?"Vazirmatn, sans-serif":resumeFont, "--resume-accent":resumeAccent} as React.CSSProperties}>
               {resumeTemplate==="sidebar" ? <div className="grid min-h-[900px] grid-cols-[minmax(190px,0.72fr)_minmax(0,1.8fr)] max-sm:grid-cols-1">
                 <aside className="p-6 text-white" style={{background:resumeAccent}}>
                   {resumePhoto&&<img src={resumePhoto} alt="تصویر شخصی" className="mx-auto mb-4 h-32 w-32 rounded-full border-4 border-white/70 object-cover"/>}
@@ -753,7 +753,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                   {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses],["پروژه‌ها و نمونه‌کارها",projects],["دستاوردها و افتخارات",achievements],["علایق و فعالیت‌های تکمیلی",interests]].filter(([,v])=>String(v).trim()).map(([heading,value])=><section key={String(heading)}><h2 className="mb-2 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
                 </main>
               </div> : <>
-                <header className="flex items-center gap-5 p-7" style={resumeTemplate==="hero"?{background:resumeAccent,color:"#fff"}:resumeTemplate==="gradient"?{background:"linear-gradient(120deg,"+resumeAccent+",#101d35)",color:"#fff"}:{borderTop:"7px solid "+resumeAccent}}>
+                <header className="flex items-center gap-5 p-7" style={resumeTemplate==="hero"?{background:resumeAccent,color:"#fff"}:resumeTemplate==="gradient"?{background:"linear-gradient(120deg,"+resumeAccent+",#101d35)",color:"#fff"}:resumeTemplate==="minimal"?{borderBottom:"2px solid "+resumeAccent,paddingBottom:"1.25rem"}:{borderTop:"7px solid "+resumeAccent}}>
                   {resumePhoto&&<img src={resumePhoto} alt="تصویر شخصی" className="h-28 w-28 shrink-0 rounded-2xl object-cover" style={resumeTemplate==="hero"?{border:"3px solid #ffffffaa"}:{}}/>}
                   <div className="min-w-0"><h1 className="text-3xl font-black">{fullName||"نام و نام خانوادگی"}</h1><p className="mt-2 text-lg font-bold opacity-90">{jobTitle||"عنوان شغلی"}</p>
                     {resumeTemplate==="hero"||resumeTemplate==="gradient"?<p className="mt-3 text-xs leading-6 opacity-90">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>:null}
@@ -762,7 +762,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                 <div className="p-7">
                   {resumeTemplate==="striped"&&<table className="mb-6 w-full border-collapse text-sm"><tbody>{[["تلفن",phone],["ایمیل",email],["شهر",city],["وب‌سایت",website]].filter(([,v])=>String(v).trim()).map(([label,value],i)=><tr key={String(label)} style={{background:i%2===0?"#edf2f7":"#fff"}}><th className="w-1/4 p-3 text-right">{label}</th><td className="p-3">{value}</td></tr>)}</tbody></table>}
                   {resumeTemplate!=="hero"&&resumeTemplate!=="gradient"&&resumeTemplate!=="striped"&&<p className="mb-6 text-xs leading-7 text-slate-600">{[phone,email,city,website].filter(Boolean).join("  •  ")}</p>}
-                  {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses]].filter(([,v])=>String(v).trim()).map(([heading,value],i)=><section key={String(heading)} className="mb-5 p-3" style={resumeTemplate==="striped"?{background:i%2===0?"#f1f5f9":"#fff",borderRight:"4px solid "+resumeAccent}:{}}><h2 className="mb-2 text-lg font-black" style={{color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
+                  {[["خلاصه حرفه‌ای",summary],["سوابق شغلی",experience],["تحصیلات",education],["دوره‌ها و گواهی‌نامه‌ها",courses]].filter(([,v])=>String(v).trim()).map(([heading,value],i)=><section key={String(heading)} className="mb-5 p-3" style={resumeTemplate==="striped"?{background:i%2===0?"#f1f5f9":"#fff",borderRight:"4px solid "+resumeAccent}:resumeTemplate==="minimal"?{borderBottom:"1px solid #e2e8f0",paddingBottom:"1rem"}:resumeTemplate==="classic"?{borderRight:"3px solid "+resumeAccent,background:"#f8fafc"}:{}}><h2 className="mb-2 text-lg font-black" style={{color:resumeAccent}}>{heading}</h2><p className="whitespace-pre-wrap text-sm leading-8">{value}</p></section>)}
                   {<div className="grid gap-5 sm:grid-cols-2">
                     {[{heading:"مهارت‌ها",items:resumeSkills},{heading:"زبان‌ها",items:resumeLanguages}].map(({heading,items})=><section key={heading}><h2 className="mb-3 border-b-2 pb-2 text-lg font-black" style={{borderColor:resumeAccent,color:resumeAccent}}>{heading}</h2>{items.filter(item=>item.name.trim()).map(item=><div key={item.id} className="mb-3"><div className="mb-1 flex justify-between gap-2 text-xs"><strong>{item.name}</strong><span>{fa(item.level)}٪</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full" style={{width:item.level+"%",background:resumeAccent}}/></div></div>)}</section>)}
                   </div>}
@@ -786,6 +786,10 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       <div className="hidden print:block">{canUseInvoiceBranding&&invoiceLogo&&<img src={invoiceLogo} alt="لوگو" style={{maxWidth:120,maxHeight:70,objectFit:"contain"}}/>}<h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p>{canUseInvoiceBranding&&<div className="mt-8 flex justify-between gap-6"><strong>{invoiceSeal&&<span className="block mb-3 rounded-full border-2 border-current px-4 py-2">{invoiceSeal}</span>}{invoiceSignature&&<span className="block">امضا: {invoiceSignature}</span>}{invoiceSignatureImage&&<img src={invoiceSignatureImage} alt="امضا" style={{maxWidth:150,maxHeight:65,objectFit:"contain"}}/>}{invoiceSealImage&&<img src={invoiceSealImage} alt="مهر" style={{maxWidth:100,maxHeight:100,objectFit:"contain"}}/>}</strong><span>مهر و امضا</span></div>}</div></>}
 
     {isResume && <>
+      <div className="print:hidden mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+        <div className="mb-2 flex items-center justify-between gap-2"><strong className="text-sm font-black">پیش‌نمایش زنده رزومه</strong><button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="rounded-xl bg-[var(--primary)] px-3 py-2 text-xs font-black text-white">انتخاب قالب و دریافت</button></div>
+        {resumePreview}
+      </div>
       <div className="print:hidden space-y-4">
         <div className="mb-3 grid grid-cols-4 gap-2" aria-label="مراحل تکمیل رزومه">
           {["اطلاعات فردی","سوابق و تحصیلات","مهارت‌ها","زبان‌ها"].map((label,index)=><button key={label} type="button" onClick={()=>setResumeStep(index)} className={"rounded-xl border px-2 py-3 text-center text-xs font-black transition "+(resumeStep===index?"border-[var(--primary)] bg-[var(--primary)] text-white":"border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]")}><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full border border-current">{fa(index+1)}</span>{label}</button>)}
@@ -874,9 +878,6 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
           <p className="mt-2 text-center text-[10px] leading-5 text-[var(--text-muted)]">سهمیه رزومه فقط هنگام دریافت ثبت می‌شود. قالب‌ها و رنگ‌های ویژه فقط هنگام خروجی گرفتن نیازمند پلاس هستند.</p>
         </section>
       </div>}
-
-      {resumePreview}
-
 
     </>}
 
