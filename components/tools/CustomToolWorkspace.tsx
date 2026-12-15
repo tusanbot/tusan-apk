@@ -843,10 +843,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                     </div></Section>
                     {featureAccess["resume.saved_profiles"]&&<Section title="پروفایل‌های ذخیره‌شده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={resumeProfileName} onChange={setResumeProfileName} placeholder="مثلاً رزومه برنامه‌نویسی"/><button type="button" onClick={saveResumeProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره اطلاعات فعلی</button>{savedResumeProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>loadResumeProfile(profile)} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه و مرورگر ذخیره می‌شوند.</p></Section>}
             
-                    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3"><div><strong className="font-black">پیش‌نمایش زنده رزومه</strong><p className="mt-1 text-xs text-[var(--text-muted)]">با تغییر اطلاعات، مهارت‌ها و درصد زبان‌ها، پیش‌نمایش به‌روزرسانی می‌شود.</p><p className="mt-1 text-[11px] text-[var(--text-muted)]">سهمیه رایگان: روزانه ۲ رزومه و ماهانه ۱۰ رزومه؛ برای ثبت سهمیه باید وارد حساب رایگان شوید.</p></div><button type="button" onClick={()=>{if(validateResume())setResumeCustomizerOpen(true)}} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-black text-white">انتخاب قالب و دریافت</button></div>
-                    </div>
-                  </div>
+
           )}
           <div className="mt-4 flex gap-2 border-t border-[var(--border)] pt-3">
             <button type="button" disabled={resumeStep===0} onClick={()=>setResumeStep(s=>Math.max(0,s-1))} className="min-h-11 flex-1 rounded-xl border border-[var(--border)] font-bold disabled:opacity-40">مرحله قبل</button>
