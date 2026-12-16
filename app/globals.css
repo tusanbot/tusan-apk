@@ -5,7 +5,9 @@
 @import "@fontsource/vazirmatn/700.css";
 @import "@fontsource/vazirmatn/800.css";
 @import "@fontsource/vazirmatn/900.css";
-@import url("https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700;800;900&display=swap");
+@font-face{font-family:"Noto Sans Arabic";src:url("/fonts/NotoSansArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"Noto Naskh Arabic";src:url("/fonts/NotoNaskhArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"Markazi Text";src:url("/fonts/MarkaziText.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
 
 :root {
   color-scheme: light;
@@ -267,9 +269,9 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 .scan-modal-panel>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 17px;border-bottom:1px solid var(--border)}
 .scan-modal-panel>header strong{font-size:calc(14px * var(--font-scale, 1));font-weight:950}
 .scan-modal-panel>header button{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--border);border-radius:11px;background:var(--surface-muted);color:var(--text)}
-.scan-modal-content{overflow:auto;overscroll-behavior:contain;padding:12px 15px}
+.scan-modal-content{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:12px 15px}
 .scan-modal-content .scan-tab-panel{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
-.scan-modal-panel>footer{display:flex;gap:9px;padding:12px 15px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 90%,transparent)}
+.scan-modal-panel>footer{display:flex;flex:0 0 auto;gap:9px;padding:12px 15px;border-top:1px solid var(--border);background:color-mix(in srgb,var(--surface) 90%,transparent)}
 .scan-modal-panel>footer button{flex:1;min-height:44px;border-radius:13px;font-size:calc(12px * var(--font-scale, 1));font-weight:900}
 .scan-modal-cancel{border:1px solid var(--border);background:var(--surface-muted);color:var(--text)}
 .scan-modal-confirm{border:1px solid var(--primary);background:var(--primary);color:white}
@@ -421,7 +423,9 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 }
 :root[data-font="vazirmatn"] body { font-family:"Vazirmatn",Tahoma,sans-serif; font-feature-settings:"ss01" 1; }
 :root[data-font="system"] body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,Tahoma,sans-serif; font-feature-settings:normal; }
-:root[data-font="serif"] body { font-family:"Noto Naskh Arabic","Noto Serif Arabic",Georgia,serif; font-feature-settings:normal; }
+:root[data-font="serif"] body,:root[data-font="noto-naskh"] body { font-family:"Noto Naskh Arabic",Georgia,serif; font-feature-settings:normal; }
+:root[data-font="noto-sans"] body { font-family:"Noto Sans Arabic",Vazirmatn,Tahoma,sans-serif; font-feature-settings:normal; }
+:root[data-font="markazi"] body { font-family:"Markazi Text","Noto Naskh Arabic",serif; font-feature-settings:normal; }
 :root[data-theme="dark"] {
  --surface-strong:#172b34; --control-bg:#142831; --control-border:#35515a;
 }
@@ -1305,10 +1309,7 @@ main:has(.video-timeline-panel) video { display:block; }
 .scan-editor.tool-editor-screen .scan-zoom-hint { flex:0 0 auto; }
 .scan-editor.tool-editor-screen .scan-filter-section { flex:0 0 auto; margin:0; }
 .scan-editor.tool-editor-screen .scan-bottom-tools { position:relative; bottom:auto; flex:0 0 auto; margin:0; }
-.scan-editor.tool-editor-screen .scan-modal-panel.tool-editor-panel {
-  position:relative; width:100%; max-width:none; flex:0 1 34%; max-height:38%;
-  margin:0; overflow-y:auto; border-radius:17px;
-}
+.scan-editor.tool-editor-screen .scan-modal-backdrop { z-index:140; }
 .scan-editor.tool-editor-screen .scan-export-row { flex:0 0 auto; margin:0; }
 .scan-editor.tool-editor-screen .scan-status,
 .scan-editor.tool-editor-screen .scan-error { flex:0 0 auto; max-height:42px; overflow:auto; }

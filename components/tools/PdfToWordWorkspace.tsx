@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
@@ -9,7 +9,7 @@ import {
 import { saveOutputFile } from "@/lib/tool-history";
 import { Capacitor } from "@capacitor/core";
 import { backgroundOperations } from "@/lib/background/operations";
-import { FileText, Loader2, Upload, Eye, Download, RefreshCw } from "lucide-react";
+import { FileText, Loader2, Upload, Eye, Download, Crown } from "lucide-react";
 
 type ExtractedSegment = { text: string; x: number; width: number; fontSize: number; bold: boolean; fontName: string };
 type ExtractedLine = {
@@ -26,10 +26,10 @@ type FontChoice = { label: string; family: string };
 
 const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 const FONT_CHOICES: FontChoice[] = [
-  { label: "B Nazanin (نازنین)", family: "B Nazanin" },
-  { label: "B Titr (تیتر)", family: "B Titr" },
-  { label: "B Mitra (میترا)", family: "B Mitra" },
-  { label: "IRANSans (ایران‌سنس)", family: "IRANSans" },
+  { label: "وزیرمتن", family: "Vazirmatn" },
+  { label: "نوتو سنس عربی", family: "Noto Sans Arabic" },
+  { label: "نوتو نسخ عربی", family: "Noto Naskh Arabic" },
+  { label: "مرکزی متن", family: "Markazi Text" },
   { label: "Tahoma", family: "Tahoma" },
   { label: "Arial", family: "Arial" }
 ];
@@ -298,42 +298,17 @@ export default function PdfToWordWorkspace() {
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [font, setFont] = useState("Tahoma");
+  const [font, setFont] = useState("Vazirmatn");
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
   const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
-  const [featuresReady, setFeaturesReady] = useState(false);
-  const [canUseFontControls, setCanUseFontControls] = useState(false);
-  const [canReconstructTables, setCanReconstructTables] = useState(false);
   const quotaOperation = useRef({ signature: "", id: "" });
 
-  useEffect(() => {
-    let active = true;
-    Promise.all([
-      checkToolFeatureAccess("pdf-to-word.font_controls"),
-      checkToolFeatureAccess("pdf-to-word.table_reconstruction"),
-    ]).then(([fontAccess, tableAccess]) => {
-      if (!active) return;
-      setCanUseFontControls(fontAccess.allowed);
-      setCanReconstructTables(tableAccess.allowed);
-      if (!fontAccess.allowed) setFont("Tahoma");
-      if (!tableAccess.allowed) setPreserveTables(false);
-    }).catch(() => {
-      if (!active) return;
-      setCanUseFontControls(false);
-      setCanReconstructTables(false);
-      setFont("Tahoma");
-      setPreserveTables(false);
-    }).finally(() => {
-      if (active) setFeaturesReady(true);
-    });
-    return () => { active = false; };
-  }, []);
 
   const totalLines = useMemo(() => pages.reduce((sum, page) => sum + page.lines.length, 0), [pages]);
 
   async function ensureRequestedFeatures() {
-    if (font !== "Tahoma") {
+    if (font !== "Vazirmatn") {
       const access = await checkToolFeatureAccess("pdf-to-word.font_controls");
       if (!access.allowed) throw new Error(quotaErrorMessage(access, "انتخاب فونت اختصاصی"));
     }
@@ -347,18 +322,22 @@ export default function PdfToWordWorkspace() {
     if (!file) return;
     setBusy(true); setError(""); setMessage(""); setPages([]); setProgress(0);
     try {
-      await ensureRequestedFeatures();
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
         const staged = await backgroundOperations.stageFile(file);
         try {
           const baseName = file.name.replace(/\.pdf$/i, "") || "document";
-          await backgroundOperations.enqueuePdfToWord({
+          const operation = await backgroundOperations.enqueuePdfToWord({
             sourcePath: staged.sourcePath,
             outputName: baseName + "-" + Date.now() + ".docx",
             font,
             pageBreaks: includePageBreaks,
             preserveTables
           });
+          const requiredFeatures = [
+            ...(font !== "Vazirmatn" ? ["pdf-to-word.font_controls"] : []),
+            ...(preserveTables ? ["pdf-to-word.table_reconstruction"] : []),
+          ];
+          if (requiredFeatures.length) localStorage.setItem("tusan-operation-required-features:" + operation.id, JSON.stringify(requiredFeatures));
         } catch (cause) {
           await backgroundOperations.deleteStagedFile(staged.sourcePath).catch(() => undefined);
           throw cause;
@@ -422,21 +401,22 @@ export default function PdfToWordWorkspace() {
         </label>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-bold">فونت سند Word
-            <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy || !canUseFontControls}>
+          <label className="text-sm font-bold">
+            <span className="mb-2 flex items-center gap-2">فونت سند Word <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800"><Crown size={12}/> پلاس</span></span>
+            <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy}>
               {FONT_CHOICES.map((choice) => <option key={choice.family} value={choice.family}>{choice.label}</option>)}
             </select>
           </label>
           <div className="flex flex-col justify-end gap-2 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={includePageBreaks} onChange={(event) => setIncludePageBreaks(event.target.checked)} disabled={busy} />شروع هر صفحه PDF در صفحه جدید</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={canReconstructTables && preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy || !canReconstructTables} />تشخیص و ساخت جدول در Word</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy} />تشخیص و ساخت جدول در Word <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800"><Crown size={12}/> پلاس</span></label>
           </div>
         </div>
 
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
-          پردازش و استخراج متن در پلن رایگان در دسترس است. انتخاب فونت دلخواه و بازسازی جدول‌ها از امکانات توسن پلاس هستند.
+          تحلیل و پیش‌نمایش متن برای همه کاربران رایگان است. انتخاب فونت اختصاصی و تشخیص و ساخت جدول با توسن پلاس هنگام دریافت خروجی فعال می‌شوند.
         </div>
-        <button type="button" disabled={!file || busy || !featuresReady} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
+        <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}{Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" ? "شروع تبدیل PDF به Word در پس‌زمینه" : "تحلیل PDF و نمایش پیش‌نمایش"}
         </button>
         {busy && <div className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: progress + "%" }} /></div>}

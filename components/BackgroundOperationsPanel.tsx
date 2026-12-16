@@ -5,7 +5,7 @@ import { App } from "@capacitor/app";
 import { Activity, CheckCircle2, CircleAlert, Clock3, Download, LoaderCircle, RefreshCw, XCircle, Archive } from "lucide-react";
 import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
 import { saveOutputFile } from "@/lib/tool-history";
-import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { checkToolFeatureAccess, consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
 
 const labels: Record<string, string> = {
   ENQUEUED: "در صف اجرا",
@@ -206,8 +206,16 @@ export default function BackgroundOperationsPanel() {
     if (!item.outputPath) return;
     setBusyId("download-" + item.id);
     try {
+      const featureKey = "tusan-operation-required-features:" + item.id;
+      let requiredFeatures: string[] = [];
+      try { const raw = window.localStorage.getItem(featureKey); const parsed = raw ? JSON.parse(raw) : []; if (Array.isArray(parsed)) requiredFeatures = parsed.filter((value): value is string => typeof value === "string"); } catch {}
+      for (const feature of requiredFeatures) {
+        const access = await checkToolFeatureAccess(feature);
+        if (!access.allowed) { setError(quotaErrorMessage(access, feature === "pdf-to-word.font_controls" ? "انتخاب فونت اختصاصی" : "تشخیص و ساخت جدول")); return; }
+      }
       if (backgroundOperations.isAvailable() && ([".mp4", ".zip", ".docx"].some(ext => (item.outputName || "").toLowerCase().endsWith(ext)) || item.operationType === "تبدیل Word به PDF")) {
         await backgroundOperations.exportOutputFile(item.outputPath);
+        window.localStorage.removeItem("tusan-operation-required-features:" + item.id);
         await backgroundOperations.dismiss(item.id);
         await refresh(true);
         return;
@@ -226,6 +234,7 @@ export default function BackgroundOperationsPanel() {
         blob,
         openAfterSave: false,
       });
+      window.localStorage.removeItem("tusan-operation-required-features:" + item.id);
       await backgroundOperations.dismiss(item.id);
       await refresh(true);
     } catch {

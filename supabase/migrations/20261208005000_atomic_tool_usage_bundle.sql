@@ -94,7 +94,7 @@ begin
   end loop;
   insert into public.app_usage_events(user_id, feature_code, subscription_plan, allowed, usage_count)
   values (v_user, p_feature_code, v_plan, true,
-    (select coalesce(sum((x->>'units')::integer), 0) from jsonb_array_elements(p_metrics) as e(value)));
+    (select coalesce(sum((e.value->>'units')::integer), 0) from jsonb_array_elements(p_metrics) as e(value)));
   return jsonb_build_object('allowed', true, 'tracked', v_tracked, 'plan_code', v_plan);
 end;
 $$;
