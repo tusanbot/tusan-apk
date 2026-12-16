@@ -85,13 +85,20 @@ export default function BackgroundOperationsPanel() {
             setQuotaStatus(item.id, previous);
             continue;
           }
-          // A previous process may have closed while the idempotent server charge
-          // was in flight. Replaying the same WorkManager UUID is safe and recovers
-          // the result instead of leaving the output locked until manual intervention.
+          // Keep an in-flight lease across refreshes and process restarts. A
+          // timestamped lease prevents repeated RPC calls while a slow request
+          // is still pending, but expires so a killed WebView can recover safely.
+          const checkingAt = previous?.startsWith("checking:")
+            ? Number(previous.slice("checking:".length))
+            : previous === "checking" ? 0 : NaN;
+          if (Number.isFinite(checkingAt) && checkingAt > 0 && Date.now() - checkingAt < 120_000) {
+            setQuotaStatus(item.id, "checking");
+            continue;
+          }
           if (previous === "checking" || previous?.startsWith("checking:")) {
             window.localStorage.removeItem(stateKey);
           }
-          window.localStorage.setItem(stateKey, "checking");
+          window.localStorage.setItem(stateKey, "checking:" + Date.now());
         } catch {
           // Continue with the server-side idempotency key even if local storage is unavailable.
         }
