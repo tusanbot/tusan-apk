@@ -80,7 +80,7 @@ const setStyleItem = (name, value) => {
   const replacement = `<item name="${name}">${value}</item>`;
   launchItems = item.test(launchItems)
     ? launchItems.replace(item, replacement)
-    : launchItems + `\\n        ${replacement}`;
+    : launchItems + `\n        ${replacement}`;
 };
 setStyleItem("windowSplashScreenBackground", "#F4FAF8");
 setStyleItem("windowSplashScreenAnimatedIcon", "@drawable/tosan_logo_inset");
