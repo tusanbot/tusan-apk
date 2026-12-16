@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
-import { backgroundOperations } from "@/lib/background/operations";
+import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
 import { Film, Upload, Download, RotateCcw, Crop, VolumeX, X, Type, SlidersHorizontal, Settings2 } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 
@@ -14,8 +14,10 @@ const clamp=(n:number,min:number,max:number)=>Math.min(max,Math.max(min,n));
 
 export default function VideoManagerWorkspace(){
  const videoRef=useRef<HTMLVideoElement>(null),stageRef=useRef<HTMLDivElement>(null),canvasRef=useRef<HTMLCanvasElement>(null),rafRef=useRef<number|null>(null),dragRef=useRef<{kind:"crop"|"watermark";handle?:string;lastX:number;lastY:number}|null>(null),urlRef=useRef(""),outRef=useRef(""),quotaOperationRef=useRef({signature:"",id:""});
- const [file,setFile]=useState<File|null>(null),[url,setUrl]=useState(""),[activePanel,setActivePanel]=useState<"timeline"|"watermark"|"output"|null>(null),[duration,setDuration]=useState(0),[currentTime,setCurrentTime]=useState(0),[playing,setPlaying]=useState(false),[crop,setCrop]=useState<Rect>({x:5,y:5,w:90,h:90}),[watermark,setWatermark]=useState(""),[watermarkPos,setWatermarkPos]=useState({x:78,y:88}),[fontSize,setFontSize]=useState(4),[watermarkColor,setWatermarkColor]=useState("#ffffff"),[from,setFrom]=useState(0),[to,setTo]=useState(0),[width,setWidth]=useState(1280),[bitrate,setBitrate]=useState(2.5),[mute,setMute]=useState(false),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[message,setMessage]=useState(""),[error,setError]=useState(""),[outputUrl,setOutputUrl]=useState(""),[outputSize,setOutputSize]=useState(0);
+ const [file,setFile]=useState<File|null>(null),[url,setUrl]=useState(""),[activePanel,setActivePanel]=useState<"timeline"|"watermark"|"output"|null>(null),[duration,setDuration]=useState(0),[currentTime,setCurrentTime]=useState(0),[playing,setPlaying]=useState(false),[crop,setCrop]=useState<Rect>({x:5,y:5,w:90,h:90}),[watermark,setWatermark]=useState(""),[watermarkPos,setWatermarkPos]=useState({x:78,y:88}),[fontSize,setFontSize]=useState(4),[watermarkColor,setWatermarkColor]=useState("#ffffff"),[from,setFrom]=useState(0),[to,setTo]=useState(0),[width,setWidth]=useState(1280),[bitrate,setBitrate]=useState(2.5),[mute,setMute]=useState(false),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[message,setMessage]=useState(""),[error,setError]=useState(""),[outputUrl,setOutputUrl]=useState(""),[outputSize,setOutputSize]=useState(0),[nativeOperation,setNativeOperation]=useState<BackgroundOperation|null>(null);
  useEffect(()=>{urlRef.current=url},[url]);useEffect(()=>{outRef.current=outputUrl},[outputUrl]);
+ const nativeOperationIdRef=useRef("");
+ useEffect(()=>{if(!backgroundOperations.isAvailable())return;try{nativeOperationIdRef.current=window.localStorage.getItem("tusan-video-manager-active-operation")||"";}catch{}if(nativeOperationIdRef.current){void backgroundOperations.get(nativeOperationIdRef.current).then(setNativeOperation).catch(()=>undefined)}const timer=window.setInterval(()=>{const id=nativeOperationIdRef.current;if(!id)return;void backgroundOperations.get(id).then(operation=>{setNativeOperation(operation);if(["SUCCEEDED","FAILED","CANCELLED"].includes(operation.state)){window.clearInterval(timer)}}).catch(()=>undefined)},1800);return()=>window.clearInterval(timer)},[]);
  useEffect(()=>()=>{if(urlRef.current)URL.revokeObjectURL(urlRef.current);if(outRef.current)URL.revokeObjectURL(outRef.current);if(rafRef.current!==null)cancelAnimationFrame(rafRef.current)},[]);
  function choose(f:File|null){if(url)URL.revokeObjectURL(url);if(outputUrl)URL.revokeObjectURL(outputUrl);setOutputUrl("");setOutputSize(0);setFile(f);setError("");setMessage("");setDuration(0);setCrop({x:5,y:5,w:90,h:90});setWatermarkPos({x:78,y:88});if(!f){setUrl("");return}const ext=f.name.toLowerCase().split(".").pop()??"";if(!f.type.startsWith("video/")&&!["mp4","mov","webm","mkv","avi","m4v"].includes(ext)){setError("فقط فایل ویدیویی معتبر انتخاب کنید.");setFile(null);setUrl("");return}if(f.size>500*1024*1024){setError("حجم فایل نباید بیشتر از ۵۰۰ مگابایت باشد.");setFile(null);setUrl("");return}setUrl(URL.createObjectURL(f))}
  function pointerDown(e:React.PointerEvent,kind:"crop"|"watermark",handle?:string){e.preventDefault();e.stopPropagation();(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);dragRef.current={kind,handle,lastX:e.clientX,lastY:e.clientY}}
@@ -30,7 +32,7 @@ export default function VideoManagerWorkspace(){
    if(access&&!access.allowed)throw new Error(quotaErrorMessage(access,"تنظیمات حرفه‌ای ویدیو"));
    const staged=await backgroundOperations.stageFile(file);
    stagedSourcePath=staged.sourcePath;
-   await backgroundOperations.enqueueVideoEdit({
+   const operation=await backgroundOperations.enqueueVideoEdit({
     sourcePath:staged.sourcePath,outputName:"tusan-video-"+Date.now()+".mp4",
     startMs:Math.round(start*1000),endMs:Math.round(end*1000),
     cropLeft:-1+2*crop.x/100,cropRight:-1+2*(crop.x+crop.w)/100,
@@ -40,7 +42,10 @@ export default function VideoManagerWorkspace(){
     watermarkX:watermarkPos.x/100,watermarkY:watermarkPos.y/100,watermarkScale:fontSize/8
    });
    stagedSourcePath="";
-   setProgress(0);setMessage("عملیات ویرایش ویدیو در صف اندروید ثبت شد. با خروج از این صفحه نیز ادامه می‌یابد؛ وضعیت و دریافت MP4 در بخش «عملیات پس‌زمینه» قرار دارد.");
+   nativeOperationIdRef.current=operation.id;setNativeOperation(operation);
+   try{window.localStorage.setItem("tusan-video-manager-active-operation",operation.id)}catch{}
+   window.dispatchEvent(new Event("tusan-background-operation-enqueued"));
+   setProgress(operation.progress??0);setMessage("پردازش شروع شد؛ پیشرفت زنده همین‌جا نمایش داده می‌شود و با خروج از صفحه نیز ادامه خواهد یافت.");
   }catch(e){if(stagedSourcePath)await backgroundOperations.deleteStagedFile(stagedSourcePath).catch(()=>undefined);setError(e instanceof Error?e.message:"ثبت عملیات ویرایش ویدیو ناموفق بود.");setMessage("")}
   finally{setBusy(false)}
   return;
@@ -69,6 +74,7 @@ export default function VideoManagerWorkspace(){
   </>}
  </section>
  {url&&<>
+  {nativeOperation&&<section aria-live="polite" className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3"><div className="flex items-center justify-between gap-2"><strong className="text-sm">وضعیت پردازش اندروید</strong><span className="text-xs font-bold text-[var(--text-muted)]">{nativeOperation.state==="SUCCEEDED"?"تکمیل‌شده":nativeOperation.state==="FAILED"?"ناموفق":nativeOperation.state==="CANCELLED"?"لغوشده":nativeOperation.state==="RUNNING"?"در حال پردازش":"در صف اجرا"}</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-muted)]"><div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{width:Math.max(0,Math.min(100,nativeOperation.progress??0))+"%"}}/></div><p className="mt-1 text-left text-xs tabular-nums text-[var(--text-muted)]">{fa(nativeOperation.progress??0)}٪</p>{nativeOperation.state==="SUCCEEDED"&&<p className="mt-2 text-xs leading-6 text-emerald-700">خروجی آماده است. پس از تأیید سهمیه، از بخش «عملیات پس‌زمینه» فایل MP4 را دریافت کنید.</p>}{nativeOperation.state==="FAILED"&&<p role="alert" className="mt-2 text-xs text-red-700">{nativeOperation.error||"پردازش ویدیو ناموفق بود."}</p>}</section>}
   <nav className="tool-editor-toolbar" aria-label="ابزارهای ویرایش ویدیو">
    <button type="button" aria-pressed={activePanel==="timeline"} onClick={()=>setActivePanel(v=>v==="timeline"?null:"timeline")}><SlidersHorizontal size={16}/>برش و زمان</button>
    <button type="button" aria-pressed={activePanel==="watermark"} onClick={()=>setActivePanel(v=>v==="watermark"?null:"watermark")}><Type size={16}/>واترمارک</button>
