@@ -34,6 +34,7 @@ for (const density of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) {
 const insetForeground = `<?xml version="1.0" encoding="utf-8"?>
 <scale xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/tosan_logo"
+    android:level="10000"
     android:scaleGravity="center"
     android:scaleWidth="68%"
     android:scaleHeight="68%" />
