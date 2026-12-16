@@ -27,12 +27,25 @@ for (const density of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) {
   await cp(path.join(source, "tosan-logo.webp"), path.join(dir, "ic_launcher.webp"));
   await cp(path.join(source, "tosan-logo.webp"), path.join(dir, "ic_launcher_round.webp"));
 }
+
+// Adaptive icons are masked by Android launchers. Scale the approved foreground
+// artwork down inside the safe zone so the mark is not clipped or rendered
+// oversized in launcher thumbnails and the Android 12+ launch splash.
+const insetForeground = `<?xml version="1.0" encoding="utf-8"?>
+<scale xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/tosan_logo"
+    android:scaleGravity="center"
+    android:scaleWidth="68%"
+    android:scaleHeight="68%" />
+`;
+await writeFile(path.join(res, "drawable/tosan_logo_inset.xml"), insetForeground);
+
 await rm(path.join(res, "drawable/splash.png"), { force: true });
 
 const adaptive = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/tosan_icon_background" />
-    <foreground android:drawable="@drawable/tosan_logo" />
+    <foreground android:drawable="@drawable/tosan_logo_inset" />
 </adaptive-icon>
 `;
 const adaptiveDir = path.join(res, "mipmap-anydpi-v26");
@@ -52,9 +65,31 @@ if (!colors.includes('name="tosan_icon_background"')) {
   await writeFile(colorsPath, colors);
 }
 
+// Android 12+ uses the system SplashScreen API, which does not display the
+// legacy full-screen @drawable/splash image. Supply its required background
+// and a safely inset brand mark explicitly. Older Android versions continue
+// to use the approved full-screen splash drawable through the Capacitor plugin.
+const stylesPath = path.join(valuesDir, "styles.xml");
+let styles = await readFile(stylesPath, "utf8");
+const launchStyle = /(<style\\b[^>]*name="AppTheme\\.NoActionBarLaunch"[^>]*>)([\\s\\S]*?)(<\\/style>)/;
+const styleMatch = styles.match(launchStyle);
+if (!styleMatch) throw new Error("AppTheme.NoActionBarLaunch style was not found");
+let launchItems = styleMatch[2];
+const setStyleItem = (name, value) => {
+  const item = new RegExp(`<item\\s+name="${name}">[\\s\\S]*?<\\/item>`);
+  const replacement = `<item name="${name}">${value}</item>`;
+  launchItems = item.test(launchItems)
+    ? launchItems.replace(item, replacement)
+    : launchItems + `\\n        ${replacement}`;
+};
+setStyleItem("windowSplashScreenBackground", "#F4FAF8");
+setStyleItem("windowSplashScreenAnimatedIcon", "@drawable/tosan_logo_inset");
+styles = styles.replace(launchStyle, `$1${launchItems}\\n    $3`);
+await writeFile(stylesPath, styles);
+
 const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
 let manifest = await readFile(manifestPath, "utf8");
-const appTag = /<application\b[^>]*>/;
+const appTag = /<application\\b[^>]*>/;
 if (!appTag.test(manifest)) throw new Error("Android application element was not found");
 manifest = manifest.replace(appTag, tag => {
   let next = tag;
@@ -66,4 +101,4 @@ manifest = manifest.replace(appTag, tag => {
 });
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan launcher/adaptive icons and the approved splash image without duplicate Android resources.");
+console.log("Installed inset adaptive icons, Android 12+ splash branding, and the approved legacy splash image.");
