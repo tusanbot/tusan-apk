@@ -28,6 +28,13 @@ export default function VideoManagerWorkspace(){
    if(!quota.allowed)throw new Error(quotaErrorMessage(quota,"ویرایش ویدیو"));
    try{window.localStorage.setItem("tusan-video-quota:"+operation.id,"1");window.localStorage.removeItem("tusan-quota-state:"+operation.id)}catch{}
    const saved=await backgroundOperations.exportOutputFile(operation.outputPath);
+   // Once the user has exported the file, archive the completed WorkManager
+   // entry and clear the active-operation pointer so it is not resurrected
+   // as a stale completed job every time this workspace is reopened.
+   await backgroundOperations.dismiss(operation.id);
+   try{window.localStorage.removeItem("tusan-video-manager-active-operation")}catch{}
+   nativeOperationIdRef.current="";
+   setNativeOperation(null);
    setMessage("فایل MP4 با موفقیت در محل انتخاب‌شده ذخیره شد: "+saved.fileName);
   }catch(e){setError(e instanceof Error?e.message:"ذخیره فایل MP4 ناموفق بود.")}
   finally{setNativeExporting(false)}
