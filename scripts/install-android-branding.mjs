@@ -71,7 +71,7 @@ if (!colors.includes('name="tosan_icon_background"')) {
 // to use the approved full-screen splash drawable through the Capacitor plugin.
 const stylesPath = path.join(valuesDir, "styles.xml");
 let styles = await readFile(stylesPath, "utf8");
-const launchStyle = /(<style\\b[^>]*name="AppTheme\\.NoActionBarLaunch"[^>]*>)([\\s\\S]*?)(<\\/style>)/;
+const launchStyle = /(<style\b[^>]*name="AppTheme\.NoActionBarLaunch"[^>]*>)([\s\S]*?)(<\/style>)/;
 const styleMatch = styles.match(launchStyle);
 if (!styleMatch) throw new Error("AppTheme.NoActionBarLaunch style was not found");
 let launchItems = styleMatch[2];
@@ -84,12 +84,12 @@ const setStyleItem = (name, value) => {
 };
 setStyleItem("windowSplashScreenBackground", "#F4FAF8");
 setStyleItem("windowSplashScreenAnimatedIcon", "@drawable/tosan_logo_inset");
-styles = styles.replace(launchStyle, `$1${launchItems}\\n    $3`);
+styles = styles.replace(launchStyle, `$1${launchItems}\n    $3`);
 await writeFile(stylesPath, styles);
 
 const manifestPath = path.join(androidRoot, "app/src/main/AndroidManifest.xml");
 let manifest = await readFile(manifestPath, "utf8");
-const appTag = /<application\\b[^>]*>/;
+const appTag = /<application\b[^>]*>/;
 if (!appTag.test(manifest)) throw new Error("Android application element was not found");
 manifest = manifest.replace(appTag, tag => {
   let next = tag;
