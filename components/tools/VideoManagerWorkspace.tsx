@@ -31,7 +31,7 @@ export default function VideoManagerWorkspace(){
    // Once the user has exported the file, archive the completed WorkManager
    // entry and clear the active-operation pointer so it is not resurrected
    // as a stale completed job every time this workspace is reopened.
-   await backgroundOperations.dismiss(operation.id);
+   await backgroundOperations.dismiss(operation.id).catch(()=>undefined);
    try{window.localStorage.removeItem("tusan-video-manager-active-operation")}catch{}
    nativeOperationIdRef.current="";
    setNativeOperation(null);
