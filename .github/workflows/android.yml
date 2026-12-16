@@ -82,6 +82,11 @@ jobs:
       - name: Install native device identity bridge
         run: node scripts/install-android-device.mjs
 
+      - name: Install ImageMagick for brand assets
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes imagemagick
+
       - name: Install Tosan brand assets
         run: node scripts/install-android-branding.mjs
 
@@ -131,7 +136,11 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease bundleRelease             -Pandroid.injected.signing.store.file="$PWD/app/tusan-release.keystore"             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD"             -Pandroid.injected.signing.key.alias="tusan"             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          gradle --no-daemon assembleRelease bundleRelease \
+            -Pandroid.injected.signing.store.file="$PWD/app/tusan-release.keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="tusan" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Upload release APK and AAB
         if: env.BUILD_TYPE == 'release'
