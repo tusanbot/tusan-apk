@@ -342,7 +342,7 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 :root[data-theme="dark"][data-accent="amber"] { --primary:#e8b75d; --primary-contrast:#3b290d; }
 :root[data-accent="rose"] { --primary:#a83f5a; }
 :root[data-theme="dark"][data-accent="rose"] { --primary:#f09aae; --primary-contrast:#421c29; }
-:root[data-font="serif"] body { font-family:"Noto Naskh Arabic","Noto Serif Arabic","Times New Roman",serif; }
+ :root[data-font="serif"] body { font-family:"Times New Roman",serif; }
 :root[data-font="system"] body { font-family:Vazirmatn,IRANSansX,"Segoe UI",Tahoma,sans-serif; }
 :root { font-size:calc(16px * var(--font-scale)); }
 :root[data-density="compact"] .app-content main:not(.home-page):not(.directory-page) { gap:10px!important; }
@@ -421,9 +421,7 @@ h1,h2,h3,h4,strong { text-wrap:pretty; }
 }
 :root[data-font="vazirmatn"] body { font-family:"Vazirmatn",Tahoma,sans-serif; font-feature-settings:"ss01" 1; }
 :root[data-font="system"] body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,Tahoma,sans-serif; font-feature-settings:normal; }
-:root[data-font="serif"] body,:root[data-font="noto-naskh"] body { font-family:"Noto Naskh Arabic",Georgia,serif; font-feature-settings:normal; }
-:root[data-font="noto-sans"] body { font-family:"Noto Sans Arabic",Vazirmatn,Tahoma,sans-serif; font-feature-settings:normal; }
-:root[data-font="markazi"] body { font-family:"Markazi Text","Noto Naskh Arabic",serif; font-feature-settings:normal; }
+ :root[data-font="markazi"] body { font-family:"Markazi Text",Vazirmatn,serif; font-feature-settings:normal; }
 :root[data-theme="dark"] {
  --surface-strong:#172b34; --control-bg:#142831; --control-border:#35515a;
 }

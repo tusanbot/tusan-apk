@@ -40,7 +40,6 @@ export default function AppearanceSettings() {
    <div className="appearance-section-title"><span><Type size={19}/></span><div><h2>فونت و اندازه نوشته</h2><p>فونت‌های فارسی بسته‌بندی‌شده در برنامه؛ فونت‌های جدید پس از افزودن فایل و مجوز توزیع در این فهرست قرار می‌گیرند.</p></div></div>
    <div className="appearance-options three">
     <Choice active={settings.font==="vazirmatn"} onClick={()=>update("font","vazirmatn")}>وزیرمتن</Choice>
-    <Choice active={settings.font==="serif"} onClick={()=>update("font","serif")}>سریف دستگاه</Choice>
     <Choice active={settings.font==="markazi"} onClick={()=>update("font","markazi")}>مرکزی متن</Choice>
     <Choice active={settings.font==="system"} onClick={()=>update("font","system")}>فونت دستگاه</Choice>
    </div>
