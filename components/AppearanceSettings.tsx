@@ -37,11 +37,10 @@ export default function AppearanceSettings() {
    <div className="accent-options">{accents.map(a=><button type="button" key={a.id} aria-label={a.label} aria-pressed={settings.accent===a.id} onClick={()=>update("accent",a.id)} className={settings.accent===a.id?"accent-swatch selected":"accent-swatch"} style={{"--swatch":a.color} as React.CSSProperties}><span/>{a.label}{settings.accent===a.id&&<Check size={15}/>}</button>)}</div>
   </section>
   <section className="appearance-section">
-   <div className="appearance-section-title"><span><Type size={19}/></span><div><h2>فونت و اندازه نوشته</h2><p>چهار فونت فارسی همراه اپ نصب شده‌اند و بدون اینترنت در تمام بخش‌ها قابل استفاده‌اند.</p></div></div>
+   <div className="appearance-section-title"><span><Type size={19}/></span><div><h2>فونت و اندازه نوشته</h2><p>فونت‌های فارسی بسته‌بندی‌شده در برنامه؛ فونت‌های جدید پس از افزودن فایل و مجوز توزیع در این فهرست قرار می‌گیرند.</p></div></div>
    <div className="appearance-options three">
     <Choice active={settings.font==="vazirmatn"} onClick={()=>update("font","vazirmatn")}>وزیرمتن</Choice>
-    <Choice active={settings.font==="noto-sans"} onClick={()=>update("font","noto-sans")}>نوتو سنس عربی</Choice>
-    <Choice active={settings.font==="noto-naskh" || settings.font==="serif"} onClick={()=>update("font","noto-naskh")}>نوتو نسخ عربی</Choice>
+    <Choice active={settings.font==="serif"} onClick={()=>update("font","serif")}>سریف دستگاه</Choice>
     <Choice active={settings.font==="markazi"} onClick={()=>update("font","markazi")}>مرکزی متن</Choice>
     <Choice active={settings.font==="system"} onClick={()=>update("font","system")}>فونت دستگاه</Choice>
    </div>

@@ -106,7 +106,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
   return <div className={activeTool ? "app-shell app-shell-tool" + (isEditorTool ? " app-shell-tool-editor" : "") : "app-shell"}>
     <div className="app-topbar">
       <Link href="/" className="brand-lockup" aria-label="صفحه اصلی ابزارهای توسن">
-        <span className="brand-mark"><Image src={tosanLogo} alt="" width={38} height={38} priority className="h-full w-full rounded-[13px] object-contain"/></span>
+        <span className="brand-mark bg-[#117C76] p-1"><Image src={tosanLogo} alt="نشان ابزارهای توسن" width={38} height={38} priority unoptimized sizes="38px" className="h-full w-full rounded-[10px] object-contain"/></span>
         <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
       </Link>
       <div className="topbar-actions">

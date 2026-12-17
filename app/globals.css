@@ -5,8 +5,6 @@
 @import "@fontsource/vazirmatn/700.css";
 @import "@fontsource/vazirmatn/800.css";
 @import "@fontsource/vazirmatn/900.css";
-@font-face{font-family:"Noto Sans Arabic";src:url("/fonts/NotoSansArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
-@font-face{font-family:"Noto Naskh Arabic";src:url("/fonts/NotoNaskhArabic.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
 @font-face{font-family:"Markazi Text";src:url("/fonts/MarkaziText.ttf") format("truetype");font-style:normal;font-weight:100 900;font-display:swap}
 
 :root {

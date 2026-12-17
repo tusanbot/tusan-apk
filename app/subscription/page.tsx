@@ -11,8 +11,8 @@ type Period = { duration_months: number; price_amount: number | null; currency: 
 type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: string; ads_free?: boolean; subscription?: { current_period_end?: string | null; period_months?: number | null; cancel_at_period_end?: boolean } | null };
 
 const durationLabels: Record<number, string> = { 1: "یک‌ماهه", 3: "سه‌ماهه", 6: "شش‌ماهه", 12: "یک‌ساله" };
-const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "حدود ۵٪ تخفیف نسبت به پرداخت ماهانه", 6: "حدود ۱۰٪ تخفیف نسبت به پرداخت ماهانه", 12: "دو ماه رایگان؛ اقتصادی‌ترین انتخاب" };
-const suggestedPrices: Record<number, number> = { 1: 4900000, 3: 13900000, 6: 26500000, 12: 49000000 };
+const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "حدود ۵٫۴٪ تخفیف نسبت به پرداخت ماهانه", 6: "حدود ۹٫۹٪ تخفیف نسبت به پرداخت ماهانه", 12: "دو ماه رایگان؛ اقتصادی‌ترین انتخاب" };
+const suggestedPrices: Record<number, number> = { 1: 1000000, 3: 2840000, 6: 5410000, 12: 10000000 };
 
 function formatPrice(amount: number | null, currency: string) {
   if (amount === null) return "قیمت به‌زودی اعلام می‌شود";

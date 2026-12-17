@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 export type ThemeMode = "system" | "light" | "dark";
 export type AccentColor = "emerald" | "blue" | "violet" | "amber" | "rose";
-export type FontChoice = "vazirmatn" | "system" | "serif" | "noto-sans" | "noto-naskh" | "markazi";
+export type FontChoice = "vazirmatn" | "system" | "serif" | "markazi";
 export type Density = "comfortable" | "compact";
 export type TextScale = "90" | "100" | "110";
 export type AppearanceSettings = {
@@ -28,7 +28,7 @@ function readSettings(): AppearanceSettings {
     return {
       mode: value.mode === "light" || value.mode === "dark" || value.mode === "system" ? value.mode : defaults.mode,
       accent: ["emerald","blue","violet","amber","rose"].includes(value.accent ?? "") ? value.accent as AccentColor : defaults.accent,
-      font: ["vazirmatn", "serif", "system", "noto-sans", "noto-naskh", "markazi"].includes(value.font ?? "") ? value.font as FontChoice : defaults.font,
+      font: value.font === "markazi" || value.font === "system" || value.font === "serif" ? value.font : defaults.font,
       density: value.density === "compact" || value.density === "comfortable" ? value.density : defaults.density,
       textScale: value.textScale === "90" || value.textScale === "110" || value.textScale === "100" ? value.textScale : defaults.textScale,
       reducedMotion: typeof value.reducedMotion === "boolean" ? value.reducedMotion : defaults.reducedMotion

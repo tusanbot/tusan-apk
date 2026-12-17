@@ -27,8 +27,6 @@ type FontChoice = { label: string; family: string };
 const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 const FONT_CHOICES: FontChoice[] = [
   { label: "وزیرمتن", family: "Vazirmatn" },
-  { label: "نوتو سنس عربی", family: "Noto Sans Arabic" },
-  { label: "نوتو نسخ عربی", family: "Noto Naskh Arabic" },
   { label: "مرکزی متن", family: "Markazi Text" },
 
 ];

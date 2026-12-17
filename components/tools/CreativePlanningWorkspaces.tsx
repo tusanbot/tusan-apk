@@ -6,7 +6,7 @@ import { Download, Plus, Printer, Trash2, X, Type, Palette, SlidersHorizontal, C
 import { saveOutputFile } from "@/lib/tool-history";
 
 const days = ["شنبه","یکشنبه","دوشنبه","سه‌شنبه","چهارشنبه","پنجشنبه","جمعه"];
-const PERSIAN_FONTS = ["Vazirmatn","Noto Sans Arabic","Noto Naskh Arabic","Markazi Text"];
+const PERSIAN_FONTS = ["Vazirmatn","Markazi Text"];
 const themes = [
  {name:"آبی آسمانی",bg:"#e0f2fe",ink:"#0c4a6e",accent:"#0284c7"},
  {name:"سبز امید",bg:"#dcfce7",ink:"#14532d",accent:"#16a34a"},
