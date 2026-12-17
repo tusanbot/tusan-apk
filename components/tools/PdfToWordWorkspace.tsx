@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
@@ -390,9 +392,8 @@ export default function PdfToWordWorkspace() {
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen max-w-4xl px-4 py-8">
-      <header className="mb-6 rounded-3xl bg-[#082337] p-6 text-white">
-        <span className="text-2xl">📄</span>
-        <h1 className="mt-3 text-2xl font-black">تبدیل PDF به Word</h1>
+      <header className="mb-6 rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
+        <div className="flex items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10"><ArrowRight size={18}/></Link><span className="text-2xl">📄</span><h1 className="text-xl font-black">تبدیل PDF به Word</h1></div>
         <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن، حفظ جهت راست‌به‌چپ و ساخت سند DOCX؛ در Android تبدیل در پس‌زمینه ادامه پیدا می‌کند.</p>
       </header>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
 import { backgroundOperations } from "@/lib/background/operations";
-import { Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, FlipHorizontal, FlipVertical, X, Type, Palette, Sun, Contrast, Moon, Sparkles, Circle } from "lucide-react";
+import { ArrowRight, Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, FlipHorizontal, FlipVertical, X, Type, Palette, Sun, Contrast, Moon, Sparkles, Circle  } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 
 type ImageItem={id:string;file:File;url:string};
@@ -41,8 +41,8 @@ export default function ImageManagerWorkspace(){
  const previewFilter=filters[filter];
  return <main dir="rtl" className="tool-editor-screen">
  <header className="tool-workspace-hero tool-editor-header rounded-3xl bg-[#082337] text-white">
-  <div className="flex items-center justify-between gap-3"><Link href="/tools" className="tool-back-link">← بازگشت</Link><button type="button" onClick={()=>inputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Upload size={15}/>انتخاب تصاویر</button></div>
-  <div className="mt-2 flex items-center gap-3"><span className="rounded-xl bg-white/10 p-2"><ImageIcon size={21}/></span><div><h1 className="text-lg font-black">ویرایش عکس</h1><p className="text-[11px] text-slate-300">پیش‌نمایش ثابت · کنترل‌های شناور در پنل پایین</p></div></div>
+  <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10"><ArrowRight size={17}/></Link><span className="rounded-xl bg-white/10 p-2"><ImageIcon size={21}/></span><h1 className="text-lg font-black">ویرایش عکس</h1></div><button type="button" onClick={()=>inputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Upload size={15}/>انتخاب تصاویر</button></div>
+  <p className="mt-1 text-[11px] text-slate-300">پیش‌نمایش ثابت · کنترل‌های شناور در پنل پایین</p>
  </header>
  <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
  <section className="tool-editor-preview-pane rounded-3xl border border-[var(--border)] bg-[var(--surface)]">

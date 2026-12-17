@@ -555,11 +555,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const options = chatModels;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-      <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
-      <div className="mt-5 flex items-center justify-between"><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isStt ? "تبدیل گفتار با Groq Whisper" : isTts ? "تبدیل متن به صوت با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
-      <h1 className="mt-4 text-2xl font-black">{tool.title}</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
+      <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white"><ArrowRight size={18}/></Link><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isStt ? "تبدیل گفتار با Groq Whisper" : isTts ? "تبدیل متن به صوت با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
+      <h1 className="min-w-0 truncate text-xl font-black">{tool.title}</h1></div></div>
+      <p className="mt-3 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
     <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">

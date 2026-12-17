@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
 import { backgroundOperations, type BackgroundOperation } from "@/lib/background/operations";
-import { Film, Upload, Download, RotateCcw, Crop, VolumeX, X, Type, SlidersHorizontal, Settings2 } from "lucide-react";
+import { ArrowRight, Film, Upload, Download, RotateCcw, Crop, VolumeX, X, Type, SlidersHorizontal, Settings2  } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 
 type Rect={x:number;y:number;w:number;h:number};
@@ -78,8 +78,8 @@ export default function VideoManagerWorkspace(){
  catch(e){setError(e instanceof Error?e.message:"پردازش ویدیو ناموفق بود.");setMessage("")}finally{if(rafRef.current!==null){cancelAnimationFrame(rafRef.current);rafRef.current=null}if(rec&&rec.state!=="inactive"){try{rec.stop()}catch{}}video.pause();new Set([...(stream?.getTracks()??[]),...(cs?.getTracks()??[]),...(vs?.getTracks()??[])]).forEach(t=>t.stop());setBusy(false)}}
  return <main dir="rtl" className="tool-editor-screen">
  <header className="tool-workspace-hero tool-editor-header rounded-3xl bg-[#082337] text-white">
-  <div className="flex items-center justify-between gap-3"><Link href="/tools" className="tool-back-link">← بازگشت</Link><label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Upload size={15}/>انتخاب ویدیو<input type="file" accept="video/*" className="hidden" onChange={e=>choose(e.target.files?.[0]??null)}/></label></div>
-  <div className="mt-2 flex items-center gap-3"><span className="rounded-xl bg-white/10 p-2"><Film size={21}/></span><div><h1 className="text-lg font-black">ویرایش فیلم</h1><p className="text-[11px] text-slate-300">پیش‌نمایش ثابت · کنترل‌های ویدیو در پنل پایین</p></div></div>
+  <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10"><ArrowRight size={17}/></Link><span className="rounded-xl bg-white/10 p-2"><Film size={21}/></span><h1 className="text-lg font-black">ویرایش فیلم</h1></div><label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Upload size={15}/>انتخاب ویدیو<input type="file" accept="video/*" className="hidden" onChange={e=>choose(e.target.files?.[0]??null)}/></label></div>
+  <p className="mt-1 text-[11px] text-slate-300">پیش‌نمایش ثابت · کنترل‌های ویدیو در پنل پایین</p>
  </header>
  <section className="tool-editor-preview-pane rounded-3xl border border-[var(--border)] bg-[var(--surface)]">
   {!url ? <label className="m-auto flex min-h-36 w-full max-w-sm cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-4 text-center"><Upload size={26}/><strong className="mt-2">انتخاب ویدیو برای ویرایش</strong><span className="mt-1 text-xs text-[var(--text-muted)]">MP4، MOV، WebM · حداکثر ۵۰۰ مگابایت<input type="file" accept="video/*" className="hidden" onChange={e=>choose(e.target.files?.[0]??null)}/></span></label> : <>

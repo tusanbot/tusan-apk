@@ -6,7 +6,7 @@ import { createWorker } from "tesseract.js";
 import { backgroundOperations } from "@/lib/background/operations";
 import { consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import { saveOutputFile } from "@/lib/tool-history";
-import { FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X } from "lucide-react";
+import { ArrowRight, FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X  } from "lucide-react";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const MAX_FILE_SIZE=1024*1024*1024;
@@ -274,10 +274,9 @@ export default function OcrWorkspace() {
   }
 
   return <main dir="rtl" className="mx-auto min-h-screen max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7"><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link>
-      <div className="flex items-center justify-between gap-3"><span className="rounded-2xl bg-white/10 p-3"><FileText size={25}/></span><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200">پردازش محلی · بدون ارسال فایل</span></div>
-      <h1 className="mt-4 text-2xl font-black">تبدیل عکس و PDF به متن (OCR)</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن فارسی و انگلیسی از تصویر و صفحات PDF؛ پردازش فایل روی دستگاه انجام می‌شود.</p>
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
+      <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white"><ArrowRight size={18}/></Link><span className="rounded-2xl bg-white/10 p-3"><FileText size={25}/></span><h1 className="min-w-0 text-xl font-black">تبدیل عکس و PDF به متن (OCR)</h1></div><span className="rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-bold text-emerald-200">پردازش محلی · بدون ارسال فایل</span></div>
+      <p className="mt-3 text-sm leading-7 text-slate-300">استخراج متن فارسی و انگلیسی از تصویر و صفحات PDF؛ پردازش فایل روی دستگاه انجام می‌شود.</p>
     </header>
     <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
       <button type="button" onClick={openSettings} disabled={busy} className="mb-4 flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold"><Settings2 size={16}/>زبان تشخیص: {language==="fas+eng"?"فارسی و انگلیسی":"فقط انگلیسی"}</button>
