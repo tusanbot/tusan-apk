@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import tosanLogo from "../assets/brand/tosan-logo.webp";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History, Headset } from "lucide-react";
@@ -94,7 +96,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
   return <div className={activeTool ? "app-shell app-shell-tool" + (isEditorTool ? " app-shell-tool-editor" : "") : "app-shell"}>
     <div className="app-topbar">
       <Link href="/" className="brand-lockup" aria-label="صفحه اصلی ابزارهای توسن">
-        <span className="brand-mark"><Sparkles size={19} strokeWidth={2.5}/></span>
+        <span className="brand-mark"><Image src={tosanLogo} alt="" width={38} height={38} priority className="h-full w-full rounded-[13px] object-contain"/></span>
         <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
       </Link>
       <div className="topbar-actions">

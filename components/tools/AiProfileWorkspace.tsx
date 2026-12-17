@@ -143,7 +143,7 @@ export default function AiProfileWorkspace() {
         if (!error && Array.isArray(result.models)) {
           setFingerprint(result.fingerprint ?? "");
           setModels(result.models);
-          setSelectedModel(result.models.includes("llama-3.3-70b-versatile") ? "llama-3.3-70b-versatile" : result.models[0] ?? "");
+          setSelectedModel(result.models.includes("openai/gpt-oss-120b") ? "openai/gpt-oss-120b" : result.models[0] ?? "");
         }
       });
     return () => { active = false; };
@@ -240,7 +240,7 @@ export default function AiProfileWorkspace() {
       if (error || result.error) throw new Error(result.error || error?.message || "ثبت کلید انجام نشد.");
       setFingerprint(result.fingerprint ?? "");
       setModels(result.models ?? []);
-      setSelectedModel(result.models?.[0] ?? "");
+      setSelectedModel(result.models?.includes("openai/gpt-oss-120b") ? "openai/gpt-oss-120b" : result.models?.[0] ?? "");
       setApiKey("");
       setNotice("کلید Groq اعتبارسنجی و به‌صورت رمزگذاری‌شده ذخیره شد.");
     } catch (error) {
@@ -388,7 +388,7 @@ export default function AiProfileWorkspace() {
 
       <ProfilePanel title="کلید شخصی Groq">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>کلید شخصی Groq</h2>
-        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید فقط برای اعتبارسنجی از دستگاه ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید Groq فقط برای اعتبارسنجی ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. مدل پیش‌فرض ابزارهای متنی openai/gpt-oss-120b است؛ کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
         {fingerprint&&<div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>کلید ثبت‌شده · شناسه {fingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Groq API Key<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input dir="ltr" autoComplete="off" spellCheck={false} type={showKey?"text":"password"} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="gsk_..." className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowKey(!showKey)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش کلید">{showKey?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
         <button disabled={busy||!apiKey.trim()} onClick={saveKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید"}</button>

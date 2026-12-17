@@ -30,8 +30,7 @@ const FONT_CHOICES: FontChoice[] = [
   { label: "نوتو سنس عربی", family: "Noto Sans Arabic" },
   { label: "نوتو نسخ عربی", family: "Noto Naskh Arabic" },
   { label: "مرکزی متن", family: "Markazi Text" },
-  { label: "Tahoma", family: "Tahoma" },
-  { label: "Arial", family: "Arial" }
+  { label: "عمید", family: "Amiri" }
 ];
 
 function normalizeText(value: string) {

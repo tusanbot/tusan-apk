@@ -164,7 +164,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const [nextResumeLevelId, setNextResumeLevelId] = useState(3);
   const [resumeTemplate, setResumeTemplate] = useState<"classic" | "minimal" | "hero" | "sidebar" | "gradient" | "striped">("classic");
   const [resumeAccent, setResumeAccent] = useState("#0f766e");
-  const [resumeFont, setResumeFont] = useState<"Vazirmatn" | "Tahoma" | "Arial" | "Georgia">("Vazirmatn");
+  const [resumeFont, setResumeFont] = useState<"Vazirmatn" | "Noto Sans Arabic" | "Noto Naskh Arabic" | "Amiri" | "Markazi Text">("Vazirmatn");
   const [resumeStep, setResumeStep] = useState(0);
   const [resumeCustomizerOpen, setResumeCustomizerOpen] = useState(false);
   const [resumeProfileName, setResumeProfileName] = useState("");
@@ -666,7 +666,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     setWebsite(String(d.website ?? "")); setResumePhoto(String(d.resumePhoto ?? ""));
     if (["classic", "minimal", "hero", "sidebar", "gradient", "striped"].includes(String(d.resumeTemplate))) setResumeTemplate(d.resumeTemplate as typeof resumeTemplate);
     if (typeof d.resumeAccent === "string" && /^#[0-9a-f]{6}$/i.test(d.resumeAccent)) setResumeAccent(d.resumeAccent);
-    if (["Vazirmatn","Tahoma","Arial","Georgia"].includes(String(d.resumeFont))) setResumeFont(d.resumeFont as typeof resumeFont);
+    if (["Vazirmatn","Noto Sans Arabic","Noto Naskh Arabic","Amiri","Markazi Text"].includes(String(d.resumeFont))) setResumeFont(d.resumeFont as typeof resumeFont);
     const loadedSkills = Array.isArray(d.resumeSkills) ? d.resumeSkills as ResumeLevel[] : [];
     const loadedLanguages = Array.isArray(d.resumeLanguages) ? d.resumeLanguages as ResumeLevel[] : [];
     setResumeSkills(loadedSkills);
@@ -871,7 +871,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
           {!featureAccess["resume.premium_templates"]&&<p className="mt-1 rounded-xl bg-amber-50 p-2 text-[11px] leading-5 text-amber-900">قالب‌های Hero، ستون کناری، گرادیانی و جدولی ویژه توسن پلاس هستند. <Link href="/subscription" className="font-black underline">مشاهده پلاس</Link></p>}
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">رنگ قالب</strong><div className="mt-3 flex flex-wrap gap-3">{[["سبز","#0f766e"],["آبی","#1d4ed8"],["بنفش","#7c3aed"],["ذغالی","#334155"],["زرشکی","#be123c"],["نارنجی","#c2410c"],["طلایی","#a16207"],["فیروزه‌ای","#0e7490"],["نیلی","#4f46e5"]].map(([label,color])=><button key={color} type="button" aria-label={"رنگ "+label} title={label} onClick={()=>setResumeAccent(color)} className={"h-8 w-8 rounded-full border-2 "+(resumeAccent===color?"border-slate-950 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-3 flex items-center gap-2 text-xs font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-9 w-12 rounded-lg"/></label>}</div>
-            <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">فونت رزومه</strong><Select label="انتخاب فونت" value={resumeFont} onChange={v=>setResumeFont(v as typeof resumeFont)} options={[["Vazirmatn","وزیرمتن"],["Tahoma","Tahoma"],["Arial","Arial"],["Georgia","Georgia"]]}/><p className="mt-2 text-[10px] text-[var(--text-muted)]">فونت انتخابی در پیش‌نمایش و چاپ PDF اعمال می‌شود.</p></div>
+            <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">فونت رزومه</strong><Select label="انتخاب فونت" value={resumeFont} onChange={v=>setResumeFont(v as typeof resumeFont)} options={[["Vazirmatn","وزیرمتن"],["Noto Sans Arabic","Noto Sans Arabic"],["Noto Naskh Arabic","Noto Naskh Arabic"],["Amiri","عمید"],["Markazi Text","مرکزی متن"]]}/><p className="mt-2 text-[10px] text-[var(--text-muted)]">فونت انتخابی در پیش‌نمایش و چاپ PDF اعمال می‌شود.</p></div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF / چاپ</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
           <p className="mt-2 text-center text-[10px] leading-5 text-[var(--text-muted)]">سهمیه رزومه فقط هنگام دریافت ثبت می‌شود. قالب‌ها و رنگ‌های ویژه فقط هنگام خروجی گرفتن نیازمند پلاس هستند.</p>

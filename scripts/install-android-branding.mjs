@@ -9,9 +9,9 @@ await copyAsset("tosan-logo.webp",path.join(res,"drawable-nodpi/tosan_logo.webp"
 const fg=path.join(res,"drawable-nodpi/tosan_logo_foreground.png");await mkdir(path.dirname(fg),{recursive:true});
 execFileSync(cmd,[path.join(source,"tosan-logo.webp"),"-alpha","on","-fuzz","14%","-fill","none","-draw","color 15,128 floodfill",fg],{stdio:"inherit"});
 const bytes=await readFile(fg);if(bytes.length<100||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error("Transparent logo foreground generation failed");
-for(const [density,size] of Object.entries(sizes)){const dir=path.join(res,`mipmap-${density}`);await mkdir(dir,{recursive:true});for(const n of ["ic_launcher.png","ic_launcher_round.png","ic_launcher.webp","ic_launcher_round.webp"])await rm(path.join(dir,n),{force:true});for(const n of ["ic_launcher.png","ic_launcher_round.png"])execFileSync(cmd,[fg,"-resize",`${Math.round(size*.68)}x${Math.round(size*.68)}!`,"-background","#117C76","-gravity","center","-extent",`${size}x${size}`,path.join(dir,n)],{stdio:"inherit"});}
+for(const [density,size] of Object.entries(sizes)){const dir=path.join(res,`mipmap-${density}`);await mkdir(dir,{recursive:true});for(const n of ["ic_launcher.png","ic_launcher_round.png","ic_launcher.webp","ic_launcher_round.webp"])await rm(path.join(dir,n),{force:true});for(const n of ["ic_launcher.png","ic_launcher_round.png"])execFileSync(cmd,[fg,"-resize",`${Math.round(size*.48)}x${Math.round(size*.48)}!`,"-background","#117C76","-gravity","center","-extent",`${size}x${size}`,path.join(dir,n)],{stdio:"inherit"});}
 const inset=`<?xml version="1.0" encoding="utf-8"?>
-<scale xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/tosan_logo_foreground" android:level="10000" android:scaleGravity="center" android:scaleWidth="68%" android:scaleHeight="68%" />
+<scale xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/tosan_logo_foreground" android:level="10000" android:scaleGravity="center" android:scaleWidth="48%" android:scaleHeight="48%" />
 `;
 await writeFile(path.join(res,"drawable/tosan_logo_inset.xml"),inset);
 const splash=`<?xml version="1.0" encoding="utf-8"?>

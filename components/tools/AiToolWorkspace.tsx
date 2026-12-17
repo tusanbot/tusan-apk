@@ -14,6 +14,11 @@ function normalizePersianSpeechText(value: string) {
   return value.normalize("NFC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u00a0\u2009\u202f]/g, " ").replace(/[ \t]+([،؛؟.!:])/g, "$1").replace(/([،؛؟.!:])(?=\S)/g, "$1 ").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 }
 
+async function gatewayErrorMessage(error: unknown, fallback: string): Promise<string> {
+ if(error&&typeof error==="object"&&"context" in error){const context=(error as {context?:unknown}).context;if(context instanceof Response){try{const payload=await context.clone().json() as Result;if(typeof payload.error==="string"&&payload.error.trim())return payload.error;}catch{/* use SDK fallback */}}}
+ return error instanceof Error?error.message:fallback;
+}
+
 const instructions: Record<string, string> = {
   "official-letter-ai": "نقش کارشناس مکاتبات اداری فارسی را داری. بر اساس اطلاعات کاربر نامه‌ای رسمی، دقیق، مؤدبانه و آماده استفاده بنویس. اگر اطلاعات ضروری کم است، با جای‌خالی مشخص کن و چیزی را جعل نکن.",
   "thesis-idea-ai": "نقش مشاور پژوهش دانشگاهی را داری. ایده‌های پژوهشی نو، قابل اجرا و محدود ارائه بده؛ برای هر ایده عنوان، مسئله، پرسش اصلی، روش پیشنهادی، جامعه/داده و کلیدواژه‌ها را مشخص کن. ادعای منبع یا مقاله ساختگی نکن.",
@@ -287,7 +292,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const text = await transcribeAudioBlob(file, file.name, false);
       if (text) setNotice("تبدیل انجام شد. متن را بررسی و در صورت نیاز ویرایش کنید؛ برای ذخیره، از دکمه «ذخیره متن» استفاده کنید." + (transcriptionCorrectedRef.current ? " املا، فاصله‌گذاری و نیم‌فاصله نیز بازبینی شد." : ""));
       else setNotice("از فایل صوتی متن قابل تشخیصی دریافت نشد؛ کیفیت صدا یا فایل را بررسی کنید.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
+    } catch (error) { setNotice(await gatewayErrorMessage(error, "تبدیل گفتار ناموفق بود.")); }
     finally { setBusy(false); }
   }
 
@@ -435,23 +440,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     if (!supabase || !input.trim() || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
-      let spokenText = normalizePersianSpeechText(input);
-      if (groqSpeechConfigured && model) {
-        const correction = await supabase.functions.invoke("ai-gateway", {
-          body: {
-            action: "chat",
-            model,
-            temperature: 0.1,
-            maxTokens: Math.min(1800, Math.max(300, spokenText.length * 2)),
-            messages: [
-              { role: "system", content: "متن فارسی زیر را فقط برای خوانش صوتی اصلاح کن: غلط‌های املایی، فاصله‌گذاری، نیم‌فاصله، نشانه‌گذاری و شکل درست واژه‌ها را اصلاح کن. معنی، نام‌ها، اعداد، لحن و محتوای متن را تغییر نده. هیچ مقدمه یا توضیحی اضافه نکن و فقط متن نهایی را برگردان." },
-              { role: "user", content: spokenText }
-            ]
-          },
-        });
-        const corrected = (correction.data as Result | null)?.content?.trim();
-        if (!correction.error && corrected) spokenText = normalizePersianSpeechText(corrected);
-      }
+      // Send exactly the normalized user input to TTS; no LLM rewrite or explanatory text.
+      const spokenText = normalizePersianSpeechText(input);
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
         body: { action: "ditfa_speech", input: spokenText },
       });
@@ -463,7 +453,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: contentType });
       setAudioUrl(URL.createObjectURL(blob));
       setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
-      setNotice("صوت آماده پخش است. برای دریافت فایل، از دکمه «ذخیره فایل صوتی» استفاده کنید." + (spokenText !== normalizePersianSpeechText(input) ? " متن نیز از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد." : !groqSpeechConfigured ? " اصلاح واژگانی هوشمند فعال نیست؛ برای آن کلید Groq را در پروفایل ثبت کنید." : ""));
+      setNotice("فقط متن واردشده شما به سرویس گفتار ارسال شد و هیچ توضیح اضافه‌ای به متن یا صوت افزوده نمی‌شود.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
     finally { setBusy(false); }
   }
