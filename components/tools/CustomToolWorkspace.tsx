@@ -533,7 +533,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const invoiceDateJalali = jalaliDateLabel(invoiceDate);
   function saveInvoiceAndNext() {
     try {
-      localStorage.setItem("tusan-invoice-draft-v1", JSON.stringify({ seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceStep }));
+      localStorage.setItem("tusan-invoice-draft-v1", JSON.stringify({ seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceStep:Math.max(0,Math.min(3,invoiceStep<0?0:invoiceStep+1)) }));
       setNotice("اطلاعات فاکتور در همین دستگاه ذخیره شد.");
     } catch { setNotice("ذخیره اطلاعات فرم ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); return; }
     const next = invoiceStep < 0 ? 0 : invoiceStep + 1;
@@ -543,7 +543,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     } else document.getElementById("invoice-output")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   function saveResumeAndNext() {
-    const draft = { fullName,jobTitle,phone,email,city,summary,experience,education,skills,courses,languages,projects,achievements,interests,website,resumePhoto,resumeSkills,resumeLanguages,resumeTemplate,resumeAccent,resumeFont,resumeStep };
+    const draft = { fullName,jobTitle,phone,email,city,summary,experience,education,skills,courses,languages,projects,achievements,interests,website,resumePhoto,resumeSkills,resumeLanguages,resumeTemplate,resumeAccent,resumeFont,resumeStep:Math.max(0,Math.min(3,resumeStep+1)) };
     try {
       const serialized = JSON.stringify(draft);
       if (serialized.length > 4_500_000) throw new Error("draft_too_large");
@@ -935,12 +935,12 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
           {["اطلاعات فردی","سوابق و تحصیلات","مهارت‌ها","زبان‌ها"].map((label,index)=><button key={label} type="button" onClick={()=>setResumeStep(index)} className={"rounded-xl border px-2 py-3 text-center text-xs font-black transition "+(resumeStep===index?"border-[var(--primary)] bg-[var(--primary)] text-white":"border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]")}><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full border border-current">{fa(index+1)}</span>{label}</button>)}
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
-          <div className="mb-3 flex items-center justify-between"><strong className="font-black">{["مرحله اول: اطلاعات فردی","مرحله دوم: سوابق و تحصیلات","مرحله سوم: مهارت‌ها","مرحله چهارم: زبان‌ها"][resumeStep]}</strong><span className="text-xs text-[var(--text-muted)]">{fa(resumeStep+1)} از ۴</span></div>
+          <div className="mb-3 flex items-center justify-between"><strong className="font-black">{["مرحله اول: اطلاعات فردی","مرحله دوم: سوابق و تحصیلات","مرحله سوم: مهارت‌ها","مرحله چهارم: زبان‌ها"][resumeStep]}</strong><span className="text-xs text-[var(--text-muted)]">{fa(Math.max(0,resumeStep+1))} از ۴</span></div>
           {resumeStep===0&&(
                     <Section id="resume-step-0" open={resumeStep===0} onOpenChange={v=>setResumeStep(v?0:-1)} onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تصویر"><div className="grid gap-3 sm:grid-cols-2">
                       <Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/>
                       <Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/>
-                      <Field label="شماره تماس" value={phone} onChange={setPhone}/>
+                      <Field label="شماره تماس" type="tel" value={phone} onChange={setPhone}/>
                       <Field label="ایمیل" value={email} onChange={setEmail}/>
                       <Field label="شهر محل سکونت" value={city} onChange={setCity}/>
                       <Field label="وب‌سایت / لینک نمونه‌کار" value={website} onChange={setWebsite}/>
