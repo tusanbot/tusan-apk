@@ -197,8 +197,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       } else {
         throw new Error("در حال حاضر فایل‌های PDF و TXT پشتیبانی می‌شوند. فایل Word را ابتدا به PDF یا TXT تبدیل کنید.");
       }
-      if (!extracted.trim()) throw new Error("متنی از فایل استخراج نشد؛ ممکن است PDF اسکن‌شده باشد. برای آن از ابزار OCR استفاده کنید.");
-      setInput(extracted.slice(0, 30000));
+      if (!extracted.trim()) throw new Error("متنی از فایل استخراج نشد؛ ممکن است PDF اسکن‌شده باشد. برای آن از ابزار OCR استفاده کنید.");      setInput(extracted.slice(0, 30000));
       setNotice(extracted.length > 30000 ? "متن استخراج شد؛ به دلیل محدودیت درخواست، فقط ۳۰ هزار نویسه نخست بارگذاری شد." : "متن فایل استخراج و در کادر تحلیل قرار گرفت.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "استخراج متن فایل ناموفق بود.");
@@ -397,8 +396,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const permission = await VoiceRecorder.requestAudioRecordingPermission();
       if (!permission.value) {
         setNotice("مجوز میکروفون از طریق سیستم‌عامل تأیید نشد. مجوز برنامه را در تنظیمات Android بررسی کنید.");
-        return;
-      }
+        return;      }
       setFile(null);
       setOutput("");
       setLiveSessionStarted(live);
@@ -557,7 +555,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
     <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
       <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white"><ArrowRight size={18}/></Link><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isStt ? "تبدیل گفتار با Groq Whisper" : isTts ? "تبدیل متن به صوت با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
-      <h1 className="min-w-0 truncate text-xl font-black">{tool.title}</h1></div></div>
+      <h1 className="min-w-0 truncate text-xl font-black">{tool.title}</h1></div>
       <p className="mt-3 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
