@@ -324,6 +324,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
           stream.getTracks().forEach(track => track.stop());
           recorderStreamRef.current = null;
           setIsRecording(false);
+          setLiveMode(false);
+          setLiveSessionStarted(false);
           if (liveTranscriptRef.current) {
             setNotice("تبدیل زنده متوقف شد و متن نهایی در همین صفحه آماده و قابل ویرایش است. برای نگهداری آن، از دکمه «ذخیره متن» استفاده کنید." + (transcriptionCorrectedRef.current ? " املا و فاصله‌گذاری نیز بازبینی شد." : ""));
           }
@@ -352,7 +354,15 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   }
 
   async function finishNativeLiveChunk(restart: boolean) {
-    if (nativeChunkFinishingRef.current) { if (!restart) nativeStopRequestedRef.current = true; return; }
+    if (nativeChunkFinishingRef.current) {
+      if (!restart) {
+        nativeStopRequestedRef.current = true;
+        liveModeRef.current = false;
+        setLiveMode(false);
+        setLiveStatus("درخواست توقف ثبت شد؛ پس از پایان پردازش همین بخش، ضبط متوقف می‌شود.");
+      }
+      return;
+    }
     nativeChunkFinishingRef.current = true;
     if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
     liveTimerRef.current = null;
@@ -376,7 +386,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       try { await startNativeLiveChunk(); }
       catch (error) { liveModeRef.current = false; nativeLiveModeRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false); setLiveStatus("ادامه ضبط ناموفق بود."); setNotice(error instanceof Error ? error.message : "ادامه ضبط زنده ناموفق بود."); }
     } else {
-      nativeLiveModeRef.current = false; nativeStopRequestedRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false);
+      nativeLiveModeRef.current = false; nativeStopRequestedRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false); setLiveSessionStarted(false);
       setLiveStatus(liveTranscriptRef.current ? "ضبط متوقف شد؛ متن نهایی در کادر زیر قابل ویرایش و ذخیره است." : "ضبط متوقف شد اما متنی دریافت نشد. پیام خطا یا کیفیت صدای ضبط‌شده را بررسی کنید.");
       if (liveTranscriptRef.current) setNotice("تبدیل زنده متوقف شد؛ متن نهایی در همین صفحه قابل ویرایش و ذخیره است.");
     }
@@ -398,8 +408,9 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         liveTranscriptRef.current = "";
         liveModeRef.current = true;
         nativeLiveModeRef.current = true;
-        setLiveMode(true); setNativeRecording(true); setIsRecording(true);
+        setLiveMode(true); setNativeRecording(true);
         await startNativeLiveChunk();
+        setIsRecording(true);
         setNotice("تبدیل زنده فعال شد؛ ضبط بومی Android هر ۱۰ ثانیه به Groq ارسال می‌شود.");
         setLiveStatus("در حال ضبط…");
         return;
@@ -425,6 +436,15 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       setIsRecording(true);
       createRecorder(stream, true);
     } catch (error) {
+      liveModeRef.current = false;
+      nativeLiveModeRef.current = false;
+      nativeStopRequestedRef.current = false;
+      recorderStreamRef.current?.getTracks().forEach(track => track.stop());
+      recorderStreamRef.current = null;
+      setNativeRecording(false);
+      setLiveMode(false);
+      setIsRecording(false);
+      setLiveSessionStarted(false);
       const name = error instanceof Error ? error.name : "";
       const message = error instanceof Error ? error.message : "";
       setNotice(name === "NotAllowedError" || /MISSING_PERMISSION|PERMISSION_DENIED/i.test(message)

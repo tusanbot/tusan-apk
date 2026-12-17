@@ -5,7 +5,7 @@ import Image from "next/image";
 import tosanLogo from "../assets/brand/tosan-logo.webp";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone } from "lucide-react";
+import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone, Menu, X } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
@@ -30,7 +30,15 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const activeTool = getToolByPath(normalizedPath);
   const isEditorTool = !!activeTool && (["image-manager","video-manager","student-council-poster","weekly-study-plan"].includes(activeTool.id) || activeTool.href.endsWith("/highlight-pdf"));
   const [isAdmin, setIsAdmin] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
   // Refresh Bazaar entitlements on launch, sign-in and Android foreground.
   // A 30-minute safety interval also covers long-lived foreground sessions.
   useEffect(() => {
@@ -110,13 +118,27 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
       </Link>
       <div className="topbar-actions">
-        {isAdmin && <Link href="/admin/messages" className="topbar-profile" aria-label="مدیریت پیام‌ها" title="مدیریت پیام‌ها"><Megaphone size={16}/></Link>}
         <AppNotifications/>
-        <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
-        <Link href="/history" className="topbar-history" aria-label="سوابق ابزارها" title="سوابق ابزارها"><History size={17}/><span>سوابق</span></Link>
-        <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={dark ? "فعال‌کردن حالت روشن" : "فعال‌کردن حالت تاریک"} title={dark ? "حالت روشن" : "حالت تاریک"}>{dark ? <Sun size={17}/> : <Moon size={17}/>}</button>
-        <Link href="/support" className="topbar-profile" aria-label="گزارش مشکل و پشتیبانی"><Headset size={16}/><span>پشتیبانی</span></Link>
-        <Link href="/tools/ai-profile" className="topbar-profile"><UserRound size={17}/><span>حساب کاربری</span></Link>
+        <div className="relative">
+          <button type="button" className="topbar-menu-toggle flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]" aria-label={menuOpen ? "بستن منوی اصلی" : "بازکردن منوی اصلی"} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(value => !value)}>
+            {menuOpen ? <X size={20}/> : <Menu size={20}/>}
+          </button>
+          {menuOpen && <>
+            <button type="button" aria-label="بستن منو" className="fixed inset-0 z-[80] cursor-default" onClick={() => setMenuOpen(false)}/>
+            <nav className="absolute left-0 top-full z-[90] mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--text)] shadow-2xl" aria-label="منوی اصلی" role="menu">
+              <Link role="menuitem" href="/" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Home size={17}/>خانه</Link>
+              <Link role="menuitem" href="/tools" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Grid2X2 size={17}/>همه ابزارها</Link>
+              <Link role="menuitem" href="/subscription" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Crown size={17}/>توسن پلاس</Link>
+              <Link role="menuitem" href="/history" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><History size={17}/>سوابق ابزارها</Link>
+              <Link role="menuitem" href="/settings" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Settings size={17}/>تنظیمات</Link>
+              <Link role="menuitem" href="/support" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Headset size={17}/>پشتیبانی</Link>
+              <Link role="menuitem" href="/tools/ai-profile" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><UserRound size={17}/>حساب کاربری</Link>
+              {isAdmin && <Link role="menuitem" href="/admin/messages" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Megaphone size={17}/>مدیریت پیام‌ها</Link>}
+              <div className="my-1 border-t border-[var(--border)]"/>
+              <button role="menuitem" type="button" onClick={() => { toggleTheme(); setMenuOpen(false); }} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-right text-sm font-bold hover:bg-[var(--surface-muted)]">{dark ? <Sun size={17}/> : <Moon size={17}/>} {dark ? "حالت روشن" : "حالت تاریک"}</button>
+            </nav>
+          </>}
+        </div>
       </div>
     </div>
     <div className="app-content">{children}<BackgroundOperationsPanel/>{activeTool && activeTool.id !== "ai-profile" && <ToolHistoryPanel toolId={activeTool.id} toolTitle={activeTool.title}/>}</div>

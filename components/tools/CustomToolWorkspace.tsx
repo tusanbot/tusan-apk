@@ -53,11 +53,58 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const usageActionInFlight = useRef(new Set<string>());
   async function download(name: string, value: string, type = "text/plain") {
     try {
-      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([value], { type: type + ";charset=utf-8" }) });
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([value], { type: type + ";charset=utf-8" }), openAfterSave: true });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
       return true;
     } catch { setNotice("ساخت یا ذخیره فایل ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); return false; }
   }
+
+  async function createElementPdfBlob(source: HTMLElement): Promise<Blob> {
+    const clone = source.cloneNode(true) as HTMLElement;
+    clone.classList.remove("hidden");
+    clone.style.display = "block";
+    clone.style.position = "static";
+    clone.style.width = source.classList.contains("resume-document") ? "820px" : "794px";
+    clone.style.maxWidth = "none";
+    clone.style.margin = "0";
+    clone.style.boxShadow = "none";
+    clone.style.borderRadius = "0";
+    clone.style.background = "#ffffff";
+    clone.style.color = "#111827";
+    clone.style.overflow = "visible";
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-12000px;top:0;width:820px;z-index:-1;pointer-events:none;background:#fff;";
+    host.appendChild(clone);
+    document.body.appendChild(host);
+    try {
+      if (document.fonts?.ready) await document.fonts.ready;
+      await Promise.all(Array.from(clone.querySelectorAll("img")).map(img => img.decode().catch(() => undefined)));
+      const html2canvas = (await import("html2canvas")).default;
+      const canvas = await html2canvas(clone, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: Math.max(820, clone.scrollWidth), width: Math.max(820, clone.scrollWidth) });
+      if (!canvas.width || !canvas.height) throw new Error("محتوای قابل تبدیل به PDF پیدا نشد.");
+      const { jsPDF } = await import("jspdf");
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+      const pageWidthMm = 210;
+      const pixelsPerMm = canvas.width / pageWidthMm;
+      const pageHeightPx = Math.max(1, Math.floor(297 * pixelsPerMm));
+      const pageCanvas = document.createElement("canvas");
+      pageCanvas.width = canvas.width;
+      const context = pageCanvas.getContext("2d");
+      if (!context) throw new Error("ساخت تصویر PDF ناموفق بود.");
+      let page = 0;
+      for (let offset = 0; offset < canvas.height; offset += pageHeightPx) {
+        const sliceHeight = Math.min(pageHeightPx, canvas.height - offset);
+        pageCanvas.height = sliceHeight;
+        context.clearRect(0, 0, pageCanvas.width, pageCanvas.height);
+        context.drawImage(canvas, 0, offset, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+        if (page > 0) pdf.addPage();
+        pdf.addImage(pageCanvas.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, pageWidthMm, sliceHeight / pixelsPerMm, undefined, "FAST");
+        page++;
+      }
+      return pdf.output("blob");
+    } finally { host.remove(); }
+  }
+
   async function saveCalculationResult(name: string, content: string) {
     try {
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([content], { type: "text/plain;charset=utf-8" }) });
@@ -117,12 +164,16 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       setCanUseInvoiceBranding(branding.allowed);
       setCanRemoveInvoiceWatermark(watermark.allowed);
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const printArea = document.querySelector<HTMLElement>(".invoice-print-area");
+      if (!printArea) throw new Error("بخش قابل دریافت فاکتور پیدا نشد.");
+      const pdfBlob = await createElementPdfBlob(printArea);
       const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceLogo,invoiceSeal,invoiceSignature,invoiceSealImage,invoiceSignatureImage});
       const operationId = stableUsageOperationId(invoicePrintOperationId, signature);
       const quota = await consumeToolUsageBundle("invoice-builder", [{ metricCode: "invoices", units: 1 }], operationId);
       if (!quota.allowed) { setNotice(quotaErrorMessage(quota, "فاکتورساز")); return; }
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "invoice-" + invoiceNo + ".pdf", blob: pdfBlob, openAfterSave: true });
       invoicePrintOperationId.current = {signature:"",id:""};
-      print();
+      setNotice("فایل PDF فاکتور آماده شد. " + saved.message + " مسیر: " + saved.location);
     } finally { usageActionInFlight.current.delete("invoice-print"); }
   }
   async function exportInvoiceCsv() {
@@ -581,11 +632,15 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     usageActionInFlight.current.add("resume-print");
     try {
       if (!(await canExportSelectedResumeStyle())) return;
+      setNotice("در حال آماده‌سازی فایل PDF رزومه…");
+      const resumeElement = document.querySelector<HTMLElement>(".resume-document");
+      if (!resumeElement) throw new Error("پیش‌نمایش رزومه برای ساخت فایل پیدا نشد.");
+      const pdfBlob = await createElementPdfBlob(resumeElement);
       if (!(await consumeResumeQuota(resumePrintOperationId))) return;
-      setNotice("");
-      setResumeCustomizerOpen(false);
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".pdf", blob: pdfBlob, openAfterSave: true });
       resumePrintOperationId.current = {signature:"",id:""};
-      window.setTimeout(() => window.print(), 80);
+      setResumeCustomizerOpen(false);
+      setNotice("فایل PDF رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
     } finally { usageActionInFlight.current.delete("resume-print"); }
   }
 
@@ -623,7 +678,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       ];
       const blob = await Packer.toBlob(new Document({ styles: { default: { document: { run: { font: resumeFont } } } }, sections: [{ properties: {}, children }] }));
       if (!(await consumeResumeQuota(resumeDocxOperationId))) return;
-      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob });
+      const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: (fullName.trim().replace(/\s+/g, "-") || "resume") + ".docx", blob, openAfterSave: true });
       resumeDocxOperationId.current = {signature:"",id:""};
       setResumeCustomizerOpen(false);
       setNotice("فایل Word رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
@@ -783,7 +838,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
        {canUseInvoiceBranding ? <div className="space-y-3"><label className="block text-sm font-bold">لوگوی فاکتور (حداکثر ۲ مگابایت)<input type="file" accept="image/*" onChange={e=>selectInvoiceLogo(e.target.files?.[0])} className="mt-2 block w-full text-sm"/></label>{invoiceLogo&&<div className="flex items-center gap-3"><img src={invoiceLogo} alt="لوگوی فاکتور" className="h-16 max-w-32 object-contain"/><button type="button" onClick={()=>setInvoiceLogo("")} className="text-xs font-bold text-red-600">حذف لوگو</button></div>}<Field label="متن مهر / عنوان برند" value={invoiceSeal} onChange={setInvoiceSeal} placeholder="مثلاً پرداخت شد"/><Field label="نام امضاکننده" value={invoiceSignature} onChange={setInvoiceSignature}/><label className="block text-sm font-bold">تصویر مهر (زمینه روشن خودکار شفاف می‌شود)<input type="file" accept="image/*" onChange={e=>selectInvoiceAsset(e.target.files?.[0],"seal")} className="mt-2 block w-full text-sm"/></label>{invoiceSealImage&&<div className="flex items-center gap-3"><img src={invoiceSealImage} alt="مهر بدون زمینه روشن" className="h-20 max-w-32 object-contain"/><button type="button" onClick={()=>setInvoiceSealImage("")} className="text-xs text-red-600">حذف تصویر مهر</button></div>}<label className="block text-sm font-bold">تصویر امضا (زمینه روشن خودکار شفاف می‌شود)<input type="file" accept="image/*" onChange={e=>selectInvoiceAsset(e.target.files?.[0],"signature")} className="mt-2 block w-full text-sm"/></label>{invoiceSignatureImage&&<div className="flex items-center gap-3"><img src={invoiceSignatureImage} alt="امضای بدون زمینه روشن" className="h-16 max-w-40 object-contain"/><button type="button" onClick={()=>setInvoiceSignatureImage("")} className="text-xs text-red-600">حذف تصویر امضا</button></div>}</div> : <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><div className="flex items-center gap-2 font-black"><span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-100">✦</span>امکانات برندینگ ویژه توسن پلاس</div><p className="mt-2 text-sm leading-7">ثبت لوگوی فروشنده، تصویر مهر و امضا در نسخه فعلی برای حساب‌های توسن پلاس فعال است. پس از تهیه اشتراک، همین بخش برای افزودن و نمایش این موارد در پیش‌نمایش و خروجی چاپ فعال می‌شود.</p><Link href="/subscription" className="mt-3 inline-flex min-h-10 items-center justify-center rounded-xl bg-amber-600 px-4 text-sm font-black text-white">مشاهده و فعال‌سازی توسن پلاس</Link></div>}
       </Section>
       <div className="flex gap-2 print:hidden"><button onClick={() => void printInvoice()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={() => void exportInvoiceCsv()} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
-      <div className="hidden print:block">{canUseInvoiceBranding&&invoiceLogo&&<img src={invoiceLogo} alt="لوگو" style={{maxWidth:120,maxHeight:70,objectFit:"contain"}}/>}<h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p>{canUseInvoiceBranding&&<div className="mt-8 flex justify-between gap-6"><strong>{invoiceSeal&&<span className="block mb-3 rounded-full border-2 border-current px-4 py-2">{invoiceSeal}</span>}{invoiceSignature&&<span className="block">امضا: {invoiceSignature}</span>}{invoiceSignatureImage&&<img src={invoiceSignatureImage} alt="امضا" style={{maxWidth:150,maxHeight:65,objectFit:"contain"}}/>}{invoiceSealImage&&<img src={invoiceSealImage} alt="مهر" style={{maxWidth:100,maxHeight:100,objectFit:"contain"}}/>}</strong><span>مهر و امضا</span></div>}</div></>}
+      <div className="invoice-print-area hidden print:block">{canUseInvoiceBranding&&invoiceLogo&&<img src={invoiceLogo} alt="لوگو" style={{maxWidth:120,maxHeight:70,objectFit:"contain"}}/>}<h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p>{canUseInvoiceBranding&&<div className="mt-8 flex justify-between gap-6"><strong>{invoiceSeal&&<span className="block mb-3 rounded-full border-2 border-current px-4 py-2">{invoiceSeal}</span>}{invoiceSignature&&<span className="block">امضا: {invoiceSignature}</span>}{invoiceSignatureImage&&<img src={invoiceSignatureImage} alt="امضا" style={{maxWidth:150,maxHeight:65,objectFit:"contain"}}/>}{invoiceSealImage&&<img src={invoiceSealImage} alt="مهر" style={{maxWidth:100,maxHeight:100,objectFit:"contain"}}/>}</strong><span>مهر و امضا</span></div>}</div></>}
 
     {isResume && <>
       <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
@@ -873,7 +928,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
             <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">رنگ قالب</strong><div className="mt-3 flex flex-wrap gap-3">{[["سبز","#0f766e"],["آبی","#1d4ed8"],["بنفش","#7c3aed"],["ذغالی","#334155"],["زرشکی","#be123c"],["نارنجی","#c2410c"],["طلایی","#a16207"],["فیروزه‌ای","#0e7490"],["نیلی","#4f46e5"]].map(([label,color])=><button key={color} type="button" aria-label={"رنگ "+label} title={label} onClick={()=>setResumeAccent(color)} className={"h-8 w-8 rounded-full border-2 "+(resumeAccent===color?"border-slate-950 ring-2 ring-offset-2 ring-slate-400":"border-white shadow")} style={{background:color}}/>)}</div>{featureAccess["resume.custom_colors"]&&<label className="mt-3 flex items-center gap-2 text-xs font-bold">رنگ دلخواه<input type="color" value={resumeAccent} onChange={e=>setResumeAccent(e.target.value)} className="h-9 w-12 rounded-lg"/></label>}</div>
             <div className="rounded-xl border border-[var(--border)] p-3"><strong className="text-sm">فونت رزومه</strong><Select label="انتخاب فونت" value={resumeFont} onChange={v=>setResumeFont(v as typeof resumeFont)} options={[["Vazirmatn","وزیرمتن"],["Estedad","استعداد"],["Sahel","ساحل"],["Shabnam","شبنم"],["Samim","صمیم"],["Parastoo","پرستو"],["Gandom","گندم"],["Lalezar","لاله‌زار"],["Tanha","تنها"],["Markazi Text","مرکزی متن"]]}/><p className="mt-2 text-[10px] text-[var(--text-muted)]">فونت انتخابی در پیش‌نمایش و چاپ PDF اعمال می‌شود.</p></div>
           </div>
-          <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF / چاپ</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
+          <div className="mt-4 flex flex-wrap gap-2"><button type="button" onClick={()=>void printResume()} className="min-h-12 flex-1 rounded-xl bg-[var(--primary)] px-4 font-black text-white"><Printer className="ml-2 inline" size={17}/>دریافت PDF</button><button type="button" onClick={()=>void exportResumeDocx()} className="min-h-12 flex-1 rounded-xl border border-[var(--border)] px-4 font-black">دریافت Word</button></div>
           <p className="mt-2 text-center text-[10px] leading-5 text-[var(--text-muted)]">سهمیه رزومه فقط هنگام دریافت ثبت می‌شود. قالب‌ها و رنگ‌های ویژه فقط هنگام خروجی گرفتن نیازمند پلاس هستند.</p>
         </section>
       </div>}
