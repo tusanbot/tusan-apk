@@ -246,7 +246,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     form.append("file", new File([blob], filename, { type: blob.type || "audio/webm" }), filename);
     const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
     const result = (data ?? {}) as Result;
-    if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
+    if (error || result.error) throw new Error(result.error || await gatewayErrorMessage(error, "تبدیل گفتار انجام نشد."));
     const rawText = (result.text ?? "").trim();
     let text = normalizePersianSpeechText(rawText);
     if (rawText !== text) transcriptionCorrectedRef.current = true;
