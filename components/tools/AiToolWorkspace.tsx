@@ -340,7 +340,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
 
   async function startNativeLiveChunk() {
     await VoiceRecorder.startRecording();
-    liveTimerRef.current = window.setTimeout(() => { void finishNativeLiveChunk(true); }, 10000);
+    liveTimerRef.current = setTimeout(() => { void finishNativeLiveChunk(true); }, 10000);
   }
 
   async function finishNativeLiveChunk(restart: boolean) {
