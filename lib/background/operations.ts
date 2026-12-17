@@ -30,8 +30,8 @@ type TosanBackgroundPlugin = {
   enqueueOcr(options: { sourcePath: string; outputName: string; language: "fas+eng" | "eng" }): Promise<BackgroundOperation>;
   enqueuePdfToWord(options: { sourcePath: string; outputName: string; font: string; pageBreaks: boolean; preserveTables: boolean }): Promise<BackgroundOperation>;
   enqueueWordToPdf(options: { sourcePath: string; outputName: string }): Promise<BackgroundOperation>;
-  enqueueImageEdit(options: { sourcePaths: string[]; outputName: string; format: "jpg" | "png" | "webp"; filter: string; watermark: string; watermarkColor: string; rotation: number; outputWidth: number; quality: number; cropX: number; cropY: number; cropW: number; cropH: number; textX: number; textY: number; textSize: number; flipH: boolean; flipV: boolean }): Promise<BackgroundOperation>;
-  enqueueVideoEdit(options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean; watermark?: string; watermarkColor?: string; watermarkX: number; watermarkY: number; watermarkScale: number }): Promise<BackgroundOperation>;
+  enqueueImageEdit(options: { sourcePaths: string[]; outputName: string; format: "jpg" | "png" | "webp"; filter: string; watermark: string; watermarkColor: string; watermarkFont: string; rotation: number; outputWidth: number; quality: number; cropX: number; cropY: number; cropW: number; cropH: number; textX: number; textY: number; textSize: number; flipH: boolean; flipV: boolean }): Promise<BackgroundOperation>;
+  enqueueVideoEdit(options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean; watermark?: string; watermarkColor?: string; watermarkFont?: string; watermarkX: number; watermarkY: number; watermarkScale: number }): Promise<BackgroundOperation>;
   exportOutputFile(options: { path: string }): Promise<{ fileName: string; size: number }>;
   enqueueImagesToPdf(options: { sourcePaths: string[]; outputName: string }): Promise<BackgroundOperation>;
   readOutputFile(options: { path: string }): Promise<{ base64: string; fileName: string; size: number }>;
@@ -123,14 +123,14 @@ export const backgroundOperations = {
     return NativeBackground.enqueuePdfSplit({ sourcePath, outputName: safeFileName(outputName), fromPage, toPage });
   },
 
-  enqueueVideoEdit: (options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean; watermark?: string; watermarkColor?: string; watermarkX: number; watermarkY: number; watermarkScale: number }) => {
+  enqueueVideoEdit: (options: { sourcePath: string; outputName: string; startMs: number; endMs: number; cropLeft: number; cropRight: number; cropBottom: number; cropTop: number; outputLongSide: number; bitrate: number; mute: boolean; watermark?: string; watermarkColor?: string; watermarkFont?: string; watermarkX: number; watermarkY: number; watermarkScale: number }) => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("پردازش پایدار ویدیو فقط در نسخه اندروید در دسترس است.");
     return NativeBackground.enqueueVideoEdit({ ...options, outputName: safeFileName(options.outputName) });
   },
 
   exportOutputFile: (path: string) => NativeBackground.exportOutputFile({ path }),
 
-  enqueueImageEdit: (options: { sourcePaths: string[]; outputName: string; format: "jpg" | "png" | "webp"; filter: string; watermark: string; watermarkColor: string; rotation: number; outputWidth: number; quality: number; cropX: number; cropY: number; cropW: number; cropH: number; textX: number; textY: number; textSize: number; flipH: boolean; flipV: boolean }) => {
+  enqueueImageEdit: (options: { sourcePaths: string[]; outputName: string; format: "jpg" | "png" | "webp"; filter: string; watermark: string; watermarkColor: string; watermarkFont: string; rotation: number; outputWidth: number; quality: number; cropX: number; cropY: number; cropW: number; cropH: number; textX: number; textY: number; textSize: number; flipH: boolean; flipV: boolean }) => {
     if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") throw new Error("ویرایش پایدار عکس فقط در نسخه اندروید در دسترس است.");
     if (options.sourcePaths.length < 1 || options.sourcePaths.length > 20) throw new Error("برای ویرایش گروهی ۱ تا ۲۰ تصویر انتخاب کنید.");
     return NativeBackground.enqueueImageEdit({ ...options, outputName: safeFileName(options.outputName) });

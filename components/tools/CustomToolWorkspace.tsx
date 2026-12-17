@@ -15,18 +15,33 @@ const parse = (s: string) => {
   return v.trim() === "" ? NaN : Number(v);
 };
 const days = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
-const Field = ({ label, value, onChange, type = "text", placeholder = "" }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) => <label className="block text-sm font-bold">{label}<input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 outline-none focus:border-[var(--primary)]" /></label>;
+const Field = ({ label, value, onChange, type = "text", placeholder = "" }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) => <label className="block text-sm font-bold">{label}<input type={type} value={value} onChange={e => onChange(type === "tel" ? e.target.value.replace(/[^0-9۰-۹٠-٩+() -]/g, "") : e.target.value)} placeholder={placeholder} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 outline-none focus:border-[var(--primary)]" /></label>;
+const sanitizeNumeric = (value: string, decimal = false) => {
+ const ascii = value.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[٬,]/g, "").replace(/٫/g, ".");
+ const clean = ascii.replace(decimal ? /[^0-9.]/g : /[^0-9]/g, "");
+ if (!decimal) return clean;
+ const [whole, ...fraction] = clean.split(".");
+ return whole + (fraction.length ? "." + fraction.join("") : "");
+};
+const NumericField = ({ label, value, onChange, decimal = false }: { label: string; value: string; onChange: (v: string) => void; decimal?: boolean }) => <label className="block text-sm font-bold">{label}<input type="text" inputMode={decimal ? "decimal" : "numeric"} value={value} onChange={e => onChange(sanitizeNumeric(e.target.value, decimal))} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 outline-none focus:border-[var(--primary)]" /></label>;
+const jalaliDateLabel = (value: string) => {
+ if (!value) return "—";
+ const date = new Date(value + "T12:00:00");
+ return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric", month: "long", day: "numeric" }).format(date);
+};
 const Area = ({ label, value, onChange, rows = 4 }: { label: string; value: string; onChange: (v: string) => void; rows?: number }) => <label className="block text-sm font-bold">{label}<textarea value={value} onChange={e => onChange(e.target.value)} rows={rows} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 leading-7 outline-none focus:border-[var(--primary)]" /></label>;
 const Select = ({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][] }) => <label className="block text-sm font-bold">{label}<select value={value} onChange={e => onChange(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>;
-function Section({ title, children, onOpen, onClose, direct = false }: { title: string; children: React.ReactNode; onOpen?: () => void; onClose?: (commit: boolean) => void; direct?: boolean }) {
- const [open,setOpen]=useState(false);
- const close=(commit:boolean)=>{setOpen(false);onClose?.(commit)};
- if(direct) return <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"><h2 className="mb-4 text-base font-black">{title}</h2>{children}</section>;
- return <section className="workspace-section-shell">
-  <button type="button" aria-expanded={open} onClick={()=>{if(!open)onOpen?.();setOpen(v=>!v)}} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:border-[var(--primary)] hover:shadow-md">
-   <span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><SlidersHorizontal size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">{open?"برای بستن پنل انتخاب‌شده بزنید":"برای ویرایش، پنل را در همین محیط باز کنید"}</small></span></span><span className="text-xl text-[var(--text-muted)]">{open?"⌄":"‹"}</span>
+function Section({ title, children, onOpen, onClose, direct = false, id, open, onOpenChange }: { title: string; children: React.ReactNode; onOpen?: () => void; onClose?: (commit: boolean) => void; direct?: boolean; id?: string; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+ const [internalOpen,setInternalOpen]=useState(false);
+ const isOpen=open ?? internalOpen;
+ const changeOpen=(next:boolean)=>{if(open===undefined)setInternalOpen(next);onOpenChange?.(next)};
+ const close=(commit:boolean)=>{changeOpen(false);onClose?.(commit)};
+ if(direct) return <section id={id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"><h2 className="mb-4 text-base font-black">{title}</h2>{children}</section>;
+ return <section id={id} className="workspace-section-shell">
+  <button type="button" aria-expanded={isOpen} onClick={()=>{if(!isOpen)onOpen?.();changeOpen(!isOpen)}} className="group flex min-h-[76px] w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-right shadow-sm transition hover:border-[var(--primary)] hover:shadow-md">
+   <span className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--surface-muted)] text-[var(--primary)]"><SlidersHorizontal size={19}/></span><span className="min-w-0"><strong className="block text-sm font-black">{title}</strong><small className="mt-1 block text-xs text-[var(--text-muted)]">{isOpen?"برای بستن پنل انتخاب‌شده بزنید":"برای ویرایش، پنل را در همین محیط باز کنید"}</small></span></span><span className="text-xl text-[var(--text-muted)]">{isOpen?"⌄":"‹"}</span>
   </button>
-  {open&&<section className="workspace-inline-panel mt-2" role="region" aria-label={title}>
+  {isOpen&&<section className="workspace-inline-panel mt-2" role="region" aria-label={title}>
    <header className="workspace-inline-panel-head"><strong className="flex items-center gap-2"><FileText size={18}/>{title}</strong><button type="button" aria-label="بستن پنل" onClick={()=>close(false)}><X size={19}/></button></header>
    <div className="workspace-inline-panel-content">{children}</div>
    <footer className="workspace-inline-panel-foot"><button type="button" className="workspace-modal-cancel" onClick={()=>close(false)}>لغو</button><button type="button" className="workspace-modal-confirm" onClick={()=>close(true)}>تأیید و بستن</button></footer>
@@ -46,6 +61,7 @@ type Lesson = Record<string, string>;
 
 function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry; embedded?: boolean }) {
   const [notice, setNotice] = useState("");
+  const [invoiceStep, setInvoiceStep] = useState(0);
   const invoicePrintOperationId = useRef({signature:"",id:""});
   const invoiceCsvOperationId = useRef({signature:"",id:""});
   const resumePrintOperationId = useRef({signature:"",id:""});
@@ -73,7 +89,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     clone.style.color = "#111827";
     clone.style.overflow = "visible";
     const host = document.createElement("div");
-    host.style.cssText = "position:fixed;left:-12000px;top:0;width:820px;z-index:-1;pointer-events:none;background:#fff;";
+    host.style.cssText = "position:fixed;left:0;top:0;width:820px;z-index:-1;pointer-events:none;background:#fff;";
     host.appendChild(clone);
     document.body.appendChild(host);
     try {
@@ -174,6 +190,8 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: "invoice-" + invoiceNo + ".pdf", blob: pdfBlob, openAfterSave: true });
       invoicePrintOperationId.current = {signature:"",id:""};
       setNotice("فایل PDF فاکتور آماده شد. " + saved.message + " مسیر: " + saved.location);
+    } catch (error) {
+      setNotice(error instanceof Error ? "دریافت PDF فاکتور ناموفق بود: " + error.message : "دریافت PDF فاکتور ناموفق بود.");
     } finally { usageActionInFlight.current.delete("invoice-print"); }
   }
   async function exportInvoiceCsv() {
@@ -181,7 +199,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     usageActionInFlight.current.add("invoice-csv");
     try {
       const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
-      const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDate],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
+      const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDateJalali],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
       const csv = "\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n");
       const signature = JSON.stringify({seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment});
       const operationId = stableUsageOperationId(invoiceCsvOperationId, signature);
@@ -512,6 +530,71 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const isAverage = tool.id === "average-calculator";
   const isAge = tool.id === "age-calculator";
   const isQr = tool.id === "qr-code-generator";
+  const invoiceDateJalali = jalaliDateLabel(invoiceDate);
+  function saveInvoiceAndNext() {
+    try {
+      localStorage.setItem("tusan-invoice-draft-v1", JSON.stringify({ seller,buyer,sellerInfo,buyerInfo,invoiceNo,invoiceDate,lines,vat,discount,payment,invoiceStep }));
+      setNotice("اطلاعات فاکتور در همین دستگاه ذخیره شد.");
+    } catch { setNotice("ذخیره اطلاعات فرم ناموفق بود؛ فضای ذخیره‌سازی دستگاه را بررسی کنید."); return; }
+    const next = invoiceStep < 0 ? 0 : invoiceStep + 1;
+    if (next <= 3) {
+      setInvoiceStep(next);
+      window.setTimeout(() => document.getElementById("invoice-step-" + next)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    } else document.getElementById("invoice-output")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  function saveResumeAndNext() {
+    const draft = { fullName,jobTitle,phone,email,city,summary,experience,education,skills,courses,languages,projects,achievements,interests,website,resumePhoto,resumeSkills,resumeLanguages,resumeTemplate,resumeAccent,resumeFont,resumeStep };
+    try {
+      const serialized = JSON.stringify(draft);
+      if (serialized.length > 4_500_000) throw new Error("draft_too_large");
+      localStorage.setItem("tusan-resume-draft-v1", serialized);
+      setNotice("اطلاعات این مرحله در همین دستگاه ذخیره شد.");
+    } catch { setNotice("ذخیره فرم انجام نشد؛ تصویر رزومه را کوچک‌تر کنید یا فضای ذخیره‌سازی را بررسی کنید."); return; }
+    if (resumeStep < 3) {
+      const next = resumeStep + 1;
+      setResumeStep(next);
+      window.setTimeout(() => document.getElementById("resume-step-content")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    } else if (validateResume()) setResumeCustomizerOpen(true);
+  }
+  useEffect(() => {
+    if (!isInvoice) return;
+    try {
+      const raw = localStorage.getItem("tusan-invoice-draft-v1");
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (typeof d.seller === "string") setSeller(d.seller);
+      if (typeof d.buyer === "string") setBuyer(d.buyer);
+      if (typeof d.sellerInfo === "string") setSellerInfo(d.sellerInfo);
+      if (typeof d.buyerInfo === "string") setBuyerInfo(d.buyerInfo);
+      if (typeof d.invoiceNo === "string") setInvoiceNo(d.invoiceNo);
+      if (typeof d.invoiceDate === "string") setInvoiceDate(d.invoiceDate);
+      if (Array.isArray(d.lines)) setLines(d.lines);
+      if (typeof d.vat === "string") setVat(d.vat);
+      if (typeof d.discount === "string") setDiscount(d.discount);
+      if (typeof d.payment === "string") setPayment(d.payment);
+      if (Number.isInteger(d.invoiceStep)) setInvoiceStep(Math.max(0, Math.min(3, d.invoiceStep)));
+    } catch { localStorage.removeItem("tusan-invoice-draft-v1"); }
+  }, [isInvoice]);
+  useEffect(() => {
+    if (!isResume) return;
+    try {
+      const raw = localStorage.getItem("tusan-resume-draft-v1");
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      setFullName(String(d.fullName ?? "")); setJobTitle(String(d.jobTitle ?? ""));
+      setPhone(String(d.phone ?? "")); setEmail(String(d.email ?? "")); setCity(String(d.city ?? ""));
+      setSummary(String(d.summary ?? "")); setExperience(String(d.experience ?? "")); setEducation(String(d.education ?? ""));
+      setSkills(String(d.skills ?? "")); setCourses(String(d.courses ?? "")); setLanguages(String(d.languages ?? ""));
+      setProjects(String(d.projects ?? "")); setAchievements(String(d.achievements ?? "")); setInterests(String(d.interests ?? ""));
+      setWebsite(String(d.website ?? "")); setResumePhoto(String(d.resumePhoto ?? ""));
+      if (Array.isArray(d.resumeSkills)) setResumeSkills(d.resumeSkills);
+      if (Array.isArray(d.resumeLanguages)) setResumeLanguages(d.resumeLanguages);
+      if (["classic","minimal","hero","sidebar","gradient","striped"].includes(d.resumeTemplate)) setResumeTemplate(d.resumeTemplate);
+      if (typeof d.resumeAccent === "string" && /^#[0-9a-f]{6}$/i.test(d.resumeAccent)) setResumeAccent(d.resumeAccent);
+      if (["Vazirmatn","Markazi Text","Estedad","Sahel","Shabnam","Samim","Parastoo","Gandom","Lalezar","Tanha"].includes(d.resumeFont)) setResumeFont(d.resumeFont);
+      if (Number.isInteger(d.resumeStep)) setResumeStep(Math.max(0, Math.min(3, d.resumeStep)));
+    } catch { localStorage.removeItem("tusan-resume-draft-v1"); }
+  }, [isResume]);
 
   const premiumFeatureCodes = isResume
     ? ["resume.premium_templates", "resume.custom_colors", "resume.saved_profiles"]
@@ -641,6 +724,8 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       resumePrintOperationId.current = {signature:"",id:""};
       setResumeCustomizerOpen(false);
       setNotice("فایل PDF رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
+    } catch (error) {
+      setNotice(error instanceof Error ? "دریافت PDF رزومه ناموفق بود: " + error.message : "دریافت PDF رزومه ناموفق بود.");
     } finally { usageActionInFlight.current.delete("resume-print"); }
   }
 
@@ -682,8 +767,8 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
       resumeDocxOperationId.current = {signature:"",id:""};
       setResumeCustomizerOpen(false);
       setNotice("فایل Word رزومه ساخته شد. " + saved.message + " مسیر: " + saved.location);
-    } catch {
-      setNotice("ساخت فایل Word ناموفق بود؛ دوباره تلاش کنید.");
+    } catch (error) {
+      setNotice(error instanceof Error ? "ساخت فایل Word ناموفق بود: " + error.message : "ساخت فایل Word ناموفق بود.");
     } finally { usageActionInFlight.current.delete("resume-docx"); }
   }
 
@@ -830,15 +915,15 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   return <Root dir="rtl" className={embedded ? "space-y-4" : "mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6"}>
     {!embedded && <header className={"tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7 "+(isResume?"print:hidden":"")}><Link href="/tools" className="tool-back-link">← بازگشت به ابزارها</Link><div className="flex items-center gap-3"><ToolIcon toolId={tool.id} mode={tool.mode} size={25} className="workspace-hero-icon"/><h1 className="text-2xl font-black">{tool.title}</h1></div><p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p></header>}
 
-    {isInvoice && <><Section onOpen={captureDraft} onClose={closeDraft} title="مشخصات فاکتور"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام فروشنده" value={seller} onChange={setSeller}/><Field label="نام خریدار" value={buyer} onChange={setBuyer}/><Field label="شماره فاکتور" value={invoiceNo} onChange={setInvoiceNo}/><Field label="تاریخ" type="date" value={invoiceDate} onChange={setInvoiceDate}/><Area label="اطلاعات فروشنده (نشانی، تلفن، شناسه)" value={sellerInfo} onChange={setSellerInfo}/><Area label="اطلاعات خریدار" value={buyerInfo} onChange={setBuyerInfo}/></div></Section>
+    {isInvoice && <><Section id="invoice-step-0" open={invoiceStep===0} onOpenChange={v=>setInvoiceStep(v?0:-1)} onOpen={captureDraft} onClose={closeDraft} title="مشخصات فاکتور"><div className="grid gap-3 sm:grid-cols-2"><Field label="نام فروشنده" value={seller} onChange={setSeller}/><Field label="نام خریدار" value={buyer} onChange={setBuyer}/><NumericField label="شماره فاکتور" value={invoiceNo} onChange={setInvoiceNo}/><label className="block text-sm font-bold">تاریخ فاکتور<input type="date" value={invoiceDate} onChange={e=>setInvoiceDate(e.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"/><small className="mt-1 block text-xs text-[var(--primary)]">تاریخ شمسی: {invoiceDateJalali}</small></label><Area label="اطلاعات فروشنده (نشانی، تلفن، شناسه)" value={sellerInfo} onChange={setSellerInfo}/><Area label="اطلاعات خریدار" value={buyerInfo} onChange={setBuyerInfo}/></div></Section>
       {canUseInvoiceProfiles&&<Section title="پروفایل‌های فروشنده (ویژه پلاس)"><div className="space-y-3"><Field label="نام پروفایل" value={sellerProfileName} onChange={setSellerProfileName} placeholder="مثلاً فروشگاه مرکزی"/><button type="button" onClick={saveSellerProfile} className="rounded-xl bg-[var(--primary)] px-4 py-3 text-sm font-bold text-white">ذخیره مشخصات فعلی</button>{sellerProfiles.map(profile=><div key={profile.name} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--surface-muted)] p-3"><span className="text-sm font-bold">{profile.name}</span><button type="button" onClick={()=>{setSeller(profile.seller);setSellerInfo(profile.info);setNotice("پروفایل فروشنده بارگذاری شد.");}} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">بارگذاری</button></div>)}</div><p className="mt-2 text-xs text-[var(--text-muted)]">پروفایل‌ها فقط روی همین دستگاه ذخیره می‌شوند.</p></Section>}
-      <Section onOpen={captureDraft} onClose={closeDraft} title="اقلام فاکتور"><div className="space-y-3">{lines.map((x, i) => <div key={i} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_100px_140px_40px]"><Field label="شرح کالا یا خدمت" value={x.title} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,title:v}:z))}/><Field label="تعداد" value={x.qty} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,qty:v}:z))}/><Field label="قیمت واحد (تومان)" value={x.price} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,price:v}:z))}/><button aria-label="حذف ردیف" onClick={()=>setLines(old=>old.filter((_,j)=>i!==j))} className="self-end rounded-lg p-2 text-red-600"><Trash2 size={18}/></button><p className="text-xs text-[var(--text-muted)] sm:col-span-4">جمع ردیف: {fa((Math.max(0,parse(x.qty)||0))*(Math.max(0,parse(x.price)||0)))} تومان</p></div>)}</div><button onClick={()=>setLines(old=>[...old,{title:"",qty:"1",price:""}])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن قلم</button></Section>
-      <Section onOpen={captureDraft} onClose={closeDraft} title="تخفیف، مالیات و پرداخت"><div className="grid gap-3 sm:grid-cols-3"><Field label="تخفیف (%)" value={discount} onChange={setDiscount}/><Field label="مالیات (%)" value={vat} onChange={setVat}/><Field label="روش پرداخت" value={payment} onChange={setPayment}/></div><div className="mt-4 space-y-2 text-sm"><p>جمع جزء: {fa(subtotal)} تومان</p><p>تخفیف: {fa(discountAmount)} تومان</p><p>مالیات: {fa(taxAmount)} تومان</p><strong className="block text-xl text-[var(--primary)]">مبلغ نهایی: {fa(total)} تومان</strong></div></Section>
-      <Section onOpen={captureDraft} onClose={closeDraft} title="لوگو، مهر و امضای فاکتور">
+      <Section id="invoice-step-1" open={invoiceStep===1} onOpenChange={v=>setInvoiceStep(v?1:-1)} onOpen={captureDraft} onClose={closeDraft} title="اقلام فاکتور"><div className="space-y-3">{lines.map((x, i) => <div key={i} className="grid gap-2 rounded-xl bg-[var(--surface-muted)] p-3 sm:grid-cols-[1fr_100px_140px_40px]"><Field label="شرح کالا یا خدمت" value={x.title} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,title:v}:z))}/><NumericField label="تعداد" value={x.qty} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,qty:v}:z))} decimal/><NumericField label="قیمت واحد (تومان)" value={x.price} onChange={v=>setLines(old=>old.map((z,j)=>i===j?{...z,price:v}:z))}/><button aria-label="حذف ردیف" onClick={()=>setLines(old=>old.filter((_,j)=>i!==j))} className="self-end rounded-lg p-2 text-red-600"><Trash2 size={18}/></button><p className="text-xs text-[var(--text-muted)] sm:col-span-4">جمع ردیف: {fa((Math.max(0,parse(x.qty)||0))*(Math.max(0,parse(x.price)||0)))} تومان</p></div>)}</div><button onClick={()=>setLines(old=>[...old,{title:"",qty:"1",price:""}])} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold"><Plus size={16}/>افزودن قلم</button></Section>
+      <Section id="invoice-step-2" open={invoiceStep===2} onOpenChange={v=>setInvoiceStep(v?2:-1)} onOpen={captureDraft} onClose={closeDraft} title="تخفیف، مالیات و پرداخت"><div className="grid gap-3 sm:grid-cols-3"><NumericField label="تخفیف (%)" value={discount} onChange={setDiscount} decimal/><NumericField label="مالیات (%)" value={vat} onChange={setVat} decimal/><Field label="روش پرداخت" value={payment} onChange={setPayment}/></div><div className="mt-4 space-y-2 text-sm"><p>جمع جزء: {fa(subtotal)} تومان</p><p>تخفیف: {fa(discountAmount)} تومان</p><p>مالیات: {fa(taxAmount)} تومان</p><strong className="block text-xl text-[var(--primary)]">مبلغ نهایی: {fa(total)} تومان</strong></div></Section>
+      <Section id="invoice-step-3" open={invoiceStep===3} onOpenChange={v=>setInvoiceStep(v?3:-1)} onOpen={captureDraft} onClose={closeDraft} title="لوگو، مهر و امضای فاکتور">
        {canUseInvoiceBranding ? <div className="space-y-3"><label className="block text-sm font-bold">لوگوی فاکتور (حداکثر ۲ مگابایت)<input type="file" accept="image/*" onChange={e=>selectInvoiceLogo(e.target.files?.[0])} className="mt-2 block w-full text-sm"/></label>{invoiceLogo&&<div className="flex items-center gap-3"><img src={invoiceLogo} alt="لوگوی فاکتور" className="h-16 max-w-32 object-contain"/><button type="button" onClick={()=>setInvoiceLogo("")} className="text-xs font-bold text-red-600">حذف لوگو</button></div>}<Field label="متن مهر / عنوان برند" value={invoiceSeal} onChange={setInvoiceSeal} placeholder="مثلاً پرداخت شد"/><Field label="نام امضاکننده" value={invoiceSignature} onChange={setInvoiceSignature}/><label className="block text-sm font-bold">تصویر مهر (زمینه روشن خودکار شفاف می‌شود)<input type="file" accept="image/*" onChange={e=>selectInvoiceAsset(e.target.files?.[0],"seal")} className="mt-2 block w-full text-sm"/></label>{invoiceSealImage&&<div className="flex items-center gap-3"><img src={invoiceSealImage} alt="مهر بدون زمینه روشن" className="h-20 max-w-32 object-contain"/><button type="button" onClick={()=>setInvoiceSealImage("")} className="text-xs text-red-600">حذف تصویر مهر</button></div>}<label className="block text-sm font-bold">تصویر امضا (زمینه روشن خودکار شفاف می‌شود)<input type="file" accept="image/*" onChange={e=>selectInvoiceAsset(e.target.files?.[0],"signature")} className="mt-2 block w-full text-sm"/></label>{invoiceSignatureImage&&<div className="flex items-center gap-3"><img src={invoiceSignatureImage} alt="امضای بدون زمینه روشن" className="h-16 max-w-40 object-contain"/><button type="button" onClick={()=>setInvoiceSignatureImage("")} className="text-xs text-red-600">حذف تصویر امضا</button></div>}</div> : <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950"><div className="flex items-center gap-2 font-black"><span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-100">✦</span>امکانات برندینگ ویژه توسن پلاس</div><p className="mt-2 text-sm leading-7">ثبت لوگوی فروشنده، تصویر مهر و امضا در نسخه فعلی برای حساب‌های توسن پلاس فعال است. پس از تهیه اشتراک، همین بخش برای افزودن و نمایش این موارد در پیش‌نمایش و خروجی چاپ فعال می‌شود.</p><Link href="/subscription" className="mt-3 inline-flex min-h-10 items-center justify-center rounded-xl bg-amber-600 px-4 text-sm font-black text-white">مشاهده و فعال‌سازی توسن پلاس</Link></div>}
       </Section>
-      <div className="flex gap-2 print:hidden"><button onClick={() => void printInvoice()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>چاپ / ذخیره PDF</button><button onClick={() => void exportInvoiceCsv()} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
-      <div className="invoice-print-area hidden print:block">{canUseInvoiceBranding&&invoiceLogo&&<img src={invoiceLogo} alt="لوگو" style={{maxWidth:120,maxHeight:70,objectFit:"contain"}}/>}<h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ: {invoiceDate}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p>{canUseInvoiceBranding&&<div className="mt-8 flex justify-between gap-6"><strong>{invoiceSeal&&<span className="block mb-3 rounded-full border-2 border-current px-4 py-2">{invoiceSeal}</span>}{invoiceSignature&&<span className="block">امضا: {invoiceSignature}</span>}{invoiceSignatureImage&&<img src={invoiceSignatureImage} alt="امضا" style={{maxWidth:150,maxHeight:65,objectFit:"contain"}}/>}{invoiceSealImage&&<img src={invoiceSealImage} alt="مهر" style={{maxWidth:100,maxHeight:100,objectFit:"contain"}}/>}</strong><span>مهر و امضا</span></div>}</div></>}
+      <div id="invoice-output" className="flex gap-2 print:hidden"><button onClick={() => void printInvoice()} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white"><Printer size={17}/>دریافت PDF</button><button onClick={() => void exportInvoiceCsv()} className="rounded-xl border border-[var(--border)] px-4"><Download size={17}/></button></div>
+      <div className="invoice-print-area hidden print:block">{canUseInvoiceBranding&&invoiceLogo&&<img src={invoiceLogo} alt="لوگو" style={{maxWidth:120,maxHeight:70,objectFit:"contain"}}/>}<h2>{seller}</h2>{!canRemoveInvoiceWatermark && <p className="mb-3 text-center text-xs text-gray-500">نسخه رایگان ابزارهای توسن</p>}<h1>فاکتور فروش شماره {invoiceNo}</h1><p>خریدار: {buyer} · تاریخ شمسی: {invoiceDateJalali}</p><p>{sellerInfo} {buyerInfo}</p><table className="w-full border-collapse text-sm"><thead><tr><th>شرح</th><th>تعداد</th><th>قیمت واحد</th><th>جمع</th></tr></thead><tbody>{lines.map((x,i)=><tr key={i}><td>{x.title}</td><td>{x.qty}</td><td>{x.price}</td><td>{(parse(x.qty)||0)*(parse(x.price)||0)}</td></tr>)}</tbody></table><h2>مبلغ نهایی: {fa(total)} تومان</h2><p>{payment}</p>{canUseInvoiceBranding&&<div className="mt-8 flex justify-between gap-6"><strong>{invoiceSeal&&<span className="block mb-3 rounded-full border-2 border-current px-4 py-2">{invoiceSeal}</span>}{invoiceSignature&&<span className="block">امضا: {invoiceSignature}</span>}{invoiceSignatureImage&&<img src={invoiceSignatureImage} alt="امضا" style={{maxWidth:150,maxHeight:65,objectFit:"contain"}}/>}{invoiceSealImage&&<img src={invoiceSealImage} alt="مهر" style={{maxWidth:100,maxHeight:100,objectFit:"contain"}}/>}</strong><span>مهر و امضا</span></div>}</div></>}
 
     {isResume && <>
       <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
@@ -846,13 +931,13 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
         {resumePreview}
       </div>
       <div className="print:hidden space-y-4">
-        <div className="mb-3 grid grid-cols-4 gap-2" aria-label="مراحل تکمیل رزومه">
+        <div id="resume-step-content" className="mb-3 grid grid-cols-4 gap-2" aria-label="مراحل تکمیل رزومه">
           {["اطلاعات فردی","سوابق و تحصیلات","مهارت‌ها","زبان‌ها"].map((label,index)=><button key={label} type="button" onClick={()=>setResumeStep(index)} className={"rounded-xl border px-2 py-3 text-center text-xs font-black transition "+(resumeStep===index?"border-[var(--primary)] bg-[var(--primary)] text-white":"border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)]")}><span className="mx-auto mb-1 grid h-6 w-6 place-items-center rounded-full border border-current">{fa(index+1)}</span>{label}</button>)}
         </div>
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-4">
           <div className="mb-3 flex items-center justify-between"><strong className="font-black">{["مرحله اول: اطلاعات فردی","مرحله دوم: سوابق و تحصیلات","مرحله سوم: مهارت‌ها","مرحله چهارم: زبان‌ها"][resumeStep]}</strong><span className="text-xs text-[var(--text-muted)]">{fa(resumeStep+1)} از ۴</span></div>
           {resumeStep===0&&(
-                    <Section onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تصویر"><div className="grid gap-3 sm:grid-cols-2">
+                    <Section id="resume-step-0" open={resumeStep===0} onOpenChange={v=>setResumeStep(v?0:-1)} onOpen={captureDraft} onClose={closeDraft} title="اطلاعات فردی و تصویر"><div className="grid gap-3 sm:grid-cols-2">
                       <Field label="نام و نام خانوادگی" value={fullName} onChange={setFullName}/>
                       <Field label="عنوان شغلی" value={jobTitle} onChange={setJobTitle}/>
                       <Field label="شماره تماس" value={phone} onChange={setPhone}/>
@@ -867,7 +952,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                     </div></Section>
           )}
           {resumeStep===1&&(
-                    <Section onOpen={captureDraft} onClose={closeDraft} title="خلاصه، سوابق و تحصیلات"><div className="space-y-3">
+                    <Section id="resume-step-1" open={resumeStep===1} onOpenChange={v=>setResumeStep(v?1:-1)} onOpen={captureDraft} onClose={closeDraft} title="خلاصه، سوابق و تحصیلات"><div className="space-y-3">
                       <Area label="خلاصه حرفه‌ای و هدف شغلی" value={summary} onChange={setSummary}/>
                       <Area label="سوابق شغلی (هر تجربه در یک خط یا چند خط)" value={experience} onChange={setExperience}/>
                       <Area label="تحصیلات" value={education} onChange={setEducation}/>
@@ -878,7 +963,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
                     </div></Section>
           )}
           {resumeStep===2&&(
-                    <Section onOpen={captureDraft} onClose={closeDraft} title="مهارت‌ها و میزان تسلط"><div className="space-y-3">
+                    <Section id="resume-step-2" open={resumeStep===2} onOpenChange={v=>setResumeStep(v?2:-1)} onOpen={captureDraft} onClose={closeDraft} title="مهارت‌ها و میزان تسلط"><div className="space-y-3">
                       {resumeSkills.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
                         <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeSkills,item.id,{name:e.target.value})} placeholder="مثلاً مدیریت پروژه، Excel، طراحی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف مهارت" onClick={()=>setResumeSkills(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
                         <div className="mt-3 flex items-center gap-3"><input type="range" min="0" max="100" step="5" value={item.level} onChange={e=>updateResumeLevel(setResumeSkills,item.id,{level:Number(e.target.value)})} className="min-w-0 flex-1 accent-[var(--primary)]" aria-label={"درصد تسلط "+item.name}/><strong className="w-12 text-left text-sm tabular-nums">{fa(item.level)}٪</strong></div>
@@ -889,7 +974,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
           )}
           {resumeStep===3&&(
             <>
-                    <Section onOpen={captureDraft} onClose={closeDraft} title="زبان‌ها و میزان تسلط"><div className="space-y-3">
+                    <Section id="resume-step-3" open={resumeStep===3} onOpenChange={v=>setResumeStep(v?3:-1)} onOpen={captureDraft} onClose={closeDraft} title="زبان‌ها و میزان تسلط"><div className="space-y-3">
                       {resumeLanguages.map(item=><div key={item.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
                         <div className="flex items-center gap-2"><input value={item.name} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{name:e.target.value})} placeholder="مثلاً فارسی، انگلیسی، آلمانی..." className="min-h-10 min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"/><button type="button" aria-label="حذف زبان" onClick={()=>setResumeLanguages(old=>old.filter(x=>x.id!==item.id))} className="p-2 text-red-600"><Trash2 size={17}/></button></div>
                         <div className="mt-3 flex items-center gap-3"><input type="range" min="0" max="100" step="5" value={item.level} onChange={e=>updateResumeLevel(setResumeLanguages,item.id,{level:Number(e.target.value)})} className="min-w-0 flex-1 accent-[var(--primary)]" aria-label={"درصد تسلط "+item.name}/><strong className="w-12 text-left text-sm tabular-nums">{fa(item.level)}٪</strong></div>
@@ -951,6 +1036,11 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
 
     {isQr && <>{featureAccess["qr.branding"]&&<Section title="شخصی‌سازی QR (ویژه پلاس)"><div className="grid grid-cols-2 gap-3"><Field label="رنگ کد" value={qrForeground} onChange={setQrForeground} type="color"/><Field label="رنگ پس‌زمینه" value={qrBackground} onChange={setQrBackground} type="color"/></div><p className="mt-2 text-xs text-[var(--text-muted)]">برای اسکن‌پذیری، کنتراست کافی میان رنگ کد و پس‌زمینه حفظ شود.</p></Section>}<Section direct title="نوع QR Code"><Select label="محتوا" value={qrType} onChange={setQrType} options={[["text","متن ساده"],["url","آدرس وب‌سایت"],["wifi","اتصال Wi-Fi"],["email","ایمیل"],["phone","شماره تلفن"],["sms","پیامک"]]}/><div className="mt-3 space-y-3">{qrType==="wifi"?<><Field label="نام شبکه (SSID)" value={qrValue} onChange={setQrValue}/><Field label="رمز شبکه" value={qrExtra} onChange={setQrExtra}/></>:qrType==="sms"?<><Field label="شماره مقصد" value={qrValue} onChange={setQrValue}/><Area label="متن پیامک" value={qrExtra} onChange={setQrExtra}/></>:<Field label={qrType==="url"?"نشانی وب":qrType==="email"?"آدرس ایمیل":qrType==="phone"?"شماره تلفن":"متن QR"} value={qrValue} onChange={setQrValue}/>}</div><button onClick={()=>void makeQr()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-bold text-white">ساخت QR Code</button>{qrImage&&<div className="mt-4 flex flex-col items-center gap-3"><img src={qrImage} alt="QR تولیدشده" className="h-64 w-64 bg-white p-2"/><button type="button" onClick={()=>void saveQrImage()} className="rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-bold">ذخیره PNG</button></div>}</Section>{featureAccess["qr.batch_generation"]&&<Section title="تولید گروهی QR (ویژه پلاس)"><Area label="هر متن یا نشانی در یک خط (حداکثر ۲۰ مورد)" value={qrBatchText} onChange={setQrBatchText} rows={6}/><button type="button" onClick={()=>void makeQrBatch()} className="mt-3 min-h-11 w-full rounded-xl bg-[var(--primary)] px-4 font-bold text-white">ساخت PDF کدهای QR</button></Section>}</>}
 
+    {(isInvoice || isResume) && <div className="print:hidden fixed inset-x-3 z-[70] flex justify-center" style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
+      <button type="button" onClick={isInvoice ? saveInvoiceAndNext : saveResumeAndNext} className="flex min-h-12 w-full max-w-xl items-center justify-center gap-2 rounded-2xl bg-[var(--primary)] px-5 text-sm font-black text-white shadow-2xl">
+        <Download size={17}/>{isInvoice ? (invoiceStep < 3 ? "ذخیره فاکتور و رفتن به بخش بعد" : "ذخیره فاکتور و رفتن به خروجی") : (resumeStep < 3 ? "ذخیره اطلاعات و رفتن به مرحله بعد" : "ذخیره و انتخاب قالب رزومه")}
+      </button>
+    </div>}
     {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
     <div className="text-center text-xs text-[var(--text-muted)]">پردازش و محاسبات این ابزار روی دستگاه انجام می‌شود.</div>
   </Root>;

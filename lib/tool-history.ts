@@ -279,28 +279,42 @@ export async function saveOutputFile(input: SaveHistoryInput) {
   const blob = input.blob;
   const { Capacitor } = await import("@capacitor/core");
   if (Capacitor.isNativePlatform()) {
-    const { Filesystem, Directory } = await import("@capacitor/filesystem");
-    const saved = await Filesystem.writeFile({
-      path: "Tosan/" + fileName,
-      data: await blobToBase64(blob),
-      directory: Directory.Documents,
-      recursive: true,
-    });
-    // Record history only after the actual device-file write succeeds. This avoids
-    // leaving a phantom history entry when storage is full or SAF/filesystem fails.
-    const history = await saveToolHistory({ ...input, fileName }).catch(() => ({ id: "", cloud: false }));
-    if (input.openAfterSave === true) {
+    let location = "فضای اسناد برنامه";
+    let message = "فایل در فضای اسناد برنامه ذخیره شد.";
+    if (blob.size > 0 && blob.size <= 25 * 1024 * 1024) {
+      const { backgroundOperations } = await import("@/lib/background/operations");
+      const nativeName = fileName.normalize("NFKD").replace(/[^A-Za-z0-9._-]/g, "_").replace(/^\.+/, "").slice(0, 120) || "tusan-output.bin";
+      const staged = await backgroundOperations.stageFile(new File([blob], nativeName, { type: blob.type || "application/octet-stream" }));
+      let operationId = "";
       try {
-        const { Share } = await import("@capacitor/share");
-        await Share.share({
-          title: input.toolTitle,
-          text: "فایل در پوشه Documents/Tosan ذخیره شد.",
-          url: saved.uri,
-          dialogTitle: "بازکردن یا اشتراک‌گذاری فایل",
-        });
-      } catch { /* The file is already saved even if the share sheet is unavailable. */ }
+        const operation = await backgroundOperations.enqueuePrivateFileCopy(staged.sourcePath, nativeName);
+        operationId = operation.id;
+        const deadline = Date.now() + 60_000;
+        let current = operation;
+        while (Date.now() < deadline && !["SUCCEEDED", "FAILED", "CANCELLED"].includes(current.state)) {
+          await new Promise(resolve => window.setTimeout(resolve, 350));
+          current = await backgroundOperations.get(operationId);
+        }
+        if (current.state !== "SUCCEEDED" || !current.outputPath) throw new Error(current.error || "آماده‌سازی فایل برای ذخیره ناموفق بود.");
+        await backgroundOperations.exportOutputFile(current.outputPath);
+        location = "محل انتخاب‌شده در پنجره ذخیره اندروید";
+        message = "فایل با موفقیت در محل انتخاب‌شده ذخیره شد.";
+        await backgroundOperations.dismiss(operationId).catch(() => undefined);
+      } catch (error) {
+        if (operationId) {
+          const current = await backgroundOperations.get(operationId).catch(() => null);
+          if (current && ["SUCCEEDED", "FAILED", "CANCELLED"].includes(current.state)) await backgroundOperations.dismiss(operationId).catch(() => undefined);
+        } else await backgroundOperations.deleteStagedFile(staged.sourcePath).catch(() => undefined);
+        throw error;
+      }
+    } else {
+      const { Filesystem, Directory } = await import("@capacitor/filesystem");
+      const saved = await Filesystem.writeFile({ path: "Tosan/" + fileName, data: await blobToBase64(blob), directory: Directory.Documents, recursive: true });
+      location = saved.uri;
+      message = "فایل در Documents/Tosan ذخیره شد.";
     }
-    const result = { fileName, location: saved.uri, message: "فایل در Documents/Tosan ذخیره شد.", historyId: history.id, cloud: history.cloud };
+    const history = await saveToolHistory({ ...input, fileName }).catch(() => ({ id: "", cloud: false }));
+    const result = { fileName, location, message, historyId: history.id, cloud: history.cloud };
     window.dispatchEvent(new CustomEvent("tusan:file-saved", { detail: result }));
     return result;
   }

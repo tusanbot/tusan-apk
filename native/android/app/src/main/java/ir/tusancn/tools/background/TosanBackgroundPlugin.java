@@ -277,6 +277,7 @@ public class TosanBackgroundPlugin extends Plugin {
         Boolean mute = call.getBoolean("mute");
         String watermark = call.getString("watermark");
         String watermarkColor = call.getString("watermarkColor");
+        String watermarkFont = call.getString("watermarkFont", "sans-serif");
         Float watermarkX = call.getFloat("watermarkX"), watermarkY = call.getFloat("watermarkY");
         Float watermarkScale = call.getFloat("watermarkScale");
         if (sourcePath == null || outputName == null || startMs == null || endMs == null ||
@@ -302,7 +303,7 @@ public class TosanBackgroundPlugin extends Plugin {
                 .putFloat("cropBottom", bottom).putFloat("cropTop", top)
                 .putInt("outputLongSide", longSide).putInt("bitrate", bitrate)
                 .putBoolean("mute", mute != null && mute)
-                .putString("watermark", watermark).putString("watermarkColor", watermarkColor)
+                .putString("watermark", watermark).putString("watermarkColor", watermarkColor).putString("watermarkFont", watermarkFont)
                 .putFloat("watermarkX", watermarkX == null ? 0.78f : watermarkX)
                 .putFloat("watermarkY", watermarkY == null ? 0.88f : watermarkY)
                 .putFloat("watermarkScale", watermarkScale == null ? 0.5f : watermarkScale)
@@ -419,6 +420,7 @@ public class TosanBackgroundPlugin extends Plugin {
         String filter = call.getString("filter", "none");
         String watermark = call.getString("watermark", "");
         String watermarkColor = call.getString("watermarkColor", "#ffffff");
+        String watermarkFont = call.getString("watermarkFont", "sans-serif");
         Integer rotation = call.getInt("rotation", 0), outputWidth = call.getInt("outputWidth", 1600);
         Integer quality = call.getInt("quality", 88);
         Float cropX = call.getFloat("cropX", 0f), cropY = call.getFloat("cropY", 0f);
@@ -462,7 +464,7 @@ public class TosanBackgroundPlugin extends Plugin {
             Data data = new Data.Builder().putString("operationId", id)
                 .putStringArray("sourcePaths", paths).putString("outputName", outputName)
                 .putString("format", format).putString("filter", filter)
-                .putString("watermark", watermark).putString("watermarkColor", watermarkColor)
+                .putString("watermark", watermark).putString("watermarkColor", watermarkColor).putString("watermarkFont", watermarkFont)
                 .putInt("rotation", rotation).putInt("outputWidth", outputWidth).putInt("quality", quality)
                 .putFloat("cropX", cropX).putFloat("cropY", cropY).putFloat("cropW", cropW).putFloat("cropH", cropH)
                 .putFloat("textX", textX == null ? .5f : textX).putFloat("textY", textY == null ? .5f : textY)

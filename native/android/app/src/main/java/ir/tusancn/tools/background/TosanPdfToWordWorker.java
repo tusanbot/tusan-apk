@@ -46,7 +46,7 @@ public class TosanPdfToWordWorker extends Worker {
         String outputName = getInputData().getString("outputName");
         String operationId = getInputData().getString("operationId");
         String font = getInputData().getString("font");
-        if (font == null) font = "Tahoma";
+        if (font == null) font = "";
         boolean pageBreaks = getInputData().getBoolean("pageBreaks", true);
         boolean preserveTables = getInputData().getBoolean("preserveTables", false);
         File partial = null;
@@ -54,8 +54,11 @@ public class TosanPdfToWordWorker extends Worker {
             TosanForeground.start(this, getApplicationContext(), operationId, "تبدیل PDF به Word");
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
-                !("Tahoma".equals(font) || "Arial".equals(font) || "B Nazanin".equals(font) ||
-                  "B Titr".equals(font) || "B Mitra".equals(font) || "IRANSans".equals(font))) {
+                !(font.isEmpty() || "Tahoma".equals(font) || "Arial".equals(font) || "B Nazanin".equals(font) ||
+                  "B Titr".equals(font) || "B Mitra".equals(font) || "IRANSans".equals(font) ||
+                  "Vazirmatn".equals(font) || "Markazi Text".equals(font) || "Estedad".equals(font) ||
+                  "Sahel".equals(font) || "Shabnam".equals(font) || "Samim".equals(font) ||
+                  "Parastoo".equals(font) || "Gandom".equals(font) || "Lalezar".equals(font) || "Tanha".equals(font))) {
                 return failure("تنظیمات تبدیل PDF به Word معتبر نیست.");
             }
             File root = getApplicationContext().getFilesDir().getCanonicalFile();
@@ -154,11 +157,13 @@ public class TosanPdfToWordWorker extends Worker {
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
                 "</Relationships>");
+            String defaultFont = font.isEmpty() ? "" : "<w:rFonts w:ascii=\"" + xml(font) +
+                "\" w:hAnsi=\"" + xml(font) + "\" w:cs=\"" + xml(font) + "\"/>";
             entry(zip, "word/styles.xml",
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
-                "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"" + xml(font) +
-                "\" w:hAnsi=\"" + xml(font) + "\" w:cs=\"" + xml(font) + "\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>" +
+                "<w:docDefaults><w:rPrDefault><w:rPr>" + defaultFont +
+                "<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>" +
                 "</w:styles>");
             StringBuilder body = new StringBuilder();
             for (int p = 0; p < pages.size(); p++) {
@@ -192,8 +197,8 @@ public class TosanPdfToWordWorker extends Worker {
             (heading ? "180" : "100") + "\"/></w:pPr>" + run(text,font,heading) + "</w:p>";
     }
     private String run(String text, String font, boolean bold) {
-        return "<w:r><w:rPr><w:rFonts w:ascii=\"" + xml(font) + "\" w:hAnsi=\"" + xml(font) +
-            "\" w:cs=\"" + xml(font) + "\"/><w:rtl/><w:sz w:val=\"" + (bold ? "28" : "22") +
+        String fontTag = font == null || font.isEmpty() ? "" : "<w:rFonts w:ascii=\"" + xml(font) + "\" w:hAnsi=\"" + xml(font) + "\" w:cs=\"" + xml(font) + "\"/>";
+        return "<w:r><w:rPr>" + fontTag + "<w:rtl/><w:sz w:val=\"" + (bold ? "28" : "22") +
             "\"/><w:szCs w:val=\"" + (bold ? "28" : "22") + "\"/>" + (bold ? "<w:b/><w:bCs/>" : "") +
             "</w:rPr><w:t xml:space=\"preserve\">" + xml(text) + "</w:t></w:r>";
     }

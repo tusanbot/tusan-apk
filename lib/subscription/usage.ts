@@ -71,8 +71,8 @@ export async function consumeToolUsageBundle(
 
 export function quotaErrorMessage(result: QuotaResult, toolTitle: string): string {
   if (result.reason === "authentication_required") return "برای ثبت سهمیه استفاده، ابتدا وارد حساب کاربری شوید یا حساب رایگان بسازید.";
-  if (result.reason === "quota_exceeded") return "سهمیه رایگان " + toolTitle + " به پایان رسیده است. برای ادامه، توسن پلاس را فعال کنید یا پس از بازنشانی سهمیه دوباره تلاش کنید.";
-  if (result.reason === "plan_required") return "این قابلیت در حال حاضر فقط برای مشترکان توسن پلاس فعال است.";
+  if (result.reason === "quota_exceeded") return "سهمیه رایگان " + toolTitle + " به پایان رسیده است؛ به همین دلیل عملیات انجام نشده و فایل خروجی ذخیره یا دریافت نمی‌شود. برای ادامه، توسن پلاس را فعال کنید یا پس از بازنشانی سهمیه دوباره تلاش کنید.";
+  if (result.reason === "plan_required") return "این قابلیت فقط برای مشترکان توسن پلاس فعال است؛ تا زمان فعال‌سازی اشتراک، این بخش اجرا نمی‌شود و فایل خروجی ساخته یا ذخیره نخواهد شد.";
   if (result.reason === "device_account_limit") return "تعداد حساب‌های مجاز رایگان برای این دستگاه تکمیل شده است.";
   if (result.reason === "account_device_limit") return "تعداد دستگاه‌های مجاز برای این حساب تکمیل شده است.";
   if (result.reason === "device_blocked") return "دسترسی این دستگاه به سرویس محدود شده است.";

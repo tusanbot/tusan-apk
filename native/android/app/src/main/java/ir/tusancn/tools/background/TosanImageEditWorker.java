@@ -38,6 +38,8 @@ public class TosanImageEditWorker extends Worker {
         String filter = getInputData().getString("filter");
         String watermark = getInputData().getString("watermark");
         String watermarkColor = getInputData().getString("watermarkColor");
+        String watermarkFont = getInputData().getString("watermarkFont");
+        if (watermarkFont == null) watermarkFont = "sans-serif";
         int rotation = getInputData().getInt("rotation", 0);
         int outputWidth = getInputData().getInt("outputWidth", 1600);
         int quality = getInputData().getInt("quality", 88);
@@ -84,7 +86,7 @@ public class TosanImageEditWorker extends Worker {
                 for (int i = 0; i < inputs.length; i++) {
                     if (isStopped()) throw new IOException("cancelled");
                     Bitmap bitmap = edit(inputs[i], rotation, flipH, flipV, cropX, cropY, cropW, cropH,
-                        outputWidth, filter, watermark, watermarkColor, textX, textY, textSize);
+                        outputWidth, filter, watermark, watermarkColor, watermarkFont, textX, textY, textSize);
                     try {
                         if ("jpg".equals(format) && bitmap.hasAlpha()) {
                             Bitmap opaque = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.ARGB_8888);
@@ -132,7 +134,7 @@ public class TosanImageEditWorker extends Worker {
     }
 
     private Bitmap edit(File file, int rotation, boolean flipH, boolean flipV, float cx, float cy,
-            float cw, float ch, int maxWidth, String filter, String watermark, String color,
+            float cw, float ch, int maxWidth, String filter, String watermark, String color, String fontName,
             float tx, float ty, float textScale) throws Exception {
         BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
@@ -175,7 +177,7 @@ public class TosanImageEditWorker extends Worker {
                 float size = Math.max(14f, working.getWidth() * textScale / 100f);
                 Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 textPaint.setTextAlign(Paint.Align.CENTER); textPaint.setTextSize(size);
-                textPaint.setFakeBoldText(true); textPaint.setColor(Color.WHITE);
+                textPaint.setFakeBoldText(true); textPaint.setTypeface(android.graphics.Typeface.create(fontName == null ? "sans-serif" : fontName, android.graphics.Typeface.BOLD)); textPaint.setColor(Color.WHITE);
                 try { textPaint.setColor(Color.parseColor(color)); } catch (Exception ignored) {}
                 textPaint.setShadowLayer(Math.max(2f, size / 16f), 0, 1, Color.BLACK);
                 canvas.drawText(watermark.trim(), working.getWidth() * tx,

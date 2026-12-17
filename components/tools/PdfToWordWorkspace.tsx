@@ -232,7 +232,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
     children.push(new Paragraph({
       bidirectional: true, alignment: AlignmentType.RIGHT,
       heading: HeadingLevel.HEADING_2,
-      children: [new TextRun({ text: "صفحه " + fa(page.number), bold: true, font: { name: font }, size: 28 })]
+      children: [new TextRun({ text: "صفحه " + fa(page.number), bold: true, ...(font ? { font: { name: font } } : {}), size: 28 })]
     }));
 
     // Detect actual rows and reconstruct Word table cells from geometry.
@@ -258,7 +258,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
                 alignment: AlignmentType.RIGHT,
                 children: [new TextRun({
                   text: preserveLtrDateOrder(normalizeText(cell.text)),
-                  font: { name: font },
+                  ...(font ? { font: { name: font } } : {}),
                   size: Math.max(18, Math.min(28, Math.round(cell.fontSize * 2))),
                   bold: cell.bold
                 })]
@@ -285,7 +285,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
         keepNext: heading,
         children: [new TextRun({
           text: preserveLtrDateOrder(line.text),
-          font: { name: font },
+          ...(font ? { font: { name: font } } : {}),
           size: Math.max(18, Math.min(36, Math.round(line.fontSize * 2))),
           bold: heading || line.bold || large
         })]
@@ -303,7 +303,7 @@ export default function PdfToWordWorkspace() {
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [font, setFont] = useState("Vazirmatn");
+  const [font, setFont] = useState("");
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
   const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
@@ -313,7 +313,7 @@ export default function PdfToWordWorkspace() {
   const totalLines = useMemo(() => pages.reduce((sum, page) => sum + page.lines.length, 0), [pages]);
 
   async function ensureRequestedFeatures() {
-    if (font !== "Vazirmatn") {
+    if (font) {
       const access = await checkToolFeatureAccess("pdf-to-word.font_controls");
       if (!access.allowed) throw new Error(quotaErrorMessage(access, "انتخاب فونت اختصاصی"));
     }
@@ -339,7 +339,7 @@ export default function PdfToWordWorkspace() {
             preserveTables
           });
           const requiredFeatures = [
-            ...(font !== "Vazirmatn" ? ["pdf-to-word.font_controls"] : []),
+            ...(font ? ["pdf-to-word.font_controls"] : []),
             ...(preserveTables ? ["pdf-to-word.table_reconstruction"] : []),
           ];
           if (requiredFeatures.length) localStorage.setItem("tusan-operation-required-features:" + operation.id, JSON.stringify(requiredFeatures));
@@ -409,7 +409,8 @@ export default function PdfToWordWorkspace() {
           <label className="text-sm font-bold">
             <span className="mb-2 flex items-center gap-2">فونت سند Word <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800"><Crown size={12}/> پلاس</span></span>
             <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy}>
-              {FONT_CHOICES.map((choice) => <option key={choice.family} value={choice.family}>{choice.label}</option>)}
+              <option value="">پیش‌فرض Word · رایگان</option>
+              {FONT_CHOICES.map((choice) => <option key={choice.family} value={choice.family}>{choice.label} · پلاس</option>)}
             </select>
           </label>
           <div className="flex flex-col justify-end gap-2 text-sm">
@@ -419,7 +420,7 @@ export default function PdfToWordWorkspace() {
         </div>
 
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
-          تحلیل و پیش‌نمایش متن برای همه کاربران رایگان است. انتخاب فونت اختصاصی و تشخیص و ساخت جدول با توسن پلاس هنگام دریافت خروجی فعال می‌شوند.
+          تحلیل و پیش‌نمایش متن و خروجی با فونت پیش‌فرض Word برای همه کاربران رایگان است. فقط انتخاب فونت اختصاصی و بازسازی جدول به توسن پلاس نیاز دارد؛ گزینه «پیش‌فرض Word» را برای دریافت رایگان انتخاب کنید.
         </div>
         <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}{Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" ? "شروع تبدیل PDF به Word در پس‌زمینه" : "تحلیل PDF و نمایش پیش‌نمایش"}

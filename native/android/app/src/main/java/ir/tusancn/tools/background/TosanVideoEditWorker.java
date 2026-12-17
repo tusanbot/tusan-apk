@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.media.MediaMetadataRetriever;
 import android.os.Looper;
@@ -90,6 +93,8 @@ public class TosanVideoEditWorker extends Worker {
             boolean mute = getInputData().getBoolean("mute", false);
             String watermark = getInputData().getString("watermark");
             String watermarkColor = getInputData().getString("watermarkColor");
+            String watermarkFont = getInputData().getString("watermarkFont");
+            if (watermarkFont == null) watermarkFont = "sans-serif";
             float watermarkX = clamp(getInputData().getFloat("watermarkX", 0.78f), 0f, 1f);
             float watermarkY = clamp(getInputData().getFloat("watermarkY", 0.88f), 0f, 1f);
             float watermarkScale = clamp(getInputData().getFloat("watermarkScale", 0.5f), 0.15f, 1f);
@@ -137,6 +142,8 @@ public class TosanVideoEditWorker extends Worker {
                 try { if (watermarkColor != null) color = Color.parseColor(watermarkColor); }
                 catch (IllegalArgumentException ignored) {}
                 styled.setSpan(new ForegroundColorSpan(color), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styled.setSpan(new TypefaceSpan(watermarkFont), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styled.setSpan(new StyleSpan(Typeface.BOLD), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
                     .setBackgroundFrameAnchor(watermarkX * 2f - 1f, 1f - watermarkY * 2f)
                     .setOverlayFrameAnchor(0f, 0f)
