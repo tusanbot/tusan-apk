@@ -12,7 +12,7 @@ Deno.serve(async req=>{
    if(!isAdmin)return json({error:"دسترسی مدیر برای ارسال اعلان لازم است."},403);
    const title=typeof body.title==="string"?body.title.trim():"";const message=typeof body.body==="string"?body.body.trim():"";const target=typeof body.targetUserId==="string"?body.targetUserId.trim():"";
    if(!title||title.length>120||!message||message.length>4000)return json({error:"عنوان و متن پیام را کامل و در محدوده مجاز وارد کنید."},400);
-   if(target&&!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(target))return json({error:"شناسه کاربر معتبر نیست."},400);
+   if(target&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target))return json({error:"شناسه کاربر معتبر نیست."},400);
    const r=await db("app_announcements",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({title,body:message,target_user_id:target||null,created_by:user.id,published_at:new Date().toISOString()})});
    const data=await r.json().catch(()=>null);if(!r.ok)return json({error:"ثبت اعلان در پایگاه داده انجام نشد."},502);return json({ok:true,announcement:Array.isArray(data)?data[0]:data});
   }
@@ -23,7 +23,7 @@ Deno.serve(async req=>{
    return json({items,readIds:Array.isArray(readRows)?readRows.map((x:Record<string,unknown>)=>x.announcement_id):[],isAdmin});
   }
   if(action==="read"){
-   const announcementId=typeof body.announcementId==="string"?body.announcementId:"";if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(announcementId))return json({error:"شناسه اعلان معتبر نیست."},400);
+   const announcementId=typeof body.announcementId==="string"?body.announcementId:"";if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(announcementId))return json({error:"شناسه اعلان معتبر نیست."},400);
    const r=await db("app_notification_reads?on_conflict=announcement_id,user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({announcement_id:announcementId,user_id:user.id})});if(!r.ok)return json({error:"ثبت وضعیت خوانده‌شدن انجام نشد."},502);return json({ok:true});
   }
   return json({error:"عملیات ناشناخته است."},400);

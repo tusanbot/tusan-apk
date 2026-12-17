@@ -5,7 +5,7 @@ import Image from "next/image";
 import tosanLogo from "../assets/brand/tosan-logo.webp";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset } from "lucide-react";
+import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
@@ -29,6 +29,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const activeTool = getToolByPath(normalizedPath);
   const isEditorTool = !!activeTool && (["image-manager","video-manager","student-council-poster","weekly-study-plan"].includes(activeTool.id) || activeTool.href.endsWith("/highlight-pdf"));
+  const [isAdmin, setIsAdmin] = useState(false);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
   // Refresh Bazaar entitlements on launch, sign-in and Android foreground.
   // A 30-minute safety interval also covers long-lived foreground sessions.
@@ -86,6 +87,14 @@ function ShellContent({children}:{children:React.ReactNode}) {
   }, []);
 
   useEffect(() => {
+    const supabase = getAppSupabase(); if (!supabase) return;
+    let active = true;
+    const sync = (user: { app_metadata?: Record<string, unknown> } | null) => setIsAdmin(active && user?.app_metadata?.role === "admin");
+    void supabase.auth.getUser().then(({ data }) => { if (active) sync(data.user); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => sync(session?.user ?? null));
+    return () => { active = false; data.subscription.unsubscribe(); };
+  }, []);
+  useEffect(() => {
     const onSaved = (event: Event) => {
       const detail = (event as CustomEvent<{message?:string;location?:string;fileName?:string}>).detail;
       if (detail?.message) setFileToast({ message: detail.message, location: detail.location ?? "سوابق ابزارها", fileName: detail.fileName });
@@ -101,6 +110,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
         <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
       </Link>
       <div className="topbar-actions">
+        {isAdmin && <Link href="/admin/messages" className="topbar-profile" aria-label="مدیریت پیام‌ها" title="مدیریت پیام‌ها"><Megaphone size={16}/></Link>}
         <AppNotifications/>
         <Link href="/subscription" className="topbar-plus"><Crown size={16}/><span>توسن پلاس</span></Link>
         <Link href="/history" className="topbar-history" aria-label="سوابق ابزارها" title="سوابق ابزارها"><History size={17}/><span>سوابق</span></Link>
