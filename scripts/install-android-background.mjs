@@ -13,6 +13,11 @@ await cp(sourceRoot, targetRoot, { recursive: true });
 await mkdir(billingTargetRoot, { recursive: true });
 await cp(billingSourceRoot, billingTargetRoot, { recursive: true });
 
+// Bundle a licensed Persian/Arabic font for native Word-to-PDF rendering.
+const fontTarget = path.join(androidRoot, "app/src/main/assets/fonts");
+await mkdir(fontTarget, { recursive: true });
+await cp(path.join(root, "public/fonts/NotoSansArabic.ttf"), path.join(fontTarget, "NotoSansArabic.ttf"));
+
 const gradlePath = path.join(androidRoot, "app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
 const dependencies = [

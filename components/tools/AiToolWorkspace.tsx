@@ -6,6 +6,7 @@ import { ArrowRight, Bot, Copy, Download, FileAudio, LoaderCircle, Mic, Play, Sp
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { VoiceRecorder } from "capacitor-voice-recorder";
+import { Capacitor } from "@capacitor/core";
 import { saveOutputFile } from "@/lib/tool-history";
 
 type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; groq?: { configured?: boolean }; ditfaSpeech?: { configured?: boolean }; };
@@ -69,6 +70,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [liveMode, setLiveMode] = useState(false);
   const liveModeRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const nativeLiveModeRef = useRef(false);
   const recorderStreamRef = useRef<MediaStream | null>(null);
   const recorderChunksRef = useRef<Blob[]>([]);
   const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -336,6 +338,35 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     }, 10000);
   }
 
+  async function startNativeLiveChunk() {
+    await VoiceRecorder.startRecording();
+    liveTimerRef.current = window.setTimeout(() => { void finishNativeLiveChunk(true); }, 10000);
+  }
+
+  async function finishNativeLiveChunk(restart: boolean) {
+    if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+    liveTimerRef.current = null;
+    try {
+      const result = await VoiceRecorder.stopRecording();
+      const value = result.value as { recordDataBase64?: string; mimeType?: string };
+      if (value.recordDataBase64) {
+        const binary = atob(value.recordDataBase64);
+        const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+        const mimeType = value.mimeType || "audio/mp4";
+        await transcribeAudioBlob(new Blob([bytes], { type: mimeType }), "live-recording.m4a", true);
+      }
+    } catch (error) {
+      if (liveModeRef.current) setNotice(error instanceof Error ? error.message : "پردازش بخش زنده ناموفق بود.");
+    }
+    if (restart && liveModeRef.current) {
+      try { await startNativeLiveChunk(); }
+      catch (error) { liveModeRef.current = false; nativeLiveModeRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false); setNotice(error instanceof Error ? error.message : "ادامه ضبط زنده ناموفق بود."); }
+    } else {
+      nativeLiveModeRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false);
+      if (liveTranscriptRef.current) setNotice("تبدیل زنده متوقف شد و متن نهایی آماده است.");
+    }
+  }
+
   async function startRecording(live = false) {
     try {
       const permission = await VoiceRecorder.requestAudioRecordingPermission();
@@ -345,6 +376,15 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       }
       setFile(null);
       setOutput("");
+      if (live && Capacitor.isNativePlatform()) {
+        liveTranscriptRef.current = "";
+        liveModeRef.current = true;
+        nativeLiveModeRef.current = true;
+        setLiveMode(true); setNativeRecording(true); setIsRecording(true);
+        await startNativeLiveChunk();
+        setNotice("تبدیل زنده فعال شد؛ ضبط بومی Android هر ۱۰ ثانیه به Groq ارسال می‌شود.");
+        return;
+      }
       if (!live) {
         await VoiceRecorder.startRecording();
         setNativeRecording(true);
@@ -378,6 +418,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   async function stopRecording() {
     liveModeRef.current = false;
     setLiveMode(false);
+    if (nativeLiveModeRef.current) {
+      await finishNativeLiveChunk(false);
+      return;
+    }
     if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
     liveTimerRef.current = null;
     if (nativeRecording) {

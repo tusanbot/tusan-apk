@@ -27,7 +27,7 @@ export default function WordToPdfWorkspace(){
   setBusy(true);setProgress(0);setError("");setMessage("در حال آماده‌سازی سند Word...");
   const host=document.createElement("div");
   host.dir="auto";
-  host.style.cssText="position:fixed;left:-12000px;top:0;width:max-content;max-width:none;background:#fff;color:#111;z-index:-1;overflow:visible;";
+  host.style.cssText="position:fixed;left:-12000px;top:0;width:max-content;max-width:none;background:#fff;color:#111;z-index:-1;overflow:visible;font-family:'Noto Sans Arabic',Vazirmatn,sans-serif;";
   document.body.appendChild(host);
   try{
    if(Capacitor.isNativePlatform()&&Capacitor.getPlatform()==="android"){
@@ -62,6 +62,7 @@ export default function WordToPdfWorkspace(){
     renderAltChunks:false,
     useBase64URL:true
    });
+   host.querySelectorAll<HTMLElement>("*").forEach(element=>element.style.setProperty("font-family",'"Noto Sans Arabic",Vazirmatn,sans-serif',"important"));
    await document.fonts.ready;
    const pages=Array.from(host.querySelectorAll<HTMLElement>(".docx"));
    if(!pages.length)throw new Error("صفحه‌ای از سند Word قابل بازسازی نیست؛ از معتبر بودن فایل DOCX مطمئن شوید.");

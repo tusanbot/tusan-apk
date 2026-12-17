@@ -5,7 +5,7 @@ import Image from "next/image";
 import tosanLogo from "../assets/brand/tosan-logo.webp";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Home, Grid2X2, UserRound, Sparkles, Moon, Sun, Settings, Crown, History, Headset } from "lucide-react";
+import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
