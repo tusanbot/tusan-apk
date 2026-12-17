@@ -95,7 +95,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
     try {
       if (document.fonts?.ready) await document.fonts.ready;
       await Promise.all(Array.from(clone.querySelectorAll("img")).map(img => img.decode().catch(() => undefined)));
-      const html2canvas = (await import("html2canvas")).default;
+      const html2canvas = (await import("html2canvas-pro")).default;
       const canvas = await html2canvas(clone, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false, windowWidth: Math.max(820, clone.scrollWidth), width: Math.max(820, clone.scrollWidth) });
       if (!canvas.width || !canvas.height) throw new Error("محتوای قابل تبدیل به PDF پیدا نشد.");
       const { jsPDF } = await import("jspdf");
