@@ -37,11 +37,9 @@ export default function AppearanceSettings() {
    <div className="accent-options">{accents.map(a=><button type="button" key={a.id} aria-label={a.label} aria-pressed={settings.accent===a.id} onClick={()=>update("accent",a.id)} className={settings.accent===a.id?"accent-swatch selected":"accent-swatch"} style={{"--swatch":a.color} as React.CSSProperties}><span/>{a.label}{settings.accent===a.id&&<Check size={15}/>}</button>)}</div>
   </section>
   <section className="appearance-section">
-   <div className="appearance-section-title"><span><Type size={19}/></span><div><h2>فونت و اندازه نوشته</h2><p>فونت‌های فارسی بسته‌بندی‌شده در برنامه؛ فونت‌های جدید پس از افزودن فایل و مجوز توزیع در این فهرست قرار می‌گیرند.</p></div></div>
+   <div className="appearance-section-title"><span><Type size={19}/></span><div><h2>فونت و اندازه نوشته</h2><p>۹ خانواده فونت فارسی آزاد، به‌همراه فونت‌های فعلی برنامه؛ همگی پس از ساخت داخل برنامه قرار می‌گیرند و آفلاین کار می‌کنند.</p></div></div>
    <div className="appearance-options three">
-    <Choice active={settings.font==="vazirmatn"} onClick={()=>update("font","vazirmatn")}>وزیرمتن</Choice>
-    <Choice active={settings.font==="markazi"} onClick={()=>update("font","markazi")}>مرکزی متن</Choice>
-    <Choice active={settings.font==="system"} onClick={()=>update("font","system")}>فونت دستگاه</Choice>
+    {([{id:"vazirmatn",label:"وزیرمتن"},{id:"estedad",label:"استعداد"},{id:"sahel",label:"ساحل"},{id:"shabnam",label:"شبنم"},{id:"samim",label:"صمیم"},{id:"parastoo",label:"پرستو"},{id:"gandom",label:"گندم"},{id:"lalezar",label:"لاله‌زار"},{id:"tanha",label:"تنها"},{id:"markazi",label:"مرکزی متن"},{id:"system",label:"فونت دستگاه"}] as {id:FontChoice;label:string}[]).map(font=><Choice key={font.id} active={settings.font===font.id} onClick={()=>update("font",font.id)}><span style={{fontFamily:font.id==="system"?"inherit":font.id==="markazi"?"Markazi Text":font.id==="vazirmatn"?"Vazirmatn":font.label}}>{font.label}</span></Choice>)}
    </div>
    <label className="appearance-label" htmlFor="text-scale">اندازه نوشته <strong>{settings.textScale==="90"?"کوچک":settings.textScale==="110"?"بزرگ":"معمولی"}</strong></label>
    <input id="text-scale" className="appearance-range" type="range" min="90" max="110" step="10" value={settings.textScale} onChange={e=>update("textScale",e.target.value as TextScale)}/>

@@ -1318,3 +1318,22 @@ main:has(.video-timeline-panel) video { display:block; }
 .app-shell-tool-editor .app-content > main:not(.tool-editor-screen) > main.tool-editor-screen {
   flex:1 1 auto; height:100%; min-height:0; max-height:100%; overflow:hidden; display:flex; flex-direction:column;
 }
+
+/* Persian font families. Files are downloaded from the pinned, licensed
+   next-persian-fonts package during build and bundled locally for offline use. */
+@font-face{font-family:"Estedad";src:url("/fonts/Estedad-VF.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:"Sahel";src:url("/fonts/Sahel-VF.woff2") format("woff2");font-style:normal;font-weight:400 900;font-display:swap}
+@font-face{font-family:"Shabnam";src:url("/fonts/Shabnam.woff2") format("woff2");font-style:normal;font-weight:100 700;font-display:swap}
+@font-face{font-family:"Samim";src:url("/fonts/Samim.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap}
+@font-face{font-family:"Parastoo";src:url("/fonts/Parastoo.woff2") format("woff2");font-style:normal;font-weight:400 700;font-display:swap}
+@font-face{font-family:"Gandom";src:url("/fonts/Gandom.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"Lalezar";src:url("/fonts/Lalezar-Regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"Tanha";src:url("/fonts/Tanha.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+:root[data-font="estedad"] body{font-family:"Estedad",Vazirmatn,sans-serif}
+:root[data-font="sahel"] body{font-family:"Sahel",Vazirmatn,sans-serif}
+:root[data-font="shabnam"] body{font-family:"Shabnam",Vazirmatn,sans-serif}
+:root[data-font="samim"] body{font-family:"Samim",Vazirmatn,sans-serif}
+:root[data-font="parastoo"] body{font-family:"Parastoo",Vazirmatn,serif}
+:root[data-font="gandom"] body{font-family:"Gandom",Vazirmatn,sans-serif}
+:root[data-font="lalezar"] body{font-family:"Lalezar",Vazirmatn,sans-serif}
+:root[data-font="tanha"] body{font-family:"Tanha",Vazirmatn,serif}

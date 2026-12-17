@@ -28,6 +28,14 @@ const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 const FONT_CHOICES: FontChoice[] = [
   { label: "وزیرمتن", family: "Vazirmatn" },
   { label: "مرکزی متن", family: "Markazi Text" },
+  { label: "استعداد", family: "Estedad" },
+  { label: "ساحل", family: "Sahel" },
+  { label: "شبنم", family: "Shabnam" },
+  { label: "صمیم", family: "Samim" },
+  { label: "پرستو", family: "Parastoo" },
+  { label: "گندم", family: "Gandom" },
+  { label: "لاله‌زار", family: "Lalezar" },
+  { label: "تنها", family: "Tanha" },
 
 ];
 

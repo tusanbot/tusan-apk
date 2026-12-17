@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "cap:sync": "cap sync",
     "cap:android": "cap open android",
-    "cap:android:prepare": "npx cap add android && node scripts/install-android-background.mjs && node scripts/install-android-device.mjs && npx cap sync android"
+    "cap:android:prepare": "npx cap add android && node scripts/install-android-background.mjs && node scripts/install-android-device.mjs && npx cap sync android",
+    "prebuild": "node scripts/download-persian-fonts.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",
