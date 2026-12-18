@@ -1045,7 +1045,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
         <Save size={22}/>
       </button>
     </div>}
-    {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
+    {notice&&<p role="status" className="fixed left-3 right-3 top-3 z-[100] mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm shadow-xl">{notice}</p>}
     <div className="text-center text-xs text-[var(--text-muted)]">پردازش و محاسبات این ابزار روی دستگاه انجام می‌شود.</div>
   </Root>;
 }

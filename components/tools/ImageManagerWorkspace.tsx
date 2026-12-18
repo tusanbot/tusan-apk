@@ -76,7 +76,7 @@ export default function ImageManagerWorkspace(){
    {activePanel==="output"&&<div className="grid grid-cols-2 gap-3"><label className="text-xs font-bold">عرض خروجی · {fa(width)} px<input type="range" min="320" max="3840" step="80" value={width} onChange={e=>setWidth(Number(e.target.value))}/></label><label className="text-xs font-bold">فرمت خروجی<select value={format} onChange={e=>setFormat(e.target.value as typeof format)}><option value="image/webp">WebP</option><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option></select></label><label className="col-span-2 text-xs font-bold">کیفیت · {quality}٪<input type="range" min="10" max="100" value={quality} onChange={e=>setQuality(Number(e.target.value))} disabled={format==="image/png"}/></label><button type="button" disabled={busy||!items.length} onClick={()=>void exportAll()} className="col-span-2 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال پردازش...":<><Download size={17}/>اعمال تغییرات و ذخیره تصاویر</>}</button></div>}
   </section></div>}
  </>}
- {message&&<p role="status" className="tool-editor-message rounded-xl bg-emerald-50 text-emerald-900">{message}</p>}
+ {message&&<p role="status" className="tool-editor-message fixed left-3 right-3 top-3 z-[100] mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm text-emerald-900 shadow-xl">{message}</p>}
  {error&&<p role="alert" className="tool-editor-message rounded-xl bg-red-50 text-red-800">{error}</p>}
 </main>
 }
