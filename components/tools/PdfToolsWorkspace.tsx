@@ -157,7 +157,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   const from=Number(start),to=Number(end),file=files[0].file;
   if(!Number.isInteger(from)||!Number.isInteger(to)||from<1||to<from||to>pageCount){setError("بازه صفحات معتبر نیست؛ ابتدا فایل را بررسی کنید.");return;}
   if(to-from+1>500){setError("در هر عملیات پس‌زمینه حداکثر ۵۰۰ صفحه قابل استخراج است.");return;}
-  setBusy(true);setError("");setMessage(file.size>25*1024*1024?"فایل بزرگ است؛ پنجره انتخاب‌گر اندروید باز می‌شود. همان فایل را دوباره انتخاب کنید…":"در حال انتقال امن فایل به فضای خصوصی برنامه…");
+  setBusy(true);setError("");setMessage("خروجی در حال تولید است؛ در حال انتقال امن فایل به فضای خصوصی برنامه…");
   let stagedPath="";
   try{
    const staged=await backgroundOperations.stageFile(file);
@@ -178,7 +178,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="compress"||files.length!==1)return;
   const file=files[0].file;
   const selectedPreset=preset==="strong"||preset==="light"?preset:"balanced";
-  setBusy(true);setError("");setMessage(file.size>25*1024*1024?"فایل بزرگ است؛ پنجره انتخاب‌گر اندروید باز می‌شود. همان فایل را دوباره انتخاب کنید…":"در حال انتقال PDF به فضای خصوصی برنامه…");
+  setBusy(true);setError("");setMessage("خروجی در حال تولید است؛ در حال انتقال PDF به فضای خصوصی برنامه…");
   let stagedPath="";
   try{
    const staged=await backgroundOperations.stageFile(file);
@@ -200,7 +200,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="merge"||files.length<2)return;
   if(files.length>5){setError("برای ادغام پس‌زمینه حداکثر ۵ فایل انتخاب کنید؛ ادغام عادی همچنان در دسترس است.");return;}
   const totalBytes=files.reduce((sum,entry)=>sum+entry.file.size,0);
-  setBusy(true);setError("");setMessage("در حال انتقال فایل‌ها به فضای خصوصی برنامه…");
+  setBusy(true);setError("");setMessage("خروجی در حال تولید است؛ در حال انتقال فایل‌ها به فضای خصوصی برنامه…");
   const stagedPaths:string[]=[];
   try{
    for(let index=0;index<files.length;index++){
@@ -224,7 +224,7 @@ export default function PdfToolsWorkspace({path}:{path:string}){
   if(mode!=="image-to-pdf"||files.length<1)return;
   if(files.length>30){setError("برای تبدیل پس‌زمینه حداکثر ۳۰ تصویر انتخاب کنید.");return;}
   const totalBytes=files.reduce((sum,entry)=>sum+entry.file.size,0);
-  setBusy(true);setError("");setMessage("در حال انتقال تصاویر به فضای خصوصی برنامه…");
+  setBusy(true);setError("");setMessage("خروجی در حال تولید است؛ در حال انتقال تصاویر به فضای خصوصی برنامه…");
   const stagedPaths:string[]=[];
   try{
    for(let index=0;index<files.length;index++){

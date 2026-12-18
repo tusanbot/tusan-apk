@@ -258,6 +258,7 @@ export default function OcrWorkspace() {
   }
 
   async function downloadWord(){
+    setMessage("خروجی Word در حال تولید است…");setError("");
     try{
       const {Document,Packer,Paragraph,AlignmentType}=await import("docx");
       const paragraphs=text.replace(/\r/g,"").split("\n").map(line=>new Paragraph({
