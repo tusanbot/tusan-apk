@@ -3,7 +3,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import tosanLogo from "../assets/brand/tosan-logo.webp";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import App from "@capacitor/app";
 import { useEffect, useState } from "react";
 import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone, Menu, X } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
@@ -24,6 +25,7 @@ const items = [
 
 function ShellContent({children}:{children:React.ReactNode}) {
   const pathname = usePathname();
+  const router = useRouter();
   const {resolvedMode,update} = useAppearance();
   const dark = resolvedMode === "dark";
   const normalizedPath = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
@@ -33,6 +35,30 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!activeTool) return;
+    const message = "با خروج از این ابزار ممکن است اطلاعات واردشده از دست برود. آیا مطمئن هستید؟";
+    const onDocumentClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const destination = new URL(anchor.href, window.location.href);
+      if (destination.origin === window.location.origin && destination.pathname === "/tools" && !window.confirm(message)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener("click", onDocumentClick, true);
+    let backListener: { remove: () => Promise<void> } | null = null;
+    void App.addListener("backButton", () => {
+      if (window.confirm(message)) router.push("/tools");
+    }).then(listener => { backListener = listener; });
+    return () => {
+      document.removeEventListener("click", onDocumentClick, true);
+      void backListener?.remove();
+    };
+  }, [activeTool?.id, pathname, router]);
+
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
@@ -115,7 +141,7 @@ function ShellContent({children}:{children:React.ReactNode}) {
     <div className="app-topbar">
       <Link href="/" className="brand-lockup" aria-label="صفحه اصلی ابزارهای توسن">
         <span className="brand-mark bg-[#117C76] p-1"><Image src={tosanLogo} alt="نشان ابزارهای توسن" width={38} height={38} priority unoptimized sizes="38px" className="h-full w-full rounded-[10px] object-contain"/></span>
-        <span><strong>توسن</strong><small>مجموعه ابزارهای هوشمند</small></span>
+        <span><strong>توسن</strong><small>ابزارهای کاربردی و هوش مصنوعی</small></span>
       </Link>
       <div className="topbar-actions">
         <AppNotifications/>

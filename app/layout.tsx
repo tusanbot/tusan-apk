@@ -4,10 +4,10 @@ import AppShell from "@/components/AppShell";
 import { AppearanceProvider } from "@/components/AppearanceProvider";
 
 export const metadata: Metadata = {
-  title: { default: "ابزارهای توسن", template: "%s | ابزارهای توسن" },
-  description: "مجموعه ابزارهای کاربردی توسن؛ محاسبات، مدیریت فایل و ابزارهای هوشمند",
-  applicationName: "ابزارهای توسن",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "ابزارهای توسن" }
+  title: { default: "توسن | ابزارهای کاربردی و هوش مصنوعی", template: "%s | توسن" },
+  description: "توسن؛ مجموعه ابزارهای کاربردی و هوش مصنوعی",
+  applicationName: "توسن | ابزارهای کاربردی و هوش مصنوعی",
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "توسن | ابزارهای کاربردی و هوش مصنوعی" }
 };
 
 export const viewport: Viewport = {

@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "ir.tusancn.tools",
-  appName: "ابزارهای توسن",
+  appName: "توسن | ابزارهای کاربردی و هوش مصنوعی",
   // Next.js static export. No remote server URL: the app ships with its web UI.
   webDir: "out",
   plugins: {
