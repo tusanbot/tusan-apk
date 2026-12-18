@@ -5,7 +5,9 @@ import { toolQuotaPolicies } from "@/lib/subscription/tool-policies";
 export type QuotaResult = { allowed:boolean; tracked?:boolean; reason?:string; required_plan?:"plus"; daily_limit?:number|null; daily_used?:number|null; daily_remaining?:number|null; monthly_limit?:number|null; monthly_used?:number|null; monthly_remaining?:number|null; retry_at?:string; plan_code?:"free"|"plus" };
 export async function consumeToolUsage(featureCode:string,metricCode:string,units=1):Promise<QuotaResult>{return consumeToolUsageBundle(featureCode,[{metricCode,units}]);}
 export async function checkToolFeatureAccess(featureCode:string):Promise<QuotaResult>{
- const supabase=getAppSupabase();if(!supabase)return{allowed:false,reason:"service_unavailable"};
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId))return{allowed:false,reason:"invalid_usage_request"};
+ if(!Array.isArray(metrics)||metrics.length<1||metrics.length>8||metrics.some(item=>!item.metricCode||!Number.isInteger(item.units)||item.units<1))return{allowed:false,reason:"invalid_usage_request"};
+ const supabase=getAppSupabase();if(!supabase)return consumeGuestUsage(featureCode,metrics,operationId);
  const{data:sessionData,error:sessionError}=await supabase.auth.getSession();if(sessionError)return{allowed:false,reason:"service_unavailable"};if(!sessionData.session)return consumeGuestUsage(featureCode,metrics,operationId);
  const device=await registerCurrentDevice(supabase);if(!device.ok)return{allowed:false,reason:device.reason||"device_registration_failed"};
  const{data,error}=await supabase.rpc("check_tool_feature_access",{p_feature_code:featureCode});if(error||!data||typeof data!=="object")return{allowed:false,reason:"feature_check_failed"};return data as QuotaResult;
