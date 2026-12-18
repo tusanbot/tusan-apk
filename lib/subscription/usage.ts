@@ -23,7 +23,7 @@ export async function consumeToolUsageBundle(featureCode:string,metrics:UsageMet
 }
 export function quotaErrorMessage(result:QuotaResult,toolTitle:string):string{
  if(result.reason==="authentication_required")return"برای ثبت سهمیه استفاده، ابتدا وارد حساب کاربری شوید یا حساب رایگان بسازید.";
- if(result.reason==="quota_exceeded"||result.reason==="plan_required"){if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("tusan:quota-blocked",{detail:{toolTitle,reason:result.reason}}));}
+ if(["quota_exceeded","plan_required","account_device_limit","device_account_limit","device_not_registered","device_blocked"].includes(result.reason||"")){if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("tusan:quota-blocked",{detail:{toolTitle,reason:result.reason}}));}
  if(result.reason==="quota_exceeded")return"سهمیه رایگان "+toolTitle+" به پایان رسیده است؛ به همین دلیل عملیات انجام نشده و فایل خروجی ذخیره یا دریافت نمی‌شود. برای ادامه، توسن پلاس را فعال کنید یا پس از بازنشانی سهمیه دوباره تلاش کنید.";
  if(result.reason==="plan_required")return"این قابلیت فقط برای مشترکان توسن پلاس فعال است؛ تا زمان فعال‌سازی اشتراک، این بخش اجرا نمی‌شود و فایل خروجی ساخته یا ذخیره نخواهد شد.";
  if(result.reason==="device_account_limit")return"تعداد حساب‌های مجاز رایگان برای این دستگاه تکمیل شده است.";
