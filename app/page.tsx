@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpLeft, Calculator, Files, Image as ImageIcon, Sparkles, WifiOff, Zap, ShieldCheck } from "lucide-react";
 import { visibleToolCatalog as toolCatalog } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
+import PinnedTools from "@/components/PinnedTools";
 
 const categories = [
   { title:"محاسبات روزمره", description:"محاسبه‌های سریع، دقیق و بدون نیاز به اینترنت", icon:Calculator, href:"/tools", tone:"mint", count:toolCatalog.filter(t=>t.group==="محاسبات").length },
@@ -33,6 +34,7 @@ export default function HomePage() {
       <div><strong>{offlineCount}</strong><span>ابزار آفلاین</span></div>
       <div><strong>{onlineCount}</strong><span>ابزار آنلاین</span></div>
     </section>
+    <PinnedTools />
     <section className="category-section"><div className="section-heading"><div><span className="section-kicker">از کجا شروع کنیم؟</span><h2>برای هر کاری، یک ابزار</h2></div><Link href="/tools" className="text-link">همه دسته‌ها <ArrowUpLeft size={17}/></Link></div>
       <div className="category-grid">{categories.map(({title,description,icon:Icon,href,tone,count})=><Link key={title} href={href} className={"category-card "+tone}><span className="category-icon"><Icon size={23}/></span><strong>{title}</strong><p>{description}</p><span className="category-count">{count} ابزار</span><ArrowUpLeft className="category-arrow" size={18}/></Link>)}</div>
     </section>

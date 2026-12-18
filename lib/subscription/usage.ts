@@ -1,15 +1,35 @@
 "use client";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { registerCurrentDevice } from "@/lib/device/registration";
+import { toolQuotaPolicies } from "@/lib/subscription/tool-policies";
 export type QuotaResult = { allowed:boolean; tracked?:boolean; reason?:string; required_plan?:"plus"; daily_limit?:number|null; daily_used?:number|null; daily_remaining?:number|null; monthly_limit?:number|null; monthly_used?:number|null; monthly_remaining?:number|null; retry_at?:string; plan_code?:"free"|"plus" };
 export async function consumeToolUsage(featureCode:string,metricCode:string,units=1):Promise<QuotaResult>{return consumeToolUsageBundle(featureCode,[{metricCode,units}]);}
 export async function checkToolFeatureAccess(featureCode:string):Promise<QuotaResult>{
  const supabase=getAppSupabase();if(!supabase)return{allowed:false,reason:"service_unavailable"};
- const{data:sessionData,error:sessionError}=await supabase.auth.getSession();if(sessionError||!sessionData.session)return{allowed:false,reason:"authentication_required"};
+ const{data:sessionData,error:sessionError}=await supabase.auth.getSession();if(sessionError)return{allowed:false,reason:"service_unavailable"};if(!sessionData.session)return consumeGuestUsage(featureCode,metrics,operationId);
  const device=await registerCurrentDevice(supabase);if(!device.ok)return{allowed:false,reason:device.reason||"device_registration_failed"};
  const{data,error}=await supabase.rpc("check_tool_feature_access",{p_feature_code:featureCode});if(error||!data||typeof data!=="object")return{allowed:false,reason:"feature_check_failed"};return data as QuotaResult;
 }
 export type UsageMetricRequest={metricCode:string;units:number};
+const GUEST_USAGE_KEY = "tusan-guest-tool-usage-v1";
+type GuestUsageState = { operations: Record<string,{featureCode:string;metrics:UsageMetricRequest[];day:string;month:string}>; daily: Record<string,Record<string,number>>; monthly: Record<string,Record<string,number>> };
+function guestUsageKey(featureCode:string,metricCode:string){return featureCode+":"+metricCode;}
+function consumeGuestUsage(featureCode:string,metrics:UsageMetricRequest[],operationId:string):QuotaResult{
+ if(typeof window==="undefined")return{allowed:true,tracked:false,plan_code:"free"};
+ const now=new Date(),day=now.toLocaleDateString("en-CA"),month=day.slice(0,7);
+ let state:GuestUsageState={operations:{},daily:{},monthly:{}};
+ try{const raw=localStorage.getItem(GUEST_USAGE_KEY);if(raw){const parsed=JSON.parse(raw);if(parsed&&typeof parsed==="object")state={operations:parsed.operations??{},daily:parsed.daily??{},monthly:parsed.monthly??{}};}}catch{/* Reset corrupt local guest counters safely. */}
+ const previous=state.operations[operationId];
+ if(previous&&previous.featureCode===featureCode&&JSON.stringify(previous.metrics)===JSON.stringify(metrics))return{allowed:true,tracked:false,plan_code:"free"};
+ const policy=toolQuotaPolicies[featureCode],daily=state.daily[day]??{},monthly=state.monthly[month]??{};
+ for(const metric of metrics){const limits=policy?.metrics[metric.metricCode as keyof typeof policy.metrics];if(!limits)continue;const key=guestUsageKey(featureCode,metric.metricCode);if(limits.daily!==null&&limits.daily!==undefined&&(daily[key]??0)+metric.units>limits.daily)return{allowed:false,tracked:false,reason:"quota_exceeded",daily_limit:limits.daily,daily_used:daily[key]??0,daily_remaining:Math.max(0,limits.daily-(daily[key]??0)),plan_code:"free"};if(limits.monthly!==null&&limits.monthly!==undefined&&(monthly[key]??0)+metric.units>limits.monthly)return{allowed:false,tracked:false,reason:"quota_exceeded",monthly_limit:limits.monthly,monthly_used:monthly[key]??0,monthly_remaining:Math.max(0,limits.monthly-(monthly[key]??0)),plan_code:"free"};}
+ for(const metric of metrics){const key=guestUsageKey(featureCode,metric.metricCode);daily[key]=(daily[key]??0)+metric.units;monthly[key]=(monthly[key]??0)+metric.units;}
+ state.daily[day]=daily;state.monthly[month]=monthly;state.operations[operationId]={featureCode,metrics,day,month};
+ try{localStorage.setItem(GUEST_USAGE_KEY,JSON.stringify(state));}catch{/* Guest export remains available if browser storage is full. */}
+ const first=metrics[0],limits=policy?.metrics[first.metricCode as keyof typeof policy.metrics],key=guestUsageKey(featureCode,first.metricCode);
+ return{allowed:true,tracked:false,plan_code:"free",daily_limit:limits?.daily??null,daily_used:daily[key]??null,daily_remaining:limits?.daily==null?null:Math.max(0,limits.daily-(daily[key]??0)),monthly_limit:limits?.monthly??null,monthly_used:monthly[key]??null,monthly_remaining:limits?.monthly==null?null:Math.max(0,limits.monthly-(monthly[key]??0)};
+}
+
 export function createUsageOperationId():string{return globalThis.crypto.randomUUID();}
 export async function consumeToolUsageBundle(featureCode:string,metrics:UsageMetricRequest[],operationId:string=createUsageOperationId()):Promise<QuotaResult>{
  const supabase=getAppSupabase();if(!supabase)return{allowed:false,reason:"service_unavailable"};

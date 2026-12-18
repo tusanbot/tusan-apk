@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveOutputFile } from "@/lib/tool-history";
 import { backgroundOperations } from "@/lib/background/operations";
-import { ArrowRight, Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, FlipHorizontal, FlipVertical, X, Type, Palette, Sun, Contrast, Moon, Sparkles, Circle  } from "lucide-react";
+import { ArrowRight, Camera, Download, Image as ImageIcon, RotateCcw, Trash2, Upload, Crop, FlipHorizontal, FlipVertical, X, Type, Palette, Sun, Contrast, Moon, Sparkles, Circle  } from "lucide-react";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 
 type ImageItem={id:string;file:File;url:string};
@@ -14,7 +14,7 @@ const filters:Record<string,string>={none:"none",sepia:"sepia(1)",contrast:"cont
 
 export default function ImageManagerWorkspace(){
  const [items,setItems]=useState<ImageItem[]>([]),[selectedId,setSelectedId]=useState(""),[activePanel,setActivePanel]=useState<"crop"|"text"|"filter"|"output"|null>(null),[crop,setCrop]=useState<Rect>({x:4,y:4,w:92,h:92}),[text,setText]=useState(""),[textPos,setTextPos]=useState({x:78,y:88}),[textColor,setTextColor]=useState("#ffffff"),[textSize,setTextSize]=useState(4),[textFont,setTextFont]=useState("sans-serif"),[filter,setFilter]=useState("none"),[rotation,setRotation]=useState(0),[flipH,setFlipH]=useState(false),[flipV,setFlipV]=useState(false),[imageDimensions,setImageDimensions]=useState({w:4,h:3}),[format,setFormat]=useState<"image/jpeg"|"image/png"|"image/webp">("image/webp"),[quality,setQuality]=useState(88),[width,setWidth]=useState(1600),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
- const inputRef=useRef<HTMLInputElement>(null),stageRef=useRef<HTMLDivElement>(null),dragRef=useRef<{kind:"crop"|"text";handle?:string;lastX:number;lastY:number}|null>(null),itemsRef=useRef<ImageItem[]>(items),quotaOperationRef=useRef({signature:"",id:""}),savedOutputKeysRef=useRef(new Set<string>());
+ const inputRef=useRef<HTMLInputElement>(null),cameraInputRef=useRef<HTMLInputElement>(null),stageRef=useRef<HTMLDivElement>(null),dragRef=useRef<{kind:"crop"|"text";handle?:string;lastX:number;lastY:number}|null>(null),itemsRef=useRef<ImageItem[]>(items),quotaOperationRef=useRef({signature:"",id:""}),savedOutputKeysRef=useRef(new Set<string>());
  itemsRef.current=items;const selected=items.find(x=>x.id===selectedId)??items[0]??null;
  useEffect(()=>()=>itemsRef.current.forEach(x=>URL.revokeObjectURL(x.url)),[]);
  const [canUseCustomWatermark,setCanUseCustomWatermark]=useState(false);
@@ -41,10 +41,10 @@ export default function ImageManagerWorkspace(){
  const previewFilter=filters[filter];
  return <main dir="rtl" className="tool-editor-screen">
  <header className="tool-workspace-hero tool-editor-header rounded-3xl bg-[#082337] text-white">
-  <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10"><ArrowRight size={17}/></Link><span className="rounded-xl bg-white/10 p-2"><ImageIcon size={21}/></span><h1 className="text-lg font-black">ویرایش عکس</h1></div><button type="button" onClick={()=>inputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Upload size={15}/>انتخاب تصاویر</button></div>
+  <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10"><ArrowRight size={17}/></Link><span className="rounded-xl bg-white/10 p-2"><ImageIcon size={21}/></span><h1 className="text-lg font-black">ویرایش عکس</h1></div><button type="button" onClick={()=>inputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Upload size={15}/>انتخاب تصاویر</button><button type="button" onClick={()=>cameraInputRef.current?.click()} className="inline-flex min-h-9 items-center gap-2 rounded-xl bg-white/10 px-3 text-xs font-black text-white"><Camera size={15}/>دوربین</button></div>
   <p className="mt-1 text-[11px] text-slate-300">پیش‌نمایش ثابت · کنترل‌های شناور در پنل پایین</p>
  </header>
- <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
+ <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/><input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={e=>{addFiles(e.target.files);e.target.value="";}}/>
  <section className="tool-editor-preview-pane rounded-3xl border border-[var(--border)] bg-[var(--surface)]">
   {!selected ? <button type="button" onClick={()=>inputRef.current?.click()} className="m-auto flex min-h-36 w-full max-w-sm flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] bg-[var(--surface-muted)] p-4"><Upload size={26}/><b className="mt-2">انتخاب تصویر برای ویرایش</b><span className="mt-1 text-xs text-[var(--text-muted)]">JPG · PNG · WebP · حداکثر ۳۰ مگابایت</span></button> : <>
    <div className="flex shrink-0 items-center justify-between gap-2"><b className="min-w-0 truncate text-xs">{selected.file.name}</b><div className="flex items-center gap-2"><span className="text-[10px] text-[var(--text-muted)]">{fa(items.length)} تصویر</span><button type="button" onClick={()=>remove(selected.id)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-red-600"><Trash2 size={13}/>حذف</button></div></div>

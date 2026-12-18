@@ -6,7 +6,7 @@ import { createWorker } from "tesseract.js";
 import { backgroundOperations } from "@/lib/background/operations";
 import { consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import { saveOutputFile } from "@/lib/tool-history";
-import { ArrowRight, FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X  } from "lucide-react";
+import { ArrowRight, FileText, Loader2, Upload, Copy, Download, Trash2, FileType2, Settings2, X, Camera  } from "lucide-react";
 
 const fa=(n:number)=>new Intl.NumberFormat("fa-IR").format(n);
 const MAX_FILE_SIZE=1024*1024*1024;
@@ -43,6 +43,7 @@ export default function OcrWorkspace() {
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [savedLanguage,setSavedLanguage]=useState<"fas+eng"|"eng">("fas+eng");
   const activeOperationId=useRef("");
+  const cameraInputRef=useRef<HTMLInputElement>(null);
   const foregroundQuotaOperation=useRef({signature:"",id:""});
   const OCR_OPERATION_KEY="tusan-active-ocr-operation";
 
@@ -144,9 +145,9 @@ export default function OcrWorkspace() {
       setError(native?"حجم فایل نباید بیشتر از یک گیگابایت باشد.":"در نسخه وب حجم فایل نباید بیشتر از ۲۵ مگابایت باشد.");return;
     }
     if(!isPdf&&!isSupportedImage(file)){setError("فقط تصویرهای JPG، PNG، WEBP و فایل PDF پشتیبانی می‌شوند.");return;}
-    setBusy(true);setProgress(0);setText("");setError("");setQuotaBlocked(false);
+    setBusy(true);setProgress(0);setText("");setError("");setQuotaBlocked(false);setMessage("خروجی در حال تولید است؛ لطفاً تا پایان پردازش منتظر بمانید…");
     if(native){
-      setMessage("در حال انتقال فایل به فضای خصوصی و ثبت عملیات پایدار OCR...");
+      setMessage("خروجی در حال تولید است؛ فایل برای پردازش امن آماده می‌شود…");
       try{
         const staged=await backgroundOperations.stageFile(file);
         const outputName="tusan-ocr-"+Date.now()+".txt";
@@ -162,7 +163,7 @@ export default function OcrWorkspace() {
       return;
     }
 
-    setMessage("در حال آماده‌سازی موتور OCR و مدل زبان؛ دریافت اولیه ممکن است به اینترنت نیاز داشته باشد.");
+    setMessage("خروجی در حال تولید است؛ موتور OCR و مدل زبان در حال آماده‌سازی هستند. دریافت اولیه ممکن است کمی زمان ببرد…");
     let extractedText = "";
     let processedPages = 1;
     let worker: Awaited<ReturnType<typeof createWorker>>|undefined;
@@ -286,6 +287,7 @@ export default function OcrWorkspace() {
         <span className="mt-1 text-xs text-[var(--text-muted)]">JPG، PNG، WEBP و PDF · حداکثر یک گیگابایت در اندروید · PDF تا ۳۰ صفحه</span>
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" className="hidden" disabled={busy} onChange={e=>{const selected=e.target.files?.[0]??null;setFile(selected);setText("");setError("");setMessage("");setProgress(0);e.currentTarget.value="";}}/>
       </label>
+      <div className="mt-2"><button type="button" disabled={busy} onClick={()=>cameraInputRef.current?.click()} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--primary)] px-4 text-sm font-bold text-[var(--primary)]"><Camera size={17}/>عکس‌برداری با دوربین</button><input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" disabled={busy} onChange={e=>{const selected=e.target.files?.[0]??null;if(selected){setFile(selected);setText("");setError("");setMessage("تصویر دوربین آماده پردازش است.");setProgress(0);}e.currentTarget.value="";}}/></div>
       {file&&<div className="ocr-source-card mt-4 flex items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3">
         {previewUrl?<img src={previewUrl} alt="پیش‌نمایش فایل ورودی OCR" className="h-20 w-20 shrink-0 rounded-xl bg-white object-contain"/>:<div className="grid h-20 w-20 shrink-0 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><FileText size={30}/><span className="text-[10px] font-black">PDF</span></div>}
         <div className="min-w-0 flex-1"><strong className="block truncate text-sm">{file.name}</strong><p className="mt-1 text-xs text-[var(--text-muted)]">{isPdfFile(file)?"سند چندصفحه‌ای PDF":"تصویر ورودی"} · {fa(Math.max(1,Math.round(file.size/1024)))} کیلوبایت</p><p className="mt-1 text-[11px] font-bold text-[var(--success)]">فایل روی همین دستگاه پردازش می‌شود</p></div>

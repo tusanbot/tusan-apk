@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
 import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
-import { ArrowRight, Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText  } from "lucide-react";
+import { ArrowRight, Download, Plus, Printer, Trash2, X, SlidersHorizontal, FileText, Save  } from "lucide-react";
 import { saveOutputFile } from "@/lib/tool-history";
 import { ElectionPosterWorkspace, StudyPlannerWorkspace } from "@/components/tools/CreativePlanningWorkspaces";
 
@@ -68,6 +68,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   const resumeDocxOperationId = useRef({signature:"",id:""});
   const usageActionInFlight = useRef(new Set<string>());
   async function download(name: string, value: string, type = "text/plain") {
+    setNotice("خروجی در حال تولید و ذخیره‌سازی است…");
     try {
       const saved = await saveOutputFile({ toolId: tool.id, toolTitle: tool.title, fileName: name, blob: new Blob([value], { type: type + ";charset=utf-8" }), openAfterSave: true });
       setNotice(saved.message + " مسیر ذخیره‌سازی: " + saved.location);
@@ -172,6 +173,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   async function printInvoice() {
     if (!validateInvoice() || usageActionInFlight.current.has("invoice-print")) return;
     usageActionInFlight.current.add("invoice-print");
+    setNotice("خروجی PDF فاکتور در حال تولید است…");
     try {
       const [branding, watermark] = await Promise.all([
         checkToolFeatureAccess("invoice.branding").catch(() => ({ allowed: false })),
@@ -197,6 +199,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   async function exportInvoiceCsv() {
     if (!validateInvoice() || usageActionInFlight.current.has("invoice-csv")) return;
     usageActionInFlight.current.add("invoice-csv");
+    setNotice("خروجی CSV فاکتور در حال تولید است…");
     try {
       const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
       const rows=[["شماره فاکتور",invoiceNo],["تاریخ",invoiceDateJalali],["فروشنده",seller],["خریدار",buyer],["اطلاعات فروشنده",sellerInfo],["اطلاعات خریدار",buyerInfo],[],["شرح کالا یا خدمت","تعداد","قیمت واحد","جمع"],...lines.map(x=>[x.title,x.qty,x.price,Math.max(0,parse(x.qty))*Math.max(0,parse(x.price))]),[],["تخفیف (%)",discount],["مالیات (%)",vat],["مبلغ نهایی",total],["روش پرداخت",payment]];
@@ -732,6 +735,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
   async function exportResumeDocx() {
     if (!validateResume() || usageActionInFlight.current.has("resume-docx")) return;
     usageActionInFlight.current.add("resume-docx");
+    setNotice("خروجی Word رزومه در حال تولید است…");
     try {
       if (!(await canExportSelectedResumeStyle())) return;
       const { Document, Packer, Paragraph, HeadingLevel, ImageRun } = await import("docx");
@@ -1038,7 +1042,7 @@ function CustomToolWorkspaceLegacy({ tool, embedded = false }: { tool: ToolEntry
 
     {(isInvoice || isResume) && <div className="print:hidden fixed right-4 z-[70]" style={{ bottom: "calc(5.5rem + env(safe-area-inset-bottom))" }}>
       <button type="button" onClick={isInvoice ? saveInvoiceAndNext : saveResumeAndNext} aria-label={isInvoice ? (invoiceStep < 3 ? "ذخیره فاکتور و رفتن به بخش بعد" : "ذخیره فاکتور و رفتن به خروجی") : (resumeStep < 3 ? "ذخیره اطلاعات و رفتن به مرحله بعد" : "ذخیره و انتخاب قالب رزومه")} title={isInvoice ? "ذخیره و مرحله بعد" : "ذخیره و مرحله بعد"} className="grid size-14 place-items-center rounded-full bg-[var(--primary)] text-white shadow-2xl ring-4 ring-[var(--surface)]">
-        <Download size={22}/>
+        <Save size={22}/>
       </button>
     </div>}
     {notice&&<p role="status" className="rounded-xl bg-[var(--surface-muted)] p-3 text-sm">{notice}</p>}
