@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import tosanLogo from "../assets/brand/tosan-logo.webp";
 import { usePathname, useRouter } from "next/navigation";
-import App from "@capacitor/app";
+import { App } from "@capacitor/app";
 import { useEffect, useState } from "react";
 import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone, Menu, X } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
