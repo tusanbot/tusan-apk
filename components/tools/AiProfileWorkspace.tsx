@@ -9,6 +9,19 @@ import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePas
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
+const ALLOWED_SIGNUP_EMAIL_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
+  "yahoo.com", "yahoo.co.uk", "icloud.com", "me.com", "mac.com", "proton.me",
+  "protonmail.com", "protonmail.ch", "pm.me", "fastmail.com", "gmx.com", "gmx.de",
+  "zoho.com", "yandex.com", "yandex.ru", "tuta.com", "tutanota.com",
+  "iran.ir", "mail.iran.ir", "post.ir", "mail.post.ir", "chmail.ir", "mailfa.com",
+]);
+
+function isAllowedSignupEmail(email: string) {
+  const parts = email.trim().toLowerCase().split("@");
+  return parts.length === 2 && ALLOWED_SIGNUP_EMAIL_DOMAINS.has(parts[1]);
+}
+
 function getAuthRedirectUrl() {
  if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
   return "ir.tusancn.tools://auth/callback";
@@ -130,7 +143,7 @@ export default function AiProfileWorkspace() {
         if (!error && Array.isArray(result.models)) {
           setFingerprint(result.fingerprint ?? "");
           setModels(result.models);
-          setSelectedModel(result.models.includes("llama-3.3-70b-versatile") ? "llama-3.3-70b-versatile" : result.models[0] ?? "");
+          setSelectedModel(result.models.includes("openai/gpt-oss-120b") ? "openai/gpt-oss-120b" : result.models[0] ?? "");
         }
       });
     return () => { active = false; };
@@ -141,6 +154,7 @@ export default function AiProfileWorkspace() {
     if (!supabase) return;
     const normalizedEmail=email.trim();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
+    if(mode==="signup"&&!isAllowedSignupEmail(normalizedEmail)){setNotice("برای ایجاد حساب، از ایمیل‌های معتبر پشتیبانی‌شده مانند Gmail، Outlook، Yahoo، iCloud، Proton یا سرویس‌های ایرانی چاپار، میل‌فا، ایمیل ملی و پست استفاده کنید.");return;}
     if(mode==="signup"&&password.length<8){setNotice("رمز عبور برای حساب جدید باید حداقل ۸ نویسه باشد.");return;}
     if(mode==="signin"&&password.length<6){setNotice("رمز عبور را کامل وارد کنید.");return;}
     setBusy(true); setNotice("");
@@ -226,7 +240,7 @@ export default function AiProfileWorkspace() {
       if (error || result.error) throw new Error(result.error || error?.message || "ثبت کلید انجام نشد.");
       setFingerprint(result.fingerprint ?? "");
       setModels(result.models ?? []);
-      setSelectedModel(result.models?.[0] ?? "");
+      setSelectedModel(result.models?.includes("openai/gpt-oss-120b") ? "openai/gpt-oss-120b" : result.models?.[0] ?? "");
       setApiKey("");
       setNotice("کلید Groq اعتبارسنجی و به‌صورت رمزگذاری‌شده ذخیره شد.");
     } catch (error) {
@@ -365,6 +379,7 @@ export default function AiProfileWorkspace() {
       <ProfilePanel title="Ditfa · تبدیل متن به گفتار فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · تبدیل متن به گفتار فارسی</h2>
         <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید API درگاه Ditfa را برای تولید فایل صوتی از متن فارسی وارد کنید. اتصال با API واقعی اعتبارسنجی و سپس با AES-GCM در سرور ذخیره می‌شود. کلید باید با sk-dp- شروع شود؛ نیازی به Region نیست.</p>
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6"><strong>روش دریافت کلید Ditfa</strong><ol className="mt-1 list-decimal space-y-1 pr-5"><li>در <a href="https://platform.ditfa.com" target="_blank" rel="noreferrer" className="font-bold text-[var(--primary)] underline">کنسول Ditfa Platform</a> حساب بسازید یا وارد شوید.</li><li>در بخش API Keys کلید جدید بسازید و سقف هزینه و مدل‌های مجاز را تنظیم کنید.</li><li>کلید با پیشوند <code dir="ltr">sk-dp-</code> فقط هنگام ساخت نمایش داده می‌شود؛ همان لحظه کپی و در اینجا وارد کنید.</li></ol><p className="mt-2">این سرویس از اعتبار پیش‌پرداختی دلاری استفاده می‌کند. <a href="https://ditfa.com/docs/api" target="_blank" rel="noreferrer" className="font-bold underline">راهنمای رسمی API و هزینه‌ها</a></p></div>
         {ditfaFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Ditfa متصل است · شناسه {ditfaFingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Ditfa API Key<input dir="ltr" autoComplete="off" spellCheck={false} type="password" value={ditfaApiKey} onChange={e=>setDitfaApiKey(e.target.value)} placeholder="sk-dp-..." className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
         <button disabled={busy||!ditfaApiKey.trim()} onClick={saveDitfaKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید Ditfa"}</button>
@@ -374,7 +389,8 @@ export default function AiProfileWorkspace() {
 
       <ProfilePanel title="کلید شخصی Groq">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>کلید شخصی Groq</h2>
-        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید فقط برای اعتبارسنجی از دستگاه ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید Groq فقط برای اعتبارسنجی ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. مدل پیش‌فرض ابزارهای متنی openai/gpt-oss-120b است؛ کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6"><strong>روش دریافت کلید Groq</strong><ol className="mt-1 list-decimal space-y-1 pr-5"><li>در <a href="https://console.groq.com" target="_blank" rel="noreferrer" className="font-bold text-[var(--primary)] underline">Groq Console</a> ثبت‌نام و وارد شوید.</li><li>صفحه <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="font-bold text-[var(--primary)] underline">API Keys</a> را باز کنید.</li><li>Create API Key را بزنید، نام کلید را تعیین و مقدار کامل با پیشوند <code dir="ltr">gsk_</code> را همان لحظه کپی کنید؛ بعداً دوباره نمایش داده نمی‌شود.</li><li>کلید را در این بخش وارد و «اعتبارسنجی و ذخیره امن» را انتخاب کنید.</li></ol><a href="https://console.groq.com/docs/quickstart" target="_blank" rel="noreferrer" className="mt-2 inline-block font-bold text-[var(--primary)] underline">راهنمای رسمی Groq API</a></div>
         {fingerprint&&<div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>کلید ثبت‌شده · شناسه {fingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Groq API Key<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input dir="ltr" autoComplete="off" spellCheck={false} type={showKey?"text":"password"} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="gsk_..." className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowKey(!showKey)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش کلید">{showKey?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
         <button disabled={busy||!apiKey.trim()} onClick={saveKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید"}</button>

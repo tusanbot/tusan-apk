@@ -10,6 +10,8 @@ import CustomToolWorkspace from "@/components/tools/CustomToolWorkspace";
 import ImageManagerWorkspace from "@/components/tools/ImageManagerWorkspace";
 import VideoManagerWorkspace from "@/components/tools/VideoManagerWorkspaceClient";
 import CalculatorHubWorkspace from "@/components/tools/CalculatorHubWorkspace";
+import ToolQuotaNotice from "@/components/tools/ToolQuotaNotice";
+import type { ReactNode } from "react";
 import { getToolByPath, visibleToolCatalog } from "@/lib/tool-catalog";
 
 type Props={params:Promise<{slug:string[]}>};
@@ -25,14 +27,16 @@ export default async function ToolPage({params}:Props){
   const {slug}=await params;const tool=getToolByPath("/tools/"+slug.join("/"));
   if(!tool || tool.status === "disabled")return notFound();
   if (tool.href === "/tools/ai-profile") return <AiProfileWorkspace/>;
-  if (tool.id === "calculator-hub") return <CalculatorHubWorkspace/>;
-  if (tool.id === "image-manager") return <ImageManagerWorkspace/>;
-  if (tool.id === "video-manager") return <VideoManagerWorkspace/>;
-  if (["invoice-builder","resume-builder","student-council-poster","weekly-study-plan","cybercafe-form-builder","unit-converter","loan-calculator","average-calculator","age-calculator","qr-code-generator"].includes(tool.id)) return <CustomToolWorkspace tool={tool}/>;
-  if (tool.mode === "ai" && tool.status === "ready") return <AiToolWorkspace tool={tool}/>;
-  if (tool.href === "/tools/ocr") return <OcrWorkspace/>;
-  if (tool.href === "/tools/pdf-to-word") return <PdfToWordWorkspace/>;
-  if (tool.href === "/tools/word-to-pdf") return <WordToPdfWorkspace/>;
-  if (tool.href.startsWith("/tools/pdf-manager")) return <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><PdfToolsWorkspace path={tool.href}/></main>;
-  return notFound();
+  let workspace: ReactNode = null;
+  if (tool.id === "calculator-hub") workspace = <CalculatorHubWorkspace/>;
+  else if (tool.id === "image-manager") workspace = <ImageManagerWorkspace/>;
+  else if (tool.id === "video-manager") workspace = <VideoManagerWorkspace/>;
+  else if (["invoice-builder","resume-builder","student-council-poster","weekly-study-plan","cybercafe-form-builder","unit-converter","loan-calculator","average-calculator","age-calculator","qr-code-generator"].includes(tool.id)) workspace = <CustomToolWorkspace tool={tool}/>;
+  else if (tool.mode === "ai" && tool.status === "ready") workspace = <AiToolWorkspace tool={tool}/>;
+  else if (tool.href === "/tools/ocr") workspace = <OcrWorkspace/>;
+  else if (tool.href === "/tools/pdf-to-word") workspace = <PdfToWordWorkspace/>;
+  else if (tool.href === "/tools/word-to-pdf") workspace = <WordToPdfWorkspace/>;
+  else if (tool.href.startsWith("/tools/pdf-manager")) workspace = <main className="mx-auto min-h-screen max-w-3xl px-4 py-8"><PdfToolsWorkspace path={tool.href}/></main>;
+  if (!workspace) return notFound();
+  return <><ToolQuotaNotice toolId={tool.id}/>{workspace}</>;
 }

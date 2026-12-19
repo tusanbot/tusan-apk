@@ -112,8 +112,11 @@ begin
       set plan_code = 'free',
           status = 'expired',
           current_period_end = p_valid_until,
-          payment_provider = null,
-          provider_subscription_id = null,
+          -- Retain the provider/token binding after local expiry. Bazaar can
+          -- renew the same purchase token later; refresh/restore must be able to
+          -- reconcile that renewal and reactivate the entitlement.
+          payment_provider = 'bazaar',
+          provider_subscription_id = p_purchase_token,
           metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
             'last_bazaar_valid_until', p_valid_until,
             'last_bazaar_auto_renewing', p_auto_renewing,
@@ -143,7 +146,8 @@ begin
     v_event_type := 'subscription_renewal_verified';
 
     update public.app_subscriptions
-    set status = 'active',
+    set plan_code = 'plus',
+        status = 'active',
         current_period_end = p_valid_until,
         metadata = coalesce(metadata, '{}'::jsonb) || pg_catalog.jsonb_build_object(
           'last_order_id', p_order_id,

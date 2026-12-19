@@ -5,6 +5,9 @@ import android.graphics.Color;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.TypefaceSpan;
+import android.text.style.StyleSpan;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.media.MediaMetadataRetriever;
 import android.os.Looper;
@@ -90,6 +93,8 @@ public class TosanVideoEditWorker extends Worker {
             boolean mute = getInputData().getBoolean("mute", false);
             String watermark = getInputData().getString("watermark");
             String watermarkColor = getInputData().getString("watermarkColor");
+            String watermarkFont = getInputData().getString("watermarkFont");
+            if (watermarkFont == null) watermarkFont = "sans-serif";
             float watermarkX = clamp(getInputData().getFloat("watermarkX", 0.78f), 0f, 1f);
             float watermarkY = clamp(getInputData().getFloat("watermarkY", 0.88f), 0f, 1f);
             float watermarkScale = clamp(getInputData().getFloat("watermarkScale", 0.5f), 0.15f, 1f);
@@ -137,6 +142,8 @@ public class TosanVideoEditWorker extends Worker {
                 try { if (watermarkColor != null) color = Color.parseColor(watermarkColor); }
                 catch (IllegalArgumentException ignored) {}
                 styled.setSpan(new ForegroundColorSpan(color), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styled.setSpan(new TypefaceSpan(watermarkFont), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                styled.setSpan(new StyleSpan(Typeface.BOLD), 0, styled.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
                 StaticOverlaySettings settings = new StaticOverlaySettings.Builder()
                     .setBackgroundFrameAnchor(watermarkX * 2f - 1f, 1f - watermarkY * 2f)
                     .setOverlayFrameAnchor(0f, 0f)
@@ -168,9 +175,26 @@ public class TosanVideoEditWorker extends Worker {
             });
 
             ProgressHolder holder = new ProgressHolder();
+            boolean cancellationRequested = false;
             while (!finished.await(500, TimeUnit.MILLISECONDS)) {
                 if (isStopped()) {
-                    main.post(() -> { if (transformerRef[0] != null) transformerRef[0].cancel(); });
+                    cancellationRequested = true;
+                    // Cancel on the main thread, then wait for Media3's listener before
+                    // touching the output file. Otherwise the encoder may keep writing
+                    // to a partial file after the Worker has already returned.
+                    main.post(() -> {
+                        Transformer active = transformerRef[0];
+                        try {
+                            if (active != null) active.cancel();
+                        } catch (RuntimeException cancelError) {
+                            failure.compareAndSet(null, cancelError);
+                        } finally {
+                            // Transformer.cancel() is synchronous: Media3 blocks until its
+                            // internal export operation has released codecs, muxer and loaders.
+                            // A cancelled export intentionally does not dispatch onCompleted/onError.
+                            finished.countDown();
+                        }
+                    });
                     break;
                 }
                 main.post(() -> {
@@ -182,7 +206,22 @@ public class TosanVideoEditWorker extends Worker {
                     } catch (RuntimeException ignored) {}
                 });
             }
-            if (isStopped()) return fail("عملیات ویرایش ویدیو لغو شد.", id, sourcePath, partial);
+            if (cancellationRequested || isStopped()) {
+                // Do not return while Media3 may still be reading the staged source or
+                // writing the partial output. WorkManager can interrupt a Worker during
+                // cancellation, so absorb interrupts until the Transformer listener
+                // confirms that its encoder has actually stopped.
+                boolean interrupted = false;
+                while (finished.getCount() > 0) {
+                    try {
+                        finished.await(1, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                        interrupted = true;
+                    }
+                }
+                if (interrupted) Thread.currentThread().interrupt();
+                return fail("عملیات ویرایش ویدیو لغو شد.", id, sourcePath, partial);
+            }
             if (failure.get() != null) {
                 String detail = failure.get().getMessage();
                 return fail("پردازش ویدیو ناموفق بود: " + (detail == null ? "قالب یا کدک ورودی پشتیبانی نمی‌شود." : detail), id, sourcePath, partial);
@@ -201,7 +240,30 @@ public class TosanVideoEditWorker extends Worker {
                 .putString("outputName", outputName).putString("operationType", "ویرایش ویدیو")
                 .putInt("processedMinutes", Math.max(1, (int)Math.ceil((endMs - startMs) / 60000.0))).build());
         } catch (InterruptedException error) {
-            Thread.currentThread().interrupt();
+            // An interrupt can arrive while the encoder is still active, before the
+            // loop observes isStopped(). Request cancellation and wait for Media3's
+            // terminal callback before fail() releases the staged input and partial.
+            main.post(() -> {
+                Transformer active = transformerRef[0];
+                try {
+                    if (active != null) active.cancel();
+                } catch (RuntimeException cancelError) {
+                    failure.compareAndSet(null, cancelError);
+                } finally {
+                    // cancel() returns only after Media3's internal resources are released.
+                    // Cancellation does not trigger the export completion/error listener.
+                    finished.countDown();
+                }
+            });
+            boolean interrupted = true;
+            while (finished.getCount() > 0) {
+                try {
+                    finished.await(1, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) Thread.currentThread().interrupt();
             return fail("عملیات ویرایش ویدیو متوقف شد.", id, sourcePath, partial);
         } catch (Exception error) {
             return fail("اجرای موتور ویرایش ویدیو با خطا مواجه شد.", id, sourcePath, partial);
@@ -209,10 +271,14 @@ public class TosanVideoEditWorker extends Worker {
     }
 
     private Result fail(String message, String id, String sourcePath, File partial) {
-        if (partial != null && partial.exists()) partial.delete();
+        return fail(message, id, sourcePath, partial, true);
+    }
+
+    private Result fail(String message, String id, String sourcePath, File partial, boolean cleanupPartialFile) {
+        if (cleanupPartialFile && partial != null && partial.exists()) partial.delete();
         TosanOperationStore.save(getApplicationContext(), id, isStopped() ? "CANCELLED" : "FAILED",
             0, message, null, null, "ویرایش ویدیو");
-        TosanOperationStore.cleanupPartial(getApplicationContext(), id);
+        if (cleanupPartialFile) TosanOperationStore.cleanupPartial(getApplicationContext(), id);
         TosanOperationStore.deleteStagedInput(getApplicationContext(), sourcePath);
         return Result.failure(new Data.Builder().putString("error", message).build());
     }

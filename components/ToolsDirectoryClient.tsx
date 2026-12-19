@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search, ArrowUpLeft, Wifi, WifiOff, Sparkles, Calculator, Files, Image as ImageIcon, FileText, X, Clock3, CheckCircle2, SlidersHorizontal } from "lucide-react";
+import { Search, ArrowUpLeft, Wifi, WifiOff, Sparkles, Calculator, Files, Image as ImageIcon, FileText, X, Clock3, CheckCircle2, SlidersHorizontal, Pin, PinOff } from "lucide-react";
+import { savePinnedToolIds } from "@/lib/pinned-tools";
 import { visibleToolCatalog as toolCatalog } from "@/lib/tool-catalog";
 import { ToolIcon } from "@/components/ToolIcon";
 
@@ -20,6 +21,10 @@ export default function ToolsDirectoryClient() {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("همه");
   const [availability, setAvailability] = useState<Availability>("all");
+  const [pinnedIds,setPinnedIds]=useState<string[]>([]);
+  const [pinNotice,setPinNotice]=useState("");
+  useEffect(()=>{const read=()=>{try{const raw=localStorage.getItem("tusan-pinned-tools-v1");const ids=raw?JSON.parse(raw):[];setPinnedIds(Array.isArray(ids)?ids.filter((id:string)=>toolCatalog.some(t=>t.id===id&&t.status==="ready")).slice(0,4):[]);}catch{setPinnedIds([])}};read();window.addEventListener("tusan:pinned-tools-changed",read);window.addEventListener("storage",read);return()=>{window.removeEventListener("tusan:pinned-tools-changed",read);window.removeEventListener("storage",read)}},[]);
+  const togglePin=(toolId:string)=>{const exists=pinnedIds.includes(toolId);if(!exists&&pinnedIds.length>=4){setPinNotice("حداکثر ۴ ابزار را می‌توانید در صفحه اصلی سنجاق کنید.");return;}const next=exists?pinnedIds.filter(id=>id!==toolId):[...pinnedIds,toolId];savePinnedToolIds(next);setPinnedIds(next);setPinNotice(exists?"ابزار از صفحه اصلی برداشته شد.":"ابزار به صفحه اصلی سنجاق شد.");};
   const searchRef=useRef<HTMLInputElement>(null);
   const groups = useMemo(() => ["همه", ...new Set(toolCatalog.map(tool => tool.group))], []);
   const counts = useMemo(() => Object.fromEntries(groups.map(name => [
@@ -78,7 +83,7 @@ export default function ToolsDirectoryClient() {
         {availabilityOptions.map(option=><button key={option.id} type="button" className={availability===option.id?"availability-chip selected":"availability-chip"} aria-pressed={availability===option.id} onClick={()=>setAvailability(option.id)}>{option.label}<small>{option.count}</small></button>)}
       </div>
     </section>
-    <div className="directory-heading"><div><span className="section-kicker">کتابخانه ابزارها</span><h2>{group==="همه"?"همه ابزارها":group}</h2></div><span className="result-count">{filtered.length} از {toolCatalog.length} ابزار</span></div>
+    <div className="directory-heading"><div><span className="section-kicker">کتابخانه ابزارها</span><h2>{group==="همه"?"همه ابزارها":group}</h2></div><span className="result-count">{filtered.length} از {toolCatalog.length} ابزار</span></div>{pinNotice&&<p role="status" className="mb-3 rounded-xl bg-[var(--surface-muted)] p-3 text-xs">{pinNotice}</p>}
     {filtered.length ? (group==="همه" ? (
       <div className="tool-group-list">
         {groups.filter(name=>name!=="همه").map(name=>{
@@ -94,7 +99,7 @@ export default function ToolsDirectoryClient() {
               const Icon=groupIcons[tool.group] || Sparkles;
               const family=tool.group==="محاسبات"?"calculation":tool.group==="اسناد و فرم‌ها"?"documents":tool.group==="هوش مصنوعی"?"ai":(tool.mode==="image"||tool.id==="video-manager")?"media":"files";
               const familyLabel=family==="calculation"?"محاسبات":family==="documents"?"اسناد و فرم‌ها":family==="ai"?"هوش مصنوعی":family==="media"?"تصویر و رسانه":"فایل و محتوا";
-              return <Link key={tool.id} href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
+              return <div key={tool.id} className="relative"><Link href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
                 <div className="tool-card-top">
                   <div className="tool-card-identity"><ToolIcon toolId={tool.id} mode={tool.mode}/><span className="tool-family-label"><Icon size={12}/>{familyLabel}</span></div>
                   
@@ -102,7 +107,7 @@ export default function ToolsDirectoryClient() {
                 <h3>{tool.title}</h3><p>{tool.description}</p>
                 <div className="tool-card-bottom"><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
                 {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
-              </Link>;
+              </Link><button type="button" onClick={()=>togglePin(tool.id)} aria-label={pinnedIds.includes(tool.id)?"برداشتن سنجاق "+tool.title:"سنجاق کردن "+tool.title} title={pinnedIds.includes(tool.id)?"برداشتن از صفحه اصلی":"سنجاق در صفحه اصلی"} className="absolute left-3 top-3 z-10 grid size-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--primary)] shadow-sm">{pinnedIds.includes(tool.id)?<PinOff size={16}/>:<Pin size={16}/>}</button></div>;
             })}</div>
           </section>;
         })}
@@ -111,12 +116,12 @@ export default function ToolsDirectoryClient() {
       const Icon=groupIcons[tool.group] || Sparkles;
       const family=tool.group==="محاسبات"?"calculation":tool.group==="اسناد و فرم‌ها"?"documents":tool.group==="هوش مصنوعی"?"ai":(tool.mode==="image"||tool.id==="video-manager")?"media":"files";
       const familyLabel=family==="calculation"?"محاسبات":family==="documents"?"اسناد و فرم‌ها":family==="ai"?"هوش مصنوعی":family==="media"?"تصویر و رسانه":"فایل و محتوا";
-      return <Link key={tool.id} href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
+      return <div key={tool.id} className="relative"><Link href={tool.href} data-family={family} className={`tool-card tool-family-${family} tool-card-${tool.mode}${tool.status==="disabled"?" disabled":""}`} aria-label={`${tool.title}، ${tool.online?"آنلاین":"آفلاین"}${tool.status==="disabled"?"، به‌زودی":""}`}>
         <div className="tool-card-top"><div className="tool-card-identity"><ToolIcon toolId={tool.id} mode={tool.mode}/><span className="tool-family-label"><Icon size={12}/>{familyLabel}</span></div></div>
         <h3>{tool.title}</h3><p>{tool.description}</p>
         <div className="tool-card-bottom"><span className={tool.online?"tool-mode online":"tool-mode offline"}>{tool.online?<Wifi size={12}/>:<WifiOff size={12}/>} {tool.online?"آنلاین":"آفلاین"}</span><span className="tool-open">{tool.status==="disabled"?"جزئیات":"باز کردن"} <ArrowUpLeft size={16}/></span></div>
         {tool.status==="disabled" && <span className="disabled-label"><Clock3 size={12}/> به‌زودی</span>}
-      </Link>;
+      </Link><button type="button" onClick={()=>togglePin(tool.id)} aria-label={pinnedIds.includes(tool.id)?"برداشتن سنجاق "+tool.title:"سنجاق کردن "+tool.title} title={pinnedIds.includes(tool.id)?"برداشتن از صفحه اصلی":"سنجاق در صفحه اصلی"} className="absolute left-3 top-3 z-10 grid size-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--primary)] shadow-sm">{pinnedIds.includes(tool.id)?<PinOff size={16}/>:<Pin size={16}/>}</button></div>;
     })}</div>) : <div className="empty-search"><Search size={28}/><strong>ابزاری با این فیلترها پیدا نشد</strong><span>عبارت جست‌وجو یا وضعیت انتخاب‌شده را تغییر بده.</span><button onClick={resetFilters}>نمایش همه ابزارها</button></div>}
   </main>;
 }

@@ -12,6 +12,7 @@ import androidx.work.WorkerParameters;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,22 @@ import java.util.zip.ZipOutputStream;
 public class TosanPdfToWordWorker extends Worker {
     private static final long MAX_INPUT = 1024L * 1024 * 1024;
     private static final long MAX_OUTPUT = 100L * 1024 * 1024;
+    private static final long MAX_EXTRACTED_TEXT_BYTES = 8L * 1024 * 1024;
+    private static final class BoundedTextWriter extends Writer {
+        private final StringBuilder content = new StringBuilder();
+        private final int maxChars;
+        BoundedTextWriter(int maxChars) { this.maxChars = maxChars; }
+        @Override public void write(char[] buffer, int offset, int length) throws IOException {
+            if (length < 0 || length > maxChars - content.length())
+                throw new IOException("Extracted PDF text exceeds the supported limit");
+            content.append(buffer, offset, length);
+        }
+        @Override public void flush() {}
+        @Override public void close() {}
+        int length() { return content.length(); }
+        @Override public String toString() { return content.toString(); }
+    }
+
     public TosanPdfToWordWorker(@NonNull Context context, @NonNull WorkerParameters params) { super(context, params); }
 
     @NonNull @Override public Result doWork() {
@@ -29,7 +46,7 @@ public class TosanPdfToWordWorker extends Worker {
         String outputName = getInputData().getString("outputName");
         String operationId = getInputData().getString("operationId");
         String font = getInputData().getString("font");
-        if (font == null) font = "Tahoma";
+        if (font == null) font = "";
         boolean pageBreaks = getInputData().getBoolean("pageBreaks", true);
         boolean preserveTables = getInputData().getBoolean("preserveTables", false);
         File partial = null;
@@ -37,8 +54,11 @@ public class TosanPdfToWordWorker extends Worker {
             TosanForeground.start(this, getApplicationContext(), operationId, "تبدیل PDF به Word");
             if (sourcePath == null || outputName == null || operationId == null ||
                 !outputName.matches("[A-Za-z0-9._-]{1,120}") ||
-                !("Tahoma".equals(font) || "Arial".equals(font) || "B Nazanin".equals(font) ||
-                  "B Titr".equals(font) || "B Mitra".equals(font) || "IRANSans".equals(font))) {
+                !(font.isEmpty() || "Tahoma".equals(font) || "Arial".equals(font) || "B Nazanin".equals(font) ||
+                  "B Titr".equals(font) || "B Mitra".equals(font) || "IRANSans".equals(font) ||
+                  "Vazirmatn".equals(font) || "Markazi Text".equals(font) || "Estedad".equals(font) ||
+                  "Sahel".equals(font) || "Shabnam".equals(font) || "Samim".equals(font) ||
+                  "Parastoo".equals(font) || "Gandom".equals(font) || "Lalezar".equals(font) || "Tanha".equals(font))) {
                 return failure("تنظیمات تبدیل PDF به Word معتبر نیست.");
             }
             File root = getApplicationContext().getFilesDir().getCanonicalFile();
@@ -57,6 +77,7 @@ public class TosanPdfToWordWorker extends Worker {
             partial = new File(outputDir, "." + operationId + ".partial.docx");
             PDFBoxResourceLoader.init(getApplicationContext());
             List<String> pages = new ArrayList<>();
+            long extractedTextBytes = 0;
             try (PDDocument pdf = PDDocument.load(source, MemoryUsageSetting.setupTempFileOnly())) {
                 int count = pdf.getNumberOfPages();
                 if (count < 1 || count > 300) return failure("تعداد صفحات PDF باید بین ۱ تا ۳۰۰ صفحه باشد.");
@@ -65,10 +86,22 @@ public class TosanPdfToWordWorker extends Worker {
                 stripper.setLineSeparator("\n");
                 stripper.setWordSeparator(" ");
                 stripper.setShouldSeparateByBeads(false);
+                long extractedTextChars = 0;
                 for (int page = 1; page <= count; page++) {
                     if (isStopped()) return failure("عملیات لغو شد.");
                     stripper.setStartPage(page); stripper.setEndPage(page);
-                    String text = normalize(stripper.getText(pdf));
+                    long remainingChars = MAX_EXTRACTED_TEXT_BYTES - extractedTextChars;
+                    if (remainingChars <= 0) {
+                        return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
+                    }
+                    BoundedTextWriter pageWriter = new BoundedTextWriter((int) remainingChars);
+                    stripper.writeText(pdf, pageWriter);
+                    extractedTextChars += pageWriter.length();
+                    String text = normalize(pageWriter.toString());
+                    extractedTextBytes += text.getBytes(StandardCharsets.UTF_8).length;
+                    if (extractedTextBytes > MAX_EXTRACTED_TEXT_BYTES) {
+                        return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
+                    }
                     pages.add(text);
                     setProgressAsync(new Data.Builder().putInt("progress", Math.min(95, page * 95 / count)).build());
                 }
@@ -93,15 +126,20 @@ public class TosanPdfToWordWorker extends Worker {
         } catch (Exception error) {
             if (partial != null) partial.delete();
             if (isStopped()) return failure("عملیات لغو شد.");
+            if (error.getMessage() != null && error.getMessage().contains("Extracted PDF text exceeds"))
+                return failure("حجم متن استخراج‌شده از سقف ۸ مگابایت بیشتر است؛ فایل را به چند بخش کوچک‌تر تقسیم کنید.");
             return failure("خواندن PDF یا ساخت سند Word ناموفق بود؛ فایل ممکن است خراب، رمزگذاری‌شده یا فاقد متن قابل استخراج باشد.");
         }
     }
 
     private static String normalize(String text) {
         if (text == null) return "";
+        // Preserve horizontal spacing: the optional table heuristic below relies on
+        // repeated spaces or tab separators to distinguish columns. Collapsing them
+        // here silently disabled table reconstruction before writeDocx could inspect it.
         return text.replace("\r\n", "\n").replace('\r', '\n')
             .replace('\u064a', '\u06cc').replace('\u0643', '\u06a9')
-            .replaceAll("[\\t\\u00a0]+", " ").replaceAll("(?m)[ ]{2,}", " ").trim();
+            .replace('\u00a0', ' ').trim();
     }
 
     private void writeDocx(File target, List<String> pages, String font, boolean pageBreaks, boolean tables) throws Exception {
@@ -119,11 +157,13 @@ public class TosanPdfToWordWorker extends Worker {
                 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
                 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>" +
                 "</Relationships>");
+            String defaultFont = font.isEmpty() ? "" : "<w:rFonts w:ascii=\"" + xml(font) +
+                "\" w:hAnsi=\"" + xml(font) + "\" w:cs=\"" + xml(font) + "\"/>";
             entry(zip, "word/styles.xml",
                 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
                 "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
-                "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"" + xml(font) +
-                "\" w:hAnsi=\"" + xml(font) + "\" w:cs=\"" + xml(font) + "\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>" +
+                "<w:docDefaults><w:rPrDefault><w:rPr>" + defaultFont +
+                "<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/></w:rPr></w:rPrDefault></w:docDefaults>" +
                 "</w:styles>");
             StringBuilder body = new StringBuilder();
             for (int p = 0; p < pages.size(); p++) {
@@ -157,8 +197,8 @@ public class TosanPdfToWordWorker extends Worker {
             (heading ? "180" : "100") + "\"/></w:pPr>" + run(text,font,heading) + "</w:p>";
     }
     private String run(String text, String font, boolean bold) {
-        return "<w:r><w:rPr><w:rFonts w:ascii=\"" + xml(font) + "\" w:hAnsi=\"" + xml(font) +
-            "\" w:cs=\"" + xml(font) + "\"/><w:rtl/><w:sz w:val=\"" + (bold ? "28" : "22") +
+        String fontTag = font == null || font.isEmpty() ? "" : "<w:rFonts w:ascii=\"" + xml(font) + "\" w:hAnsi=\"" + xml(font) + "\" w:cs=\"" + xml(font) + "\"/>";
+        return "<w:r><w:rPr>" + fontTag + "<w:rtl/><w:sz w:val=\"" + (bold ? "28" : "22") +
             "\"/><w:szCs w:val=\"" + (bold ? "28" : "22") + "\"/>" + (bold ? "<w:b/><w:bCs/>" : "") +
             "</w:rPr><w:t xml:space=\"preserve\">" + xml(text) + "</w:t></w:r>";
     }

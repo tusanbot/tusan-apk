@@ -2,18 +2,18 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "ir.tusancn.tools",
-  appName: "ابزارهای توسن",
+  appName: "توسن | ابزارهای کاربردی و هوش مصنوعی",
   // Next.js static export. No remote server URL: the app ships with its web UI.
   webDir: "out",
   plugins: {
     SplashScreen: {
       launchShowDuration: 1200,
-      backgroundColor: "#071b2b",
+      backgroundColor: "#F4FAF8",
       showSpinner: false
     },
     StatusBar: {
       style: "DARK",
-      backgroundColor: "#071b2b"
+      backgroundColor: "#F4FAF8"
     }
   },
   android: {
