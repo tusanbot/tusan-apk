@@ -197,23 +197,27 @@ if (!manifest.includes("androidx.work.impl.foreground.SystemForegroundService"))
   manifest = manifest.replace("    </application>", foregroundService + "\n    </application>");
 }
 
-// Secure-storage data is encrypted with an Android Keystore key. The key is
-// device-bound and is not backed up, so exclude only the plugin's cap_sec.xml
-// preferences file while preserving backup/restore for the rest of the app.
+// Keep app backup/restore for ordinary user data, but never back up credentials.
+// The secure-storage plugin uses cap_sec.xml and Android Keystore-bound keys;
+// Supabase persists its auth session in the WebView origin storage under app_webview.
+// Exclude both credential stores from cloud backup and device-to-device transfer.
 const resourcesXml = path.join(androidRoot, "app/src/main/res/xml");
 await mkdir(resourcesXml, { recursive: true });
 await writeFile(path.join(resourcesXml, "backup_rules.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
     <exclude domain="sharedpref" path="cap_sec.xml" />
+    <exclude domain="root" path="app_webview/" />
 </full-backup-content>
 `);
 await writeFile(path.join(resourcesXml, "data_extraction_rules.xml"), `<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="cap_sec.xml" />
+        <exclude domain="root" path="app_webview/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="cap_sec.xml" />
+        <exclude domain="root" path="app_webview/" />
     </device-transfer>
 </data-extraction-rules>
 `);
@@ -235,4 +239,4 @@ setApplicationAttribute("android:fullBackupContent", "@xml/backup_rules");
 setApplicationAttribute("android:dataExtractionRules", "@xml/data_extraction_rules");
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager and Cafe Bazaar billing bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");
+console.log("Installed Tosan WorkManager and Cafe Bazaar billing bridges, registered native plugins, configured auth callbacks, and excluded secure-storage credentials and WebView authentication data from backups.");
