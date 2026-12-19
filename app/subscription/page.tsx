@@ -12,7 +12,6 @@ type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: 
 
 const durationLabels: Record<number, string> = { 1: "یک‌ماهه", 3: "سه‌ماهه", 6: "شش‌ماهه", 12: "یک‌ساله" };
 const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "حدود ۵٫۴٪ تخفیف نسبت به پرداخت ماهانه", 6: "حدود ۹٫۹٪ تخفیف نسبت به پرداخت ماهانه", 12: "دو ماه رایگان؛ اقتصادی‌ترین انتخاب" };
-const suggestedPrices: Record<number, number> = { 1: 1000000, 3: 2840000, 6: 5410000, 12: 10000000 };
 
 function formatPrice(amount: number | null, currency: string) {
   if (amount === null) return "قیمت به‌زودی اعلام می‌شود";
@@ -200,6 +199,10 @@ export default function SubscriptionPage() {
   }
 
   const activePlus = entitlements?.plan_code === "plus";
+  const checkoutReady = [1, 3, 6, 12].every(months => {
+    const period = periods.find(item => item.duration_months === months);
+    return Boolean(period?.checkout_enabled && period.price_amount !== null);
+  });
   const endDate = entitlements?.subscription?.current_period_end
     ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "long" }).format(new Date(entitlements.subscription.current_period_end))
     : null;
@@ -234,7 +237,7 @@ export default function SubscriptionPage() {
     </section>
 
     <section className="subscription-plans">
-      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>قیمت‌گذاری پیشنهادی؛ خرید پس از راه‌اندازی درگاه</small></div>
+      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>{loading ? "در حال دریافت قیمت‌ها…" : checkoutReady ? "قیمت‌ها و خرید فعال هستند" : "قیمت‌ها ثبت شده‌اند؛ خرید هنوز فعال نشده است"}</small></div>
       <div className="subscription-plan-grid">
         <article className="subscription-plan-card free-plan">
           <div className="subscription-plan-top"><span className="subscription-plan-symbol"><ShieldCheck size={22}/></span><span className="subscription-plan-tag">شروع رایگان</span></div>
@@ -258,7 +261,7 @@ export default function SubscriptionPage() {
             <li><Check size={16}/> محدودیت بیشتر یا حذف محدودیت ابزارهای منتخب</li>
             <li><Check size={16}/> انتخاب دوره یک، سه، شش یا دوازده‌ماهه</li>
           </ul>
-          {activePlus ? <span className="subscription-plan-current"><Check size={15}/> اشتراک فعال شما</span> : <span className="subscription-coming-soon">خرید آنلاین به‌زودی فعال می‌شود</span>}
+          {activePlus ? <span className="subscription-plan-current"><Check size={15}/> اشتراک فعال شما</span> : <span className="subscription-coming-soon">خرید اندروید از کافه‌بازار و خرید وب از زرین‌پال انجام می‌شود؛ فعال‌سازی هنوز کامل نشده است.</span>}
         </article>
       </div>
     </section>
@@ -268,24 +271,27 @@ export default function SubscriptionPage() {
       <div className="subscription-period-grid">
         {[1,3,6,12].map(months => {
           const period = periods.find(item => item.duration_months === months);
-          const price = period?.price_amount ?? suggestedPrices[months];
-          const monthlyEquivalent = price / months;
-          const discount = months === 1 ? 0 : Math.round((1 - price / (suggestedPrices[1] * months)) * 1000) / 10;
+          const price = period?.price_amount ?? null;
+          const monthlyEquivalent = price === null ? null : price / months;
+          const baseMonthlyPrice = periods.find(item => item.duration_months === 1)?.price_amount ?? null;
+          const discount = months === 1 || price === null || baseMonthlyPrice === null
+            ? 0
+            : Math.round((1 - price / (baseMonthlyPrice * months)) * 1000) / 10;
           return <article className={months === 12 ? "subscription-period-card highlighted" : "subscription-period-card"} key={months}>
             {months === 12 && <span className="subscription-period-ribbon">دوره سالانه</span>}
             <strong>{durationLabels[months]}</strong>
             <small>{durationDescriptions[months]}</small>
             <b>{formatPrice(price, period?.currency ?? "IRR")}</b>
-            <small className="block">ماهانه {formatPrice(monthlyEquivalent, "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</small>
+            <small className="block">{monthlyEquivalent === null ? "قیمت دوره در پایگاه داده ثبت نشده است" : <>ماهانه {formatPrice(monthlyEquivalent, period?.currency ?? "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</>}</small>
             <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus || checkoutBusy!==0} onClick={()=>void startCheckout(months)}>
-              {activePlus ? "اشتراک فعال است" : checkoutBusy===months ? "در حال اتصال به درگاه…" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
+              {activePlus ? "اشتراک فعال است" : checkoutBusy===months ? "در حال اتصال به درگاه…" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "فعلاً غیرفعال"}
             </button>
           </article>;
         })}
       </div>
       {paymentNotice && <p className="subscription-error" role="status">{paymentNotice}</p>}
       {error && <p className="subscription-error" role="status">{error}</p>}
-      <p className="subscription-note">قیمت‌ها به تومان نمایش داده شده‌اند. قیمت سالانه دقیقاً ۱۰ برابر ماهانه است (معادل ۲ ماه رایگان). قیمت‌های پیشنهادی تا زمان ثبت نهایی در پایگاه داده و فعال‌سازی امن درگاه، قابل بازبینی‌اند. خرید آنلاین فعلاً غیرفعال است و هیچ مبلغی دریافت نمی‌شود.</p>
+      <p className="subscription-note">قیمت‌ها به تومان و بر اساس مقادیر ثبت‌شده در پایگاه داده نمایش داده می‌شوند؛ در صورت نبود قیمت معتبر، مبلغی حدس زده نمی‌شود. خرید در نسخه اندروید از طریق کافه‌بازار و در نسخه وب از طریق زرین‌پال انجام می‌شود. تا تکمیل تنظیمات و آزمون نهایی، دکمه‌های خرید غیرفعال‌اند و هیچ مبلغی دریافت نمی‌شود.</p>
     </section>
 
     <section className="subscription-policy">
