@@ -191,7 +191,7 @@ export default function AiProfileWorkspace() {
   async function submitAuth() {
     const supabase = getAppSupabase();
     if (!supabase) return;
-    const normalizedEmail=email.trim();
+    const normalizedEmail=email.trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
     if(mode==="signup"&&!isAllowedSignupEmail(normalizedEmail)){setNotice("برای ایجاد حساب، از ایمیل‌های معتبر پشتیبانی‌شده مانند Gmail، Outlook، Yahoo، iCloud، Proton یا سرویس‌های ایرانی چاپار، میل‌فا، ایمیل ملی و پست استفاده کنید.");return;}
     if(mode==="signup"&&password.length<8){setNotice("رمز عبور برای حساب جدید باید حداقل ۸ نویسه باشد.");return;}
@@ -428,6 +428,7 @@ export default function AiProfileWorkspace() {
       {mode==="signup"&&<label className="mb-3 block text-sm font-bold">نام نمایشی<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>}
       <label className="mb-3 block text-sm font-bold">ایمیل<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
+      {mode==="signup"&&<p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">رمز عبور باید حداقل ۸ نویسه داشته باشد. ثبت‌نام با ایمیل‌های معتبر و پشتیبانی‌شده انجام می‌شود.</p>}
       <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب":"ورود به حساب"}</button>
       {pendingConfirmation&&<button type="button" disabled={busy||!email.trim()} onClick={resendConfirmation} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold">ارسال مجدد لینک تأیید ایمیل</button>}
       {mode==="signin"&&<button type="button" disabled={busy||!email.trim()} onClick={requestPasswordReset} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold text-[var(--primary)]">فراموشی رمز عبور</button>}
