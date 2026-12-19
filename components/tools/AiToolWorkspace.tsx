@@ -6,12 +6,18 @@ import { ArrowRight, Bot, Copy, Download, FileAudio, LoaderCircle, Mic, Play, Sp
 import type { ToolEntry } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
 import { VoiceRecorder } from "capacitor-voice-recorder";
+import { Capacitor } from "@capacitor/core";
 import { saveOutputFile } from "@/lib/tool-history";
 
 type Result = { error?: string; models?: string[]; content?: string; text?: string; audioBase64?: string; contentType?: string; model?: string; groq?: { configured?: boolean }; ditfaSpeech?: { configured?: boolean }; };
 
 function normalizePersianSpeechText(value: string) {
   return value.normalize("NFC").replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\u00a0\u2009\u202f]/g, " ").replace(/[ \t]+([،؛؟.!:])/g, "$1").replace(/([،؛؟.!:])(?=\S)/g, "$1 ").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+async function gatewayErrorMessage(error: unknown, fallback: string): Promise<string> {
+ if(error&&typeof error==="object"&&"context" in error){const context=(error as {context?:unknown}).context;if(context instanceof Response){try{const payload=await context.clone().json() as Result;if(typeof payload.error==="string"&&payload.error.trim())return payload.error;}catch{/* use SDK fallback */}}}
+ return error instanceof Error?error.message:fallback;
 }
 
 const instructions: Record<string, string> = {
@@ -62,8 +68,14 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const [isRecording, setIsRecording] = useState(false);
   const [nativeRecording, setNativeRecording] = useState(false);
   const [liveMode, setLiveMode] = useState(false);
+  const [liveSessionStarted, setLiveSessionStarted] = useState(false);
+  const [liveProcessing, setLiveProcessing] = useState(false);
+  const [liveStatus, setLiveStatus] = useState("");
   const liveModeRef = useRef(false);
+  const nativeChunkFinishingRef = useRef(false);
+  const nativeStopRequestedRef = useRef(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const nativeLiveModeRef = useRef(false);
   const recorderStreamRef = useRef<MediaStream | null>(null);
   const recorderChunksRef = useRef<Blob[]>([]);
   const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -185,8 +197,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       } else {
         throw new Error("در حال حاضر فایل‌های PDF و TXT پشتیبانی می‌شوند. فایل Word را ابتدا به PDF یا TXT تبدیل کنید.");
       }
-      if (!extracted.trim()) throw new Error("متنی از فایل استخراج نشد؛ ممکن است PDF اسکن‌شده باشد. برای آن از ابزار OCR استفاده کنید.");
-      setInput(extracted.slice(0, 30000));
+      if (!extracted.trim()) throw new Error("متنی از فایل استخراج نشد؛ ممکن است PDF اسکن‌شده باشد. برای آن از ابزار OCR استفاده کنید.");      setInput(extracted.slice(0, 30000));
       setNotice(extracted.length > 30000 ? "متن استخراج شد؛ به دلیل محدودیت درخواست، فقط ۳۰ هزار نویسه نخست بارگذاری شد." : "متن فایل استخراج و در کادر تحلیل قرار گرفت.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "استخراج متن فایل ناموفق بود.");
@@ -239,7 +250,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     form.append("file", new File([blob], filename, { type: blob.type || "audio/webm" }), filename);
     const { data, error } = await supabase.functions.invoke("ai-gateway", { body: form });
     const result = (data ?? {}) as Result;
-    if (error || result.error) throw new Error(result.error || error?.message || "تبدیل گفتار انجام نشد.");
+    if (error || result.error) throw new Error(result.error || await gatewayErrorMessage(error, "تبدیل گفتار انجام نشد."));
     const rawText = (result.text ?? "").trim();
     let text = normalizePersianSpeechText(rawText);
     if (rawText !== text) transcriptionCorrectedRef.current = true;
@@ -287,7 +298,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const text = await transcribeAudioBlob(file, file.name, false);
       if (text) setNotice("تبدیل انجام شد. متن را بررسی و در صورت نیاز ویرایش کنید؛ برای ذخیره، از دکمه «ذخیره متن» استفاده کنید." + (transcriptionCorrectedRef.current ? " املا، فاصله‌گذاری و نیم‌فاصله نیز بازبینی شد." : ""));
       else setNotice("از فایل صوتی متن قابل تشخیصی دریافت نشد؛ کیفیت صدا یا فایل را بررسی کنید.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "تبدیل گفتار ناموفق بود."); }
+    } catch (error) { setNotice(await gatewayErrorMessage(error, "تبدیل گفتار ناموفق بود.")); }
     finally { setBusy(false); }
   }
 
@@ -302,14 +313,18 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const blob = new Blob(recorderChunksRef.current, { type });
       if (live) {
         if (blob.size) {
-          try { await transcribeAudioBlob(blob, `live-recording.${ext}`, true); }
-          catch (error) { setNotice(error instanceof Error ? error.message : "پردازش بخش زنده ناموفق بود."); }
-        }
+          setLiveProcessing(true); setLiveStatus("در حال تبدیل گفتار به متن…");
+          try { const transcript = await transcribeAudioBlob(blob, `live-recording.${ext}`, true); setLiveStatus(transcript ? "متن گفتار دریافت شد؛ ضبط ادامه دارد." : "در این بخش گفتار قابل تشخیصی دریافت نشد؛ ضبط ادامه دارد."); }
+          catch (error) { setNotice(error instanceof Error ? error.message : "پردازش بخش زنده ناموفق بود."); setLiveStatus("پردازش این بخش ناموفق بود؛ ضبط ادامه دارد."); }
+          finally { setLiveProcessing(false); }
+        } else setLiveStatus("از این بخش صدای قابل پردازشی دریافت نشد.");
         if (liveModeRef.current && recorderStreamRef.current?.active) createRecorder(stream, true);
         else {
           stream.getTracks().forEach(track => track.stop());
           recorderStreamRef.current = null;
           setIsRecording(false);
+          setLiveMode(false);
+          setLiveSessionStarted(false);
           if (liveTranscriptRef.current) {
             setNotice("تبدیل زنده متوقف شد و متن نهایی در همین صفحه آماده و قابل ویرایش است. برای نگهداری آن، از دکمه «ذخیره متن» استفاده کنید." + (transcriptionCorrectedRef.current ? " املا و فاصله‌گذاری نیز بازبینی شد." : ""));
           }
@@ -331,15 +346,73 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     }, 10000);
   }
 
+  async function startNativeLiveChunk() {
+    await VoiceRecorder.startRecording();
+    setLiveStatus("در حال ضبط… متن پس از پردازش اولین بخش در همین پنجره نمایش داده می‌شود.");
+    liveTimerRef.current = setTimeout(() => { void finishNativeLiveChunk(true); }, 10000);
+  }
+
+  async function finishNativeLiveChunk(restart: boolean) {
+    if (nativeChunkFinishingRef.current) {
+      if (!restart) {
+        nativeStopRequestedRef.current = true;
+        liveModeRef.current = false;
+        setLiveMode(false);
+        setLiveStatus("درخواست توقف ثبت شد؛ پس از پایان پردازش همین بخش، ضبط متوقف می‌شود.");
+      }
+      return;
+    }
+    nativeChunkFinishingRef.current = true;
+    if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+    liveTimerRef.current = null;
+    setLiveProcessing(true); setLiveStatus("در حال ارسال صدای ضبط‌شده به Groq و دریافت متن…");
+    try {
+      const result = await VoiceRecorder.stopRecording();
+      const value = result.value as { recordDataBase64?: string; mimeType?: string };
+      if (!value.recordDataBase64) throw new Error("از میکروفون داده صوتی دریافت نشد؛ ضبط را دوباره شروع کنید.");
+      const binary = atob(value.recordDataBase64);
+      const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+      const mimeType = value.mimeType || "audio/mp4";
+      const transcript = await transcribeAudioBlob(new Blob([bytes], { type: mimeType }), "live-recording.m4a", true);
+      setLiveStatus(transcript ? "متن گفتار دریافت شد." : "این بخش ضبط شد اما گفتار قابل تشخیصی در آن پیدا نشد.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "پردازش بخش زنده ناموفق بود.";
+      setNotice(message); setLiveStatus("تبدیل این بخش ناموفق بود: " + message);
+    } finally {
+      setLiveProcessing(false); nativeChunkFinishingRef.current = false;
+    }
+    if (restart && liveModeRef.current && !nativeStopRequestedRef.current) {
+      try { await startNativeLiveChunk(); }
+      catch (error) { liveModeRef.current = false; nativeLiveModeRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false); setLiveStatus("ادامه ضبط ناموفق بود."); setNotice(error instanceof Error ? error.message : "ادامه ضبط زنده ناموفق بود."); }
+    } else {
+      nativeLiveModeRef.current = false; nativeStopRequestedRef.current = false; setNativeRecording(false); setLiveMode(false); setIsRecording(false); setLiveSessionStarted(false);
+      setLiveStatus(liveTranscriptRef.current ? "ضبط متوقف شد؛ متن نهایی در کادر زیر قابل ویرایش و ذخیره است." : "ضبط متوقف شد اما متنی دریافت نشد. پیام خطا یا کیفیت صدای ضبط‌شده را بررسی کنید.");
+      if (liveTranscriptRef.current) setNotice("تبدیل زنده متوقف شد؛ متن نهایی در همین صفحه قابل ویرایش و ذخیره است.");
+    }
+  }
+
   async function startRecording(live = false) {
     try {
       const permission = await VoiceRecorder.requestAudioRecordingPermission();
       if (!permission.value) {
         setNotice("مجوز میکروفون از طریق سیستم‌عامل تأیید نشد. مجوز برنامه را در تنظیمات Android بررسی کنید.");
-        return;
-      }
+        return;      }
       setFile(null);
       setOutput("");
+      setLiveSessionStarted(live);
+      setLiveStatus(live ? "در حال آماده‌سازی میکروفون…" : "");
+      nativeStopRequestedRef.current = false;
+      if (live && Capacitor.isNativePlatform()) {
+        liveTranscriptRef.current = "";
+        liveModeRef.current = true;
+        nativeLiveModeRef.current = true;
+        setLiveMode(true); setNativeRecording(true);
+        await startNativeLiveChunk();
+        setIsRecording(true);
+        setNotice("تبدیل زنده فعال شد؛ ضبط بومی Android هر ۱۰ ثانیه به Groq ارسال می‌شود.");
+        setLiveStatus("در حال ضبط…");
+        return;
+      }
       if (!live) {
         await VoiceRecorder.startRecording();
         setNativeRecording(true);
@@ -353,13 +426,23 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       recorderStreamRef.current = stream;
-      setNotice("تبدیل زنده فعال شد؛ گفتار در قطعه‌های حدوداً ۱۰ ثانیه‌ای پردازش می‌شود.");
+      setNotice("تبدیل زنده فعال شد؛ متن هر بخش پس از پردازش در پنجره زنده نمایش داده می‌شود.");
+      setLiveStatus("در حال ضبط…");
       liveTranscriptRef.current = "";
       liveModeRef.current = true;
       setLiveMode(true);
       setIsRecording(true);
       createRecorder(stream, true);
     } catch (error) {
+      liveModeRef.current = false;
+      nativeLiveModeRef.current = false;
+      nativeStopRequestedRef.current = false;
+      recorderStreamRef.current?.getTracks().forEach(track => track.stop());
+      recorderStreamRef.current = null;
+      setNativeRecording(false);
+      setLiveMode(false);
+      setIsRecording(false);
+      setLiveSessionStarted(false);
       const name = error instanceof Error ? error.name : "";
       const message = error instanceof Error ? error.message : "";
       setNotice(name === "NotAllowedError" || /MISSING_PERMISSION|PERMISSION_DENIED/i.test(message)
@@ -373,6 +456,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   async function stopRecording() {
     liveModeRef.current = false;
     setLiveMode(false);
+    if (nativeLiveModeRef.current) {
+      await finishNativeLiveChunk(false);
+      return;
+    }
     if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
     liveTimerRef.current = null;
     if (nativeRecording) {
@@ -435,23 +522,8 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
     if (!supabase || !input.trim() || !speechProvider) return;
     setBusy(true); setNotice(""); setOutput("");
     try {
-      let spokenText = normalizePersianSpeechText(input);
-      if (groqSpeechConfigured && model) {
-        const correction = await supabase.functions.invoke("ai-gateway", {
-          body: {
-            action: "chat",
-            model,
-            temperature: 0.1,
-            maxTokens: Math.min(1800, Math.max(300, spokenText.length * 2)),
-            messages: [
-              { role: "system", content: "متن فارسی زیر را فقط برای خوانش صوتی اصلاح کن: غلط‌های املایی، فاصله‌گذاری، نیم‌فاصله، نشانه‌گذاری و شکل درست واژه‌ها را اصلاح کن. معنی، نام‌ها، اعداد، لحن و محتوای متن را تغییر نده. هیچ مقدمه یا توضیحی اضافه نکن و فقط متن نهایی را برگردان." },
-              { role: "user", content: spokenText }
-            ]
-          },
-        });
-        const corrected = (correction.data as Result | null)?.content?.trim();
-        if (!correction.error && corrected) spokenText = normalizePersianSpeechText(corrected);
-      }
+      // Send exactly the normalized user input to TTS; no LLM rewrite or explanatory text.
+      const spokenText = normalizePersianSpeechText(input);
       const { data, error } = await supabase.functions.invoke("ai-gateway", {
         body: { action: "ditfa_speech", input: spokenText },
       });
@@ -463,7 +535,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: contentType });
       setAudioUrl(URL.createObjectURL(blob));
       setOutput("متن نهایی برای خوانش:\n" + spokenText + "\n\nفایل صوتی آماده شد. می‌توانید آن را پخش یا ذخیره کنید.");
-      setNotice("صوت آماده پخش است. برای دریافت فایل، از دکمه «ذخیره فایل صوتی» استفاده کنید." + (spokenText !== normalizePersianSpeechText(input) ? " متن نیز از نظر املا، نیم‌فاصله و نشانه‌گذاری اصلاح شد." : !groqSpeechConfigured ? " اصلاح واژگانی هوشمند فعال نیست؛ برای آن کلید Groq را در پروفایل ثبت کنید." : ""));
+      setNotice("فقط متن واردشده شما به سرویس گفتار ارسال شد و هیچ توضیح اضافه‌ای به متن یا صوت افزوده نمی‌شود.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "تولید صوت ناموفق بود."); }
     finally { setBusy(false); }
   }
@@ -481,11 +553,10 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
   const options = chatModels;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-      <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
-      <div className="mt-5 flex items-center justify-between"><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isStt ? "تبدیل گفتار با Groq Whisper" : isTts ? "تبدیل متن به صوت با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
-      <h1 className="mt-4 text-2xl font-black">{tool.title}</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">{tool.description}</p>
+    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
+      <div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white"><ArrowRight size={18}/></Link><span className="workspace-ai-mark rounded-2xl bg-white/10 p-3">{isStt ? <Mic size={26}/> : isTts ? <Volume2 size={26}/> : <Bot size={26}/>}</span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>{isStt ? "تبدیل گفتار با Groq Whisper" : isTts ? "تبدیل متن به صوت با Ditfa" : "پردازش آنلاین با Groq"}</span></div>
+      <h1 className="min-w-0 truncate text-xl font-black">{tool.title}</h1></div>
+      <p className="mt-3 text-sm leading-7 text-slate-300">{tool.description}</p>
     </header>
 
     <section className="space-y-4 rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-sm sm:p-6">
@@ -496,7 +567,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
         {isStt ? "کلید Groq هنوز ثبت نشده است." : isTts ? "کلید Ditfa هنوز ثبت نشده است." : "مدل متنی سازگار در کلید Groq پیدا نشد."} ابتدا وارد <Link className="font-black underline" href="/tools/ai-profile">پروفایل هوش مصنوعی</Link> شوید و اتصال مربوط را تنظیم کنید.
       </div>}
       {!isSpeechTool && hasModels && <button type="button" onClick={openModelSettings} className="flex min-h-10 items-center gap-2 self-start rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold"><Settings2 size={16}/>مدل فعال: <span dir="ltr">{model}</span></button>}
-      {isStt ? <div className="space-y-3"><label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">WAV · MP3 · M4A · OGG · WEBM · FLAC · MP4 (حداکثر ۲۴ مگابایت)</span><input type="file" accept=".wav,.mp3,.m4a,.ogg,.webm,.flac,.mp4,.mpeg,.mpga,audio/*,video/mp4" className="hidden" onChange={(e) => {setFile(e.target.files?.[0] ?? null);setOutput("");setNotice("");e.currentTarget.value="";}}/></label><div className="grid grid-cols-2 gap-2"><button type="button" disabled={!hasModels||isRecording||busy} onClick={()=>void startRecording(false)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold disabled:opacity-50"><Mic size={17}/>ضبط صدا</button><button type="button" disabled={!hasModels||isRecording||busy} onClick={()=>void startRecording(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 text-sm font-bold text-white disabled:opacity-50"><Wifi size={17}/>تبدیل زنده</button></div>{isRecording&&<div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"><span className="flex items-center gap-2 font-bold"><span className="h-2 w-2 animate-pulse rounded-full bg-rose-600"/>{liveMode?"در حال تبدیل زنده":"در حال ضبط صدا"}</span><button type="button" onClick={stopRecording} className="rounded-lg bg-rose-600 px-4 py-2 font-bold text-white">توقف</button></div>}{file&&recordedAudioUrl&&<div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3"><div className="flex items-center justify-between gap-2"><strong className="text-sm">پیش‌نمایش صدای ضبط‌شده</strong><span className="text-xs text-[var(--text-muted)]">{(file.size/1024).toFixed(0)} KB</span></div><audio controls preload="metadata" src={recordedAudioUrl} className="w-full"/><p className="text-xs leading-6 text-[var(--text-muted)]">ابتدا صدای ضبط‌شده را پخش و بررسی کنید؛ سپس تبدیل را اجرا کنید. فایل بدون درخواست شما دانلود یا ذخیره نمی‌شود.</p></div>}</div> :
+      {isStt ? <div className="space-y-3"><label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--border)] p-5 text-center"><FileAudio size={28}/><strong className="mt-2">{file?.name ?? "انتخاب فایل صوتی"}</strong><span className="mt-1 text-xs text-[var(--text-muted)]">WAV · MP3 · M4A · OGG · WEBM · FLAC · MP4 (حداکثر ۲۴ مگابایت)</span><input type="file" accept=".wav,.mp3,.m4a,.ogg,.webm,.flac,.mp4,.mpeg,.mpga,audio/*,video/mp4" className="hidden" onChange={(e) => {setFile(e.target.files?.[0] ?? null);setOutput("");setNotice("");e.currentTarget.value="";}}/></label><div className="grid grid-cols-2 gap-2"><button type="button" disabled={!hasModels||isRecording||busy} onClick={()=>void startRecording(false)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-sm font-bold disabled:opacity-50"><Mic size={17}/>ضبط صدا</button><button type="button" disabled={!hasModels||isRecording||busy} onClick={()=>void startRecording(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-rose-600 px-3 text-sm font-bold text-white disabled:opacity-50"><Wifi size={17}/>تبدیل زنده</button></div>{isRecording&&<div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"><span className="flex items-center gap-2 font-bold"><span className="h-2 w-2 animate-pulse rounded-full bg-rose-600"/>{liveMode?"در حال تبدیل زنده":"در حال ضبط صدا"}</span><button type="button" onClick={stopRecording} className="rounded-lg bg-rose-600 px-4 py-2 font-bold text-white">توقف</button></div>}{file&&recordedAudioUrl&&<div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3"><div className="flex items-center justify-between gap-2"><strong className="text-sm">پیش‌نمایش صدای ضبط‌شده</strong><span className="text-xs text-[var(--text-muted)]">{(file.size/1024).toFixed(0)} KB</span></div><audio controls preload="metadata" src={recordedAudioUrl} className="w-full"/><p className="text-xs leading-6 text-[var(--text-muted)]">ابتدا صدای ضبط‌شده را پخش و بررسی کنید؛ سپس تبدیل را اجرا کنید. فایل بدون درخواست شما دانلود یا ذخیره نمی‌شود.</p></div>}{liveSessionStarted&&<section className="space-y-2 rounded-2xl border border-[var(--primary)]/40 bg-[var(--surface-muted)] p-3" aria-live="polite"><div className="flex items-center justify-between gap-2"><strong className="text-sm">متن تبدیل زنده</strong><span className="text-xs font-bold text-[var(--primary)]">{liveProcessing?"در حال پردازش":liveMode?"در حال ضبط":"متوقف‌شده"}</span></div><p className="text-xs leading-6 text-[var(--text-muted)]">{liveStatus || "متن تشخیص‌داده‌شده در این کادر قرار می‌گیرد."}</p><textarea aria-label="متن زنده گفتار؛ قابل ویرایش" value={output} onChange={e=>{setOutput(e.target.value);liveTranscriptRef.current=e.target.value;}} rows={7} placeholder="پس از تشخیص اولین بخش گفتار، متن واقعی اینجا نمایش داده می‌شود…" className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-sm leading-8 outline-none focus:border-[var(--primary)]"/>{output&&<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>void saveTextOutput()} className="rounded-lg bg-[var(--primary)] px-3 py-2 text-xs font-bold text-white">ذخیره متن</button><button type="button" onClick={()=>void copyOutput()} className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold">کپی متن</button></div>}</section>}</div> :
       <>{isLetter && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">نوع نامه<select value={letterType} onChange={e=>setLetterType(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["درخواست","اعتراض","پیگیری","پاسخ به نامه","معرفی","گزارش","استعفا","تقدیر و تشکر"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">لحن<select value={letterTone} onChange={e=>setLetterTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>رسمی و محترمانه</option><option>بسیار رسمی و سازمانی</option><option>کوتاه و مستقیم</option></select></label><label className="block text-sm font-bold">گیرنده نامه<input value={letterRecipient} onChange={e=>setLetterRecipient(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">فرستنده نامه<input value={letterSender} onChange={e=>setLetterSender(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">موضوع نامه<input value={letterSubject} onChange={e=>setLetterSubject(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label></div>}
       {isThesis && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">رشته / حوزه پژوهش<input value={researchField} onChange={e=>setResearchField(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">مقطع<select value={researchLevel} onChange={e=>setResearchLevel(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">{["کارشناسی","کارشناسی ارشد","دکتری","پژوهش مستقل"].map(x=><option key={x}>{x}</option>)}</select></label><label className="block text-sm font-bold">علاقه‌مندی‌ها<input value={researchInterests} onChange={e=>setResearchInterests(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold">روش تحقیق<input value={researchMethod} onChange={e=>setResearchMethod(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><label className="block text-sm font-bold sm:col-span-2">محدودیت‌ها<input value={researchConstraints} onChange={e=>setResearchConstraints(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3" placeholder="داده، زمان، دسترسی و..."/></label></div>}
       {isCorrection && <div className="grid gap-3 sm:grid-cols-2"><label className="block text-sm font-bold">دامنه اصلاح<select value={correctionScope} onChange={e=>setCorrectionScope(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>اصلاح کامل املا، دستور و نشانه‌گذاری</option><option>فقط غلط‌های املایی</option><option>بازنویسی و روان‌سازی</option><option>رسمی‌سازی متن</option></select></label><label className="block text-sm font-bold">لحن خروجی<select value={correctionTone} onChange={e=>setCorrectionTone(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3"><option>حفظ لحن فعلی</option><option>رسمی</option><option>ساده و روان</option><option>دانشگاهی</option></select></label></div>}
@@ -509,7 +580,7 @@ export default function AiToolWorkspace({ tool }: { tool: ToolEntry }) {
       {isTts && <p className="text-xs leading-6 text-[var(--text-muted)]">صدای پیش‌فرض فارسی Ditfa؛ سقف هر درخواست ۴۰۹۶ نویسه.</p>}</>}
       <button disabled={busy || !hasModels || (isStt ? !file : !(input.trim() || (isPrompt && promptGoal.trim())))} onClick={isStt ? transcribe : isTts ? synthesize : runText} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-3 font-black text-white disabled:opacity-50">{busy ? <><LoaderCircle className="animate-spin"/>در حال پردازش...</> : <><Sparkles size={18}/>{isStt ? "تبدیل گفتار به متن" : isTts ? "تولید فایل صوتی" : "اجرای ابزار هوشمند"}</>}</button>
       {notice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm leading-7 text-amber-950">{notice}</p>}
-      {output && <div className="ai-output-card overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+      {output && !liveSessionStarted && <div className="ai-output-card overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-muted)] p-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary)]/10 text-[var(--primary)]"><Bot size={19}/></span><div><h2 className="text-sm font-black">پاسخ هوش مصنوعی</h2><p className="text-[10px] text-[var(--text-muted)]">{output.length.toLocaleString("fa-IR")} نویسه</p></div></div><span className="rounded-full bg-[var(--success)]/10 px-3 py-1 text-[10px] font-bold text-[var(--success)]">آماده</span></div>
         <div className="ai-output-content p-4">{isStt ? <textarea aria-label="متن پیاده‌سازی‌شده؛ قابل ویرایش" value={output} onChange={e=>setOutput(e.target.value)} rows={Math.min(18,Math.max(6,output.split("\\n").length+2))} className="w-full resize-y rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm leading-8 outline-none focus:border-[var(--primary)]"/> : <p dir="auto" className="whitespace-pre-wrap break-words text-sm leading-8">{output}</p>}</div>
         {audioUrl && <div className="space-y-3 border-t border-[var(--border)] p-4"><audio controls src={audioUrl} className="w-full"/><button type="button" onClick={()=>void saveAudioOutput()} className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-sm font-bold text-white"><Play size={15}/>ذخیره فایل صوتی</button></div>}

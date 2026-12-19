@@ -11,8 +11,7 @@ type Period = { duration_months: number; price_amount: number | null; currency: 
 type Entitlements = { authenticated?: boolean; plan_code?: string; plan_title?: string; ads_free?: boolean; subscription?: { current_period_end?: string | null; period_months?: number | null; cancel_at_period_end?: boolean } | null };
 
 const durationLabels: Record<number, string> = { 1: "یک‌ماهه", 3: "سه‌ماهه", 6: "شش‌ماهه", 12: "یک‌ساله" };
-const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "حدود ۵٪ تخفیف نسبت به پرداخت ماهانه", 6: "حدود ۱۰٪ تخفیف نسبت به پرداخت ماهانه", 12: "دو ماه رایگان؛ اقتصادی‌ترین انتخاب" };
-const suggestedPrices: Record<number, number> = { 1: 4900000, 3: 13900000, 6: 26500000, 12: 49000000 };
+const durationDescriptions: Record<number, string> = { 1: "شروع با تعهد کوتاه‌مدت", 3: "حدود ۵٫۴٪ تخفیف نسبت به پرداخت ماهانه", 6: "حدود ۹٫۹٪ تخفیف نسبت به پرداخت ماهانه", 12: "دو ماه رایگان؛ اقتصادی‌ترین انتخاب" };
 
 function formatPrice(amount: number | null, currency: string) {
   if (amount === null) return "قیمت به‌زودی اعلام می‌شود";
@@ -28,6 +27,7 @@ export default function SubscriptionPage() {
   const [paymentNotice, setPaymentNotice] = useState("");
   const [nativeAndroid, setNativeAndroid] = useState(false);
   const [bazaarStatus, setBazaarStatus] = useState<BazaarBillingStatus | null>(null);
+  const [bazaarSubscription, setBazaarSubscription] = useState<{ autoRenewing: boolean; periodEnd: string | null } | null>(null);
   const [restoreBusy, setRestoreBusy] = useState(false);
   useEffect(() => {
     const native = isNativeAndroid();
@@ -44,6 +44,7 @@ export default function SubscriptionPage() {
   useEffect(() => {
     let alive = true;
     async function load() {
+      const native = isNativeAndroid();
       const supabase = getAppSupabase();
       if (!supabase) { if (alive) { setError("اتصال حساب کاربری در دسترس نیست."); setLoading(false); } return; }
       const [periodResult, sessionResult] = await Promise.all([
@@ -56,6 +57,21 @@ export default function SubscriptionPage() {
       if (sessionResult.data.session) {
         const result = await supabase.rpc("get_my_entitlements");
         if (alive && !result.error) setEntitlements(result.data as Entitlements);
+        if (native) {
+          // Reconcile against Bazaar's Developer API before displaying renewal state.
+          // A client-side receipt flag alone is not authoritative.
+          const { data: billing } = await supabase.functions.invoke("bazaar-payment", {
+            body: { action: "refresh_my_subscription" },
+          });
+          if (alive && billing?.ok && billing.refreshed === true && typeof billing.autoRenewing === "boolean") {
+            setBazaarSubscription({
+              autoRenewing: billing.autoRenewing,
+              periodEnd: typeof billing.periodEnd === "string" ? billing.periodEnd : null,
+            });
+            const refreshedEntitlements = await supabase.rpc("get_my_entitlements");
+            if (alive && !refreshedEntitlements.error) setEntitlements(refreshedEntitlements.data as Entitlements);
+          }
+        }
       } else setEntitlements({ authenticated: false, plan_code: "free", plan_title: "رایگان", ads_free: false });
       if (alive) setLoading(false);
     }
@@ -117,6 +133,11 @@ export default function SubscriptionPage() {
 
       const {data,error:invokeError}=await supabase.functions.invoke("zarinpal-payment",{body:{months,idempotencyKey:crypto.randomUUID()}});
       if(invokeError)throw invokeError;
+      if(data?.alreadyPaid===true){
+        await refreshEntitlements();
+        setPaymentNotice("این سفارش قبلاً تأیید شده است؛ وضعیت اشتراک به‌روزرسانی شد.");
+        return;
+      }
       if(typeof data?.paymentUrl!=="string"||!data.paymentUrl.startsWith("https://"))throw new Error(data?.error??"لینک پرداخت معتبر دریافت نشد.");
       window.location.assign(data.paymentUrl);
     } catch(e) {
@@ -143,9 +164,18 @@ export default function SubscriptionPage() {
         setBazaarStatus(status);
       }
       if (!status.connected) throw new Error(status.error || "ارتباط با کافه‌بازار برقرار نشد.");
-      const purchases = await restoreBazaarSubscriptions();
+      const allPurchases = await restoreBazaarSubscriptions();
+      const tosanProductIds = new Set([
+        "tosan_plus_1m",
+        "tosan_plus_3m",
+        "tosan_plus_6m",
+        "tosan_plus_12m",
+      ]);
+      // Poolakey returns every subscription owned by the Bazaar account. Only
+      // reconcile Tosan Plus SKUs; unrelated apps must not abort restoration.
+      const purchases = allPurchases.filter(receipt => tosanProductIds.has(receipt.productId));
       if (!purchases.length) {
-        setPaymentNotice("خرید اشتراک فعالی در حساب کافه‌بازار پیدا نشد.");
+        setPaymentNotice("خرید اشتراک توسن پلاس در حساب کافه‌بازار پیدا نشد.");
         return;
       }
       let verifiedCount = 0;
@@ -169,6 +199,10 @@ export default function SubscriptionPage() {
   }
 
   const activePlus = entitlements?.plan_code === "plus";
+  const checkoutReady = [1, 3, 6, 12].every(months => {
+    const period = periods.find(item => item.duration_months === months);
+    return Boolean(period?.checkout_enabled && period.price_amount !== null);
+  });
   const endDate = entitlements?.subscription?.current_period_end
     ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "long" }).format(new Date(entitlements.subscription.current_period_end))
     : null;
@@ -185,6 +219,14 @@ export default function SubscriptionPage() {
         <span className="subscription-current-label">وضعیت حساب شما</span>
         {loading ? <strong>در حال بررسی…</strong> : <strong>{activePlus ? "توسن پلاس فعال" : "پلن رایگان"}</strong>}
         {activePlus && endDate && <small>اعتبار تا {endDate}</small>}
+        {activePlus && nativeAndroid && bazaarSubscription && <small>
+          {bazaarSubscription.autoRenewing
+            ? "تمدید خودکار فعال است."
+            : "تمدید خودکار غیرفعال است؛ پس از پایان اعتبار، حساب به پلن رایگان برمی‌گردد."}
+        </small>}
+        {activePlus && nativeAndroid && bazaarSubscription?.autoRenewing === true && <small>
+          برای لغو تمدید خودکار، در برنامه کافه‌بازار به بخش «اشتراک‌های من» بروید. دسترسی توسن پلاس تا پایان دوره فعلی حفظ می‌شود.
+        </small>}
       </div>
     </section>
 
@@ -195,7 +237,7 @@ export default function SubscriptionPage() {
     </section>
 
     <section className="subscription-plans">
-      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>قیمت‌گذاری پیشنهادی؛ خرید پس از راه‌اندازی درگاه</small></div>
+      <div className="subscription-section-heading"><div><span>پلن‌های اشتراک</span><h2>پلن مناسب خودت را انتخاب کن</h2></div><small>{loading ? "در حال دریافت قیمت‌ها…" : checkoutReady ? "قیمت‌ها و خرید فعال هستند" : "قیمت‌ها ثبت شده‌اند؛ خرید هنوز فعال نشده است"}</small></div>
       <div className="subscription-plan-grid">
         <article className="subscription-plan-card free-plan">
           <div className="subscription-plan-top"><span className="subscription-plan-symbol"><ShieldCheck size={22}/></span><span className="subscription-plan-tag">شروع رایگان</span></div>
@@ -219,7 +261,7 @@ export default function SubscriptionPage() {
             <li><Check size={16}/> محدودیت بیشتر یا حذف محدودیت ابزارهای منتخب</li>
             <li><Check size={16}/> انتخاب دوره یک، سه، شش یا دوازده‌ماهه</li>
           </ul>
-          {activePlus ? <span className="subscription-plan-current"><Check size={15}/> اشتراک فعال شما</span> : <span className="subscription-coming-soon">خرید آنلاین به‌زودی فعال می‌شود</span>}
+          {activePlus ? <span className="subscription-plan-current"><Check size={15}/> اشتراک فعال شما</span> : <span className="subscription-coming-soon">خرید اندروید از کافه‌بازار و خرید وب از زرین‌پال انجام می‌شود؛ فعال‌سازی هنوز کامل نشده است.</span>}
         </article>
       </div>
     </section>
@@ -229,29 +271,32 @@ export default function SubscriptionPage() {
       <div className="subscription-period-grid">
         {[1,3,6,12].map(months => {
           const period = periods.find(item => item.duration_months === months);
-          const price = period?.price_amount ?? suggestedPrices[months];
-          const monthlyEquivalent = price / months;
-          const discount = months === 1 ? 0 : Math.round((1 - price / (suggestedPrices[1] * months)) * 1000) / 10;
+          const price = period?.price_amount ?? null;
+          const monthlyEquivalent = price === null ? null : price / months;
+          const baseMonthlyPrice = periods.find(item => item.duration_months === 1)?.price_amount ?? null;
+          const discount = months === 1 || price === null || baseMonthlyPrice === null
+            ? 0
+            : Math.round((1 - price / (baseMonthlyPrice * months)) * 1000) / 10;
           return <article className={months === 12 ? "subscription-period-card highlighted" : "subscription-period-card"} key={months}>
             {months === 12 && <span className="subscription-period-ribbon">دوره سالانه</span>}
             <strong>{durationLabels[months]}</strong>
             <small>{durationDescriptions[months]}</small>
             <b>{formatPrice(price, period?.currency ?? "IRR")}</b>
-            <small className="block">ماهانه {formatPrice(monthlyEquivalent, "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</small>
+            <small className="block">{monthlyEquivalent === null ? "قیمت دوره در پایگاه داده ثبت نشده است" : <>ماهانه {formatPrice(monthlyEquivalent, period?.currency ?? "IRR")}{discount > 0 ? " · " + new Intl.NumberFormat("fa-IR").format(discount) + "٪ تخفیف" : ""}</>}</small>
             <button type="button" disabled={!period?.checkout_enabled || period.price_amount === null || activePlus || checkoutBusy!==0} onClick={()=>void startCheckout(months)}>
-              {activePlus ? "اشتراک فعال است" : checkoutBusy===months ? "در حال اتصال به درگاه…" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "به‌زودی"}
+              {activePlus ? "اشتراک فعال است" : checkoutBusy===months ? "در حال اتصال به درگاه…" : period?.checkout_enabled && period.price_amount !== null ? "خرید توسن پلاس" : "فعلاً غیرفعال"}
             </button>
           </article>;
         })}
       </div>
       {paymentNotice && <p className="subscription-error" role="status">{paymentNotice}</p>}
       {error && <p className="subscription-error" role="status">{error}</p>}
-      <p className="subscription-note">قیمت‌ها به تومان نمایش داده شده‌اند. قیمت سالانه دقیقاً ۱۰ برابر ماهانه است (معادل ۲ ماه رایگان). قیمت‌های پیشنهادی تا زمان ثبت نهایی در پایگاه داده و فعال‌سازی امن درگاه، قابل بازبینی‌اند. خرید آنلاین فعلاً غیرفعال است و هیچ مبلغی دریافت نمی‌شود.</p>
+      <p className="subscription-note">قیمت‌ها به تومان و بر اساس مقادیر ثبت‌شده در پایگاه داده نمایش داده می‌شوند؛ در صورت نبود قیمت معتبر، مبلغی حدس زده نمی‌شود. خرید در نسخه اندروید از طریق کافه‌بازار و در نسخه وب از طریق زرین‌پال انجام می‌شود. تا تکمیل تنظیمات و آزمون نهایی، دکمه‌های خرید غیرفعال‌اند و هیچ مبلغی دریافت نمی‌شود.</p>
     </section>
 
     <section className="subscription-policy">
       <div className="subscription-section-heading"><div><span>جزئیات دسترسی</span><h2>سهمیه ابزارها و امکانات پلاس</h2></div></div>
-      <p className="subscription-note">این مقادیر سیاست پایه و قابل تنظیم هستند. سهمیه ساخت رزومه، فاکتورساز و تولید QR اعمال می‌شود؛ ابزارهای PDF، مدیریت عکس و مدیریت ویدیو رایگان و بدون سهمیه محصولی هستند.</p>
+      <p className="subscription-note">این جدول سقف رایگان روزانه و ماهانه ابزارهای سهمیه‌دار را نشان می‌دهد. توسن پلاس برای این ابزارها سهمیه محصولی ندارد؛ محدودیت فنی حجم فایل، حافظه و توان دستگاه همچنان برقرار است.</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] border-collapse text-right text-sm">
           <thead><tr><th className="p-3">ابزار و معیار</th><th className="p-3">رایگان روزانه</th><th className="p-3">رایگان ماهانه</th><th className="p-3">توسن پلاس</th></tr></thead>
@@ -272,7 +317,7 @@ export default function SubscriptionPage() {
 
     <section className="subscription-faq">
       <h2>چند نکته درباره اشتراک</h2>
-      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. تمدید یا لغو اشتراک پس از اتصال درگاه، از همین بخش مدیریت خواهد شد. ابزارهای هوش مصنوعی با کلید شخصی کاربر مستقل از اشتراک باقی می‌مانند.</p>
+      <p>با پایان اعتبار توسن پلاس، حساب به پلن رایگان برمی‌گردد؛ اطلاعات حساب و فایل‌های شما حذف نمی‌شوند. اشتراک‌های خریداری‌شده از کافه‌بازار از بخش «اشتراک‌های من» در خود بازار مدیریت می‌شوند؛ لغو تمدید خودکار، دسترسی دوره فعلی را قطع نمی‌کند. خریدهای زرین‌پال تمدید خودکار ندارند و برای ادامه استفاده باید پس از پایان دوره، خرید تازه انجام شود. ابزارهای هوش مصنوعی با کلید شخصی کاربر مستقل از اشتراک باقی می‌مانند.</p>
       {!entitlements?.authenticated && !loading && <Link href="/tools/ai-profile">برای مشاهده وضعیت حساب، وارد حساب کاربری اپ شوید <ArrowLeftFallback/></Link>}
     </section>
   </main>;

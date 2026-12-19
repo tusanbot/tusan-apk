@@ -341,7 +341,16 @@ async function verifyReceipt(userId: string, body: Json) {
   const orderResponse = await admin(`subscription_orders?${orderQuery}`);
   if (!orderResponse.ok) throw new Error("Could not load Bazaar order");
   const order = (await orderResponse.json())?.[0];
-  if (!order) return json({ error: "سفارش متناظر با این رسید پیدا نشد." }, 404);
+  // Restore queries can include a valid Tosan subscription bought while the
+  // user was signed into a different Tosan account. Return a structured
+  // non-match so the client can continue checking other owned subscriptions.
+  if (!order) {
+    return json({
+      ok: false,
+      reason: "purchase_not_found",
+      error: "سفارش متناظر با این رسید برای حساب کاربری فعلی پیدا نشد.",
+    });
+  }
 
   if (order.metadata?.bazaar_product_id !== signed.productId) {
     return json({ error: "محصول رسید با سفارش ثبت‌شده مطابقت ندارد." }, 400);
@@ -410,7 +419,9 @@ async function refreshMySubscription(userId: string) {
     select: "provider_subscription_id",
     user_id: `eq.${userId}`,
     payment_provider: "eq.bazaar",
-    status: "in.(active,trialing)",
+    // Include locally expired rows: the same Bazaar purchase token can be
+    // renewed after a gap, and must remain discoverable for server validation.
+    status: "in.(active,trialing,expired)",
     limit: "1",
   });
   const subscriptionResponse = await admin(`app_subscriptions?${subscriptionQuery}`);
@@ -453,7 +464,7 @@ async function refreshMySubscription(userId: string) {
   if (!resultResponse.ok) throw new Error("Could not refresh Bazaar subscription entitlement");
   const result = await resultResponse.json();
   if (!result?.ok) return json({ ok: false, reason: result?.reason }, 409);
-  return json({ ok: true, refreshed: true, expired: result.expired === true, periodEnd: result.period_end ?? null });
+  return json({ ok: true, refreshed: true, expired: result.expired === true, periodEnd: result.period_end ?? null, autoRenewing: validity.autoRenewing });
 }
 
 Deno.serve(async (req: Request) => {

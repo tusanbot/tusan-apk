@@ -46,6 +46,33 @@ async function createOrder(req:Request){
   const body=await req.json() as Json;
   const months=Number(body.months);
   if(![1,3,6,12].includes(months))return json({error:"دوره اشتراک معتبر نیست."},400);
+  const idempotencyKey=typeof body.idempotencyKey==="string"&&/^[0-9a-f-]{36}$/i.test(body.idempotencyKey)?body.idempotencyKey:crypto.randomUUID();
+  const existingQuery=new URLSearchParams({select:"id,provider_order_id,status,duration_months,payment_provider",user_id:"eq."+user.id,idempotency_key:"eq."+idempotencyKey,limit:"1"});
+  const existingResponse=await admin("subscription_orders?"+existingQuery);
+  if(!existingResponse.ok)throw new Error("Could not check existing order");
+  const existing=(await existingResponse.json())?.[0];
+  if(existing){
+    if(existing.payment_provider!=="zarinpal")return json({error:"این کلید سفارش قبلاً برای روش پرداخت دیگری استفاده شده است."},409);
+    if(Number(existing.duration_months)!==months)return json({error:"این کلید قبلاً برای دوره اشتراک دیگری استفاده شده است."},409);
+    if(existing.status==="paid")return json({alreadyPaid:true,orderId:existing.id});
+    if(existing.status==="pending"){
+      if(typeof existing.provider_order_id==="string"&&existing.provider_order_id.length>0){
+        return json({paymentUrl:startPay(existing.provider_order_id),orderId:existing.id,reused:true});
+      }
+      return json({error:"درخواست پرداخت این سفارش در حال آماده‌سازی است؛ کمی بعد دوباره تلاش کنید.",orderId:existing.id},409);
+    }
+    return json({error:"این تلاش پرداخت ناموفق یا منقضی شده است؛ برای تلاش جدید دوباره دکمه خرید را بزنید."},409);
+  }
+
+  const currentSubscriptionQuery=new URLSearchParams({select:"plan_code,status,current_period_end,payment_provider",user_id:"eq."+user.id,status:"in.(active,trialing)",limit:"1"});
+  const currentSubscriptionResponse=await admin("app_subscriptions?"+currentSubscriptionQuery);
+  if(!currentSubscriptionResponse.ok)throw new Error("Could not check current subscription");
+  const currentSubscription=(await currentSubscriptionResponse.json())?.[0];
+  const currentPeriodIsActive=currentSubscription&&(!currentSubscription.current_period_end||new Date(currentSubscription.current_period_end).getTime()>Date.now());
+  if(currentSubscription?.plan_code==="plus"&&currentPeriodIsActive){
+    return json({error:currentSubscription.payment_provider==="bazaar"?"اشتراک کافه‌بازار شما هنوز معتبر است و تمدید آن به‌صورت خودکار انجام می‌شود.":"اشتراک توسن پلاس شما هنوز معتبر است؛ پس از پایان دوره فعلی می‌توانید خرید جدید انجام دهید."},409);
+  }
+
   const merchant=env("ZARINPAL_MERCHANT_ID");
   const query=new URLSearchParams({select:"duration_months,price_amount,currency,checkout_enabled",plan_code:"eq.plus",duration_months:"eq."+months,limit:"1"});
   const periodResponse=await admin("subscription_periods?"+query);
@@ -55,12 +82,6 @@ async function createOrder(req:Request){
   if(!period||period.checkout_enabled!==true||!Number.isSafeInteger(Number(period.price_amount))||Number(period.price_amount)<1000){
     return json({error:"خرید آنلاین هنوز برای این دوره فعال نشده است."},409);
   }
-  const idempotencyKey=typeof body.idempotencyKey==="string"&&/^[0-9a-f-]{36}$/i.test(body.idempotencyKey)?body.idempotencyKey:crypto.randomUUID();
-  const existingQuery=new URLSearchParams({select:"id,provider_order_id,status",user_id:"eq."+user.id,idempotency_key:"eq."+idempotencyKey,limit:"1"});
-  const existingResponse=await admin("subscription_orders?"+existingQuery);
-  if(!existingResponse.ok)throw new Error("Could not check existing order");
-  const existing=(await existingResponse.json())?.[0];
-  if(existing?.status==="pending"&&existing.provider_order_id)return json({paymentUrl:startPay(existing.provider_order_id),orderId:existing.id,reused:true});
   const insertResponse=await admin("subscription_orders",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify({
     user_id:user.id,plan_code:"plus",duration_months:months,amount:Number(period.price_amount),currency:"IRR",
     status:"pending",payment_provider:"zarinpal",idempotency_key:idempotencyKey,metadata:{source:"tosan_plus"}
@@ -98,7 +119,7 @@ async function callback(req:Request){
   if(order.status==="paid")return Response.redirect(resultUrl("success"),303);
   if(order.status!=="pending")return Response.redirect(resultUrl("failed"),303);
   if(status!=="OK"){
-    await admin("subscription_orders?id=eq."+order.id,{method:"PATCH",body:JSON.stringify({status:"failed"})});
+    await admin("subscription_orders?id=eq."+order.id+"&status=eq.pending",{method:"PATCH",body:JSON.stringify({status:"failed"})});
     return Response.redirect(resultUrl("cancelled"),303);
   }
   const verifyResponse=await fetch(apiBase()+"/pg/v4/payment/verify.json",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({
@@ -107,9 +128,9 @@ async function callback(req:Request){
   const verification=await verifyResponse.json().catch(()=>null);
   const code=Number(verification?.data?.code);
   const refId=verification?.data?.ref_id;
-  if(!verifyResponse.ok||![100,101].includes(code)||refId===undefined||refId===null){
+  if(!verifyResponse.ok||![100,101].includes(code)||refId===undefined||refId===null||String(refId).trim().length===0||String(refId).length>128){
     console.error("ZARINPAL_VERIFY_FAILED",order.id,verification?.data?.code);
-    await admin("subscription_orders?id=eq."+order.id,{method:"PATCH",body:JSON.stringify({status:"failed",metadata:{verification_code:Number.isFinite(code)?code:null}})});
+    await admin("subscription_orders?id=eq."+order.id+"&status=eq.pending",{method:"PATCH",body:JSON.stringify({status:"failed",metadata:{verification_code:Number.isFinite(code)?code:null}})});
     return Response.redirect(resultUrl("verification-failed"),303);
   }
   const complete=await admin("rpc/complete_zarinpal_subscription",{method:"POST",body:JSON.stringify({p_order_id:order.id,p_authority:authority,p_ref_id:String(refId)})});

@@ -1,7 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { consumeToolUsageBundle, quotaErrorMessage } from "@/lib/subscription/usage";
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { checkToolFeatureAccess, consumeToolUsageBundle, createUsageOperationId, quotaErrorMessage } from "@/lib/subscription/usage";
 import {
   AlignmentType, Document, HeadingLevel, Packer, Paragraph, Table, TableCell,
   TableRow, TextRun, WidthType
@@ -9,7 +11,7 @@ import {
 import { saveOutputFile } from "@/lib/tool-history";
 import { Capacitor } from "@capacitor/core";
 import { backgroundOperations } from "@/lib/background/operations";
-import { FileText, Loader2, Upload, Eye, Download, RefreshCw } from "lucide-react";
+import { FileText, Loader2, Upload, Eye, Download, Crown } from "lucide-react";
 
 type ExtractedSegment = { text: string; x: number; width: number; fontSize: number; bold: boolean; fontName: string };
 type ExtractedLine = {
@@ -26,12 +28,17 @@ type FontChoice = { label: string; family: string };
 
 const fa = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
 const FONT_CHOICES: FontChoice[] = [
-  { label: "B Nazanin (نازنین)", family: "B Nazanin" },
-  { label: "B Titr (تیتر)", family: "B Titr" },
-  { label: "B Mitra (میترا)", family: "B Mitra" },
-  { label: "IRANSans (ایران‌سنس)", family: "IRANSans" },
-  { label: "Tahoma", family: "Tahoma" },
-  { label: "Arial", family: "Arial" }
+  { label: "وزیرمتن", family: "Vazirmatn" },
+  { label: "مرکزی متن", family: "Markazi Text" },
+  { label: "استعداد", family: "Estedad" },
+  { label: "ساحل", family: "Sahel" },
+  { label: "شبنم", family: "Shabnam" },
+  { label: "صمیم", family: "Samim" },
+  { label: "پرستو", family: "Parastoo" },
+  { label: "گندم", family: "Gandom" },
+  { label: "لاله‌زار", family: "Lalezar" },
+  { label: "تنها", family: "Tanha" },
+
 ];
 
 function normalizeText(value: string) {
@@ -227,7 +234,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
     children.push(new Paragraph({
       bidirectional: true, alignment: AlignmentType.RIGHT,
       heading: HeadingLevel.HEADING_2,
-      children: [new TextRun({ text: "صفحه " + fa(page.number), bold: true, font: { name: font }, size: 28 })]
+      children: [new TextRun({ text: "صفحه " + fa(page.number), bold: true, ...(font ? { font: { name: font } } : {}), size: 28 })]
     }));
 
     // Detect actual rows and reconstruct Word table cells from geometry.
@@ -253,7 +260,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
                 alignment: AlignmentType.RIGHT,
                 children: [new TextRun({
                   text: preserveLtrDateOrder(normalizeText(cell.text)),
-                  font: { name: font },
+                  ...(font ? { font: { name: font } } : {}),
                   size: Math.max(18, Math.min(28, Math.round(cell.fontSize * 2))),
                   bold: cell.bold
                 })]
@@ -280,7 +287,7 @@ function buildDocx(pages: ExtractedPage[], font: string, pageBreaks: boolean, pr
         keepNext: heading,
         children: [new TextRun({
           text: preserveLtrDateOrder(line.text),
-          font: { name: font },
+          ...(font ? { font: { name: font } } : {}),
           size: Math.max(18, Math.min(36, Math.round(line.fontSize * 2))),
           bold: heading || line.bold || large
         })]
@@ -298,14 +305,25 @@ export default function PdfToWordWorkspace() {
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [font, setFont] = useState("Tahoma");
+  const [font, setFont] = useState("");
   const [includePageBreaks, setIncludePageBreaks] = useState(true);
   const [preserveTables, setPreserveTables] = useState(false);
   const [previewPage, setPreviewPage] = useState(0);
-  const canUseFontControls = true;
-  const canReconstructTables = true;
+  const quotaOperation = useRef({ signature: "", id: "" });
+
 
   const totalLines = useMemo(() => pages.reduce((sum, page) => sum + page.lines.length, 0), [pages]);
+
+  async function ensureRequestedFeatures() {
+    if (font) {
+      const access = await checkToolFeatureAccess("pdf-to-word.font_controls");
+      if (!access.allowed) throw new Error(quotaErrorMessage(access, "انتخاب فونت اختصاصی"));
+    }
+    if (preserveTables) {
+      const access = await checkToolFeatureAccess("pdf-to-word.table_reconstruction");
+      if (!access.allowed) throw new Error(quotaErrorMessage(access, "بازسازی جدول‌ها"));
+    }
+  }
 
   async function analyze() {
     if (!file) return;
@@ -315,13 +333,18 @@ export default function PdfToWordWorkspace() {
         const staged = await backgroundOperations.stageFile(file);
         try {
           const baseName = file.name.replace(/\.pdf$/i, "") || "document";
-          await backgroundOperations.enqueuePdfToWord({
+          const operation = await backgroundOperations.enqueuePdfToWord({
             sourcePath: staged.sourcePath,
             outputName: baseName + "-" + Date.now() + ".docx",
             font,
             pageBreaks: includePageBreaks,
             preserveTables
           });
+          const requiredFeatures = [
+            ...(font ? ["pdf-to-word.font_controls"] : []),
+            ...(preserveTables ? ["pdf-to-word.table_reconstruction"] : []),
+          ];
+          if (requiredFeatures.length) localStorage.setItem("tusan-operation-required-features:" + operation.id, JSON.stringify(requiredFeatures));
         } catch (cause) {
           await backgroundOperations.deleteStagedFile(staged.sourcePath).catch(() => undefined);
           throw cause;
@@ -343,18 +366,23 @@ export default function PdfToWordWorkspace() {
     if (!pages.length) return;
     setBusy(true); setError(""); setMessage("در حال ساخت سند Word...");
     try {
+      await ensureRequestedFeatures();
       const doc = buildDocx(pages, font, includePageBreaks, preserveTables);
       const blob = await Packer.toBlob(doc);
+      const signature = JSON.stringify({ file: file ? [file.name, file.size, file.lastModified] : null, pages: pages.length });
+      if (quotaOperation.current.signature !== signature) quotaOperation.current = { signature, id: createUsageOperationId() };
       const quota = await consumeToolUsageBundle("pdf-to-word", [
         { metricCode: "files", units: 1 },
         { metricCode: "pages", units: pages.length },
-      ]);
+      ], quotaOperation.current.id);
       if (!quota.allowed) {
+        quotaOperation.current = { signature: "", id: "" };
         setError(quotaErrorMessage(quota, "تبدیل PDF به Word"));
         setMessage("");
         return;
       }
       const saved = await saveOutputFile({ toolId: "pdf-to-word", toolTitle: "تبدیل PDF به Word", fileName: (file?.name.replace(/\.pdf$/i, "") || "document") + ".docx", blob });
+      quotaOperation.current = { signature: "", id: "" };
       setMessage(saved.message + " مسیر ذخیره‌سازی: " + saved.location + " برای نمایش دقیق فونت انتخابی، همان فونت باید روی دستگاه مقصد نصب باشد.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "ساخت فایل Word ناموفق بود.");
@@ -364,9 +392,8 @@ export default function PdfToWordWorkspace() {
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen max-w-4xl px-4 py-8">
-      <header className="mb-6 rounded-3xl bg-[#082337] p-6 text-white">
-        <span className="text-2xl">📄</span>
-        <h1 className="mt-3 text-2xl font-black">تبدیل PDF به Word</h1>
+      <header className="mb-6 rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
+        <div className="flex items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10"><ArrowRight size={18}/></Link><span className="text-2xl">📄</span><h1 className="text-xl font-black">تبدیل PDF به Word</h1></div>
         <p className="mt-2 text-sm leading-7 text-slate-300">استخراج متن، حفظ جهت راست‌به‌چپ و ساخت سند DOCX؛ در Android تبدیل در پس‌زمینه ادامه پیدا می‌کند.</p>
       </header>
       <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5">
@@ -380,19 +407,21 @@ export default function PdfToWordWorkspace() {
         </label>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm font-bold">فونت سند Word
-            <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy || !canUseFontControls}>
-              {FONT_CHOICES.map((choice) => <option key={choice.family} value={choice.family}>{choice.label}</option>)}
+          <label className="text-sm font-bold">
+            <span className="mb-2 flex items-center gap-2">فونت سند Word <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800"><Crown size={12}/> پلاس</span></span>
+            <select className="mt-2 min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" value={font} onChange={(event) => setFont(event.target.value)} disabled={busy}>
+              <option value="">پیش‌فرض Word · رایگان</option>
+              {FONT_CHOICES.map((choice) => <option key={choice.family} value={choice.family}>{choice.label} · پلاس</option>)}
             </select>
           </label>
           <div className="flex flex-col justify-end gap-2 text-sm">
             <label className="flex items-center gap-2"><input type="checkbox" checked={includePageBreaks} onChange={(event) => setIncludePageBreaks(event.target.checked)} disabled={busy} />شروع هر صفحه PDF در صفحه جدید</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={canReconstructTables && preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy || !canReconstructTables} />تشخیص و ساخت جدول در Word</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={preserveTables} onChange={(event) => setPreserveTables(event.target.checked)} disabled={busy} />تشخیص و ساخت جدول در Word <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-black text-amber-800"><Crown size={12}/> پلاس</span></label>
           </div>
         </div>
 
         <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6">
-          پردازش، انتخاب فونت و بازسازی جدول در این ابزار رایگان است و به اشتراک توسن پلاس نیاز ندارد.
+          تحلیل و پیش‌نمایش متن و خروجی با فونت پیش‌فرض Word برای همه کاربران رایگان است. فقط انتخاب فونت اختصاصی و بازسازی جدول به توسن پلاس نیاز دارد؛ گزینه «پیش‌فرض Word» را برای دریافت رایگان انتخاب کنید.
         </div>
         <button type="button" disabled={!file || busy} onClick={() => void analyze()} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Eye size={18} />}{Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" ? "شروع تبدیل PDF به Word در پس‌زمینه" : "تحلیل PDF و نمایش پیش‌نمایش"}

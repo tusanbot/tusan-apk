@@ -9,6 +9,19 @@ import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePas
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
+const ALLOWED_SIGNUP_EMAIL_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
+  "yahoo.com", "yahoo.co.uk", "icloud.com", "me.com", "mac.com", "proton.me",
+  "protonmail.com", "protonmail.ch", "pm.me", "fastmail.com", "gmx.com", "gmx.de",
+  "zoho.com", "yandex.com", "yandex.ru", "tuta.com", "tutanota.com",
+  "iran.ir", "mail.iran.ir", "post.ir", "mail.post.ir", "chmail.ir", "mailfa.com",
+]);
+
+function isAllowedSignupEmail(email: string) {
+  const parts = email.trim().toLowerCase().split("@");
+  return parts.length === 2 && ALLOWED_SIGNUP_EMAIL_DOMAINS.has(parts[1]);
+}
+
 function getAuthRedirectUrl() {
  if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
   return "ir.tusancn.tools://auth/callback";
@@ -37,6 +50,45 @@ async function gatewayErrorMessage(error: unknown, fallback: string): Promise<st
     }
   }
   return error instanceof Error ? error.message : fallback;
+}
+
+function authErrorMessage(error: unknown, fallback: string): string {
+  const candidate = error && typeof error === "object"
+    ? error as { message?: unknown; code?: unknown; status?: unknown }
+    : {};
+  const message = typeof candidate.message === "string" ? candidate.message : "";
+  const code = typeof candidate.code === "string" ? candidate.code.toLowerCase() : "";
+  const combined = `${code} ${message}`.toLowerCase();
+
+  if (/redirect_to_not_allowed|redirect url.*not allowed|redirect.*allow.?list/.test(combined)) {
+    return "تنظیم پیوند بازگشت برنامه کامل نیست. نشانی ir.tusancn.tools://auth/callback باید در فهرست پیوندهای مجاز احراز هویت ثبت شود.";
+  }
+  if (/email_not_confirmed/.test(combined)) {
+    return "ایمیل حساب هنوز تأیید نشده است. لینک تأیید را از صندوق ورودی یا پوشه هرزنامه باز کنید.";
+  }
+  if (/email_exists|user_already_exists|already registered/.test(combined)) {
+    return "برای این ایمیل قبلاً حسابی ایجاد شده است. وارد حساب شوید یا از گزینه فراموشی رمز عبور استفاده کنید.";
+  }
+  if (/over_email_send_rate_limit|email.*rate.?limit|too many requests/.test(combined)) {
+    return "تعداد درخواست‌های ارسال ایمیل بیش از حد مجاز است. کمی بعد دوباره تلاش کنید.";
+  }
+  if (/weak_password|password.*(too short|at least)/.test(combined)) {
+    return "رمز عبور باید حداقل ۸ نویسه داشته باشد.";
+  }
+  if (/email_address_invalid|invalid email/.test(combined)) {
+    return "نشانی ایمیل معتبر نیست. آن را بررسی و دوباره وارد کنید.";
+  }
+  if (/signup_disabled|email_provider_disabled/.test(combined)) {
+    return "ثبت‌نام با ایمیل در حال حاضر در دسترس نیست. تنظیمات احراز هویت باید بررسی شود.";
+  }
+  if (/دامنه ایمیل شما پشتیبانی نمی‌شود|برای ثبت‌نام باید از یک نشانی ایمیل معتبر/.test(message)) {
+    return message;
+  }
+  if (/database error saving new user|error saving new user|database error/.test(combined)) {
+    return "ثبت حساب در پایگاه داده کامل نشد. اگر از ایمیل پشتیبانی‌شده استفاده می‌کنید، دوباره تلاش کنید؛ در صورت تکرار، با پشتیبانی تماس بگیرید.";
+  }
+  if (message && /[\u0600-\u06FF]/.test(message)) return message;
+  return fallback;
 }
 
 export default function AiProfileWorkspace() {
@@ -130,7 +182,7 @@ export default function AiProfileWorkspace() {
         if (!error && Array.isArray(result.models)) {
           setFingerprint(result.fingerprint ?? "");
           setModels(result.models);
-          setSelectedModel(result.models.includes("llama-3.3-70b-versatile") ? "llama-3.3-70b-versatile" : result.models[0] ?? "");
+          setSelectedModel(result.models.includes("openai/gpt-oss-120b") ? "openai/gpt-oss-120b" : result.models[0] ?? "");
         }
       });
     return () => { active = false; };
@@ -139,8 +191,9 @@ export default function AiProfileWorkspace() {
   async function submitAuth() {
     const supabase = getAppSupabase();
     if (!supabase) return;
-    const normalizedEmail=email.trim();
+    const normalizedEmail=email.trim().toLowerCase();
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){setNotice("نشانی ایمیل معتبر وارد کنید.");return;}
+    if(mode==="signup"&&!isAllowedSignupEmail(normalizedEmail)){setNotice("برای ایجاد حساب، از ایمیل‌های معتبر پشتیبانی‌شده مانند Gmail، Outlook، Yahoo، iCloud، Proton یا سرویس‌های ایرانی چاپار، میل‌فا، ایمیل ملی و پست استفاده کنید.");return;}
     if(mode==="signup"&&password.length<8){setNotice("رمز عبور برای حساب جدید باید حداقل ۸ نویسه باشد.");return;}
     if(mode==="signin"&&password.length<6){setNotice("رمز عبور را کامل وارد کنید.");return;}
     setBusy(true); setNotice("");
@@ -149,12 +202,21 @@ export default function AiProfileWorkspace() {
         const { data, error } = await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: getAuthRedirectUrl(), data: { display_name: displayName.trim() } } });
         if (error) throw error;
         if (data.user && data.session) {
-          await supabase.from("app_profiles").upsert({ user_id: data.user.id, display_name: displayName.trim() || null });
+          const { error: profileError } = await supabase.from("app_profiles").upsert({
+            user_id: data.user.id,
+            display_name: displayName.trim() || null,
+          });
+          if (profileError) console.warn("New account profile could not be initialized.", profileError.message);
           setUser(data.user);
           setPendingConfirmation(false);
         } else {
+          // With email confirmation enabled, Supabase intentionally returns no
+          // session until the confirmation link is opened. Existing confirmed
+          // accounts may also receive an obfuscated user response.
           setPendingConfirmation(true);
-          setNotice("حساب ایجاد شد. لینک تأیید را از ایمیل خود باز کنید؛ در صورت نیاز می‌توانید آن را دوباره ارسال کنید.");
+          setNotice(data.user
+            ? "حساب ایجاد شد. لینک تأیید را از ایمیل خود باز کنید؛ صندوق هرزنامه را هم بررسی کنید."
+            : "اگر این ایمیل قبلاً حساب نداشته باشد، لینک تأیید ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کنید.");
         }
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
@@ -163,14 +225,17 @@ export default function AiProfileWorkspace() {
         setPendingConfirmation(false);
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "ورود یا ثبت‌نام انجام نشد.";
-      if (/email not confirmed/i.test(message)) {
+      const candidate = error && typeof error === "object"
+        ? error as { message?: unknown; code?: unknown }
+        : {};
+      const rawMessage = typeof candidate.message === "string" ? candidate.message : "";
+      if (/email_not_confirmed|email not confirmed/i.test(`${candidate.code ?? ""} ${rawMessage}`)) {
         setPendingConfirmation(true);
         setNotice("ایمیل حساب هنوز تأیید نشده است. لینک تأیید را دوباره ارسال کنید.");
-      } else if (/invalid login credentials/i.test(message)) {
+      } else if (/invalid login credentials/i.test(rawMessage)) {
         setNotice("ایمیل یا رمز عبور صحیح نیست.");
       } else {
-        setNotice(message);
+        setNotice(authErrorMessage(error, "ورود یا ایجاد حساب انجام نشد. اتصال اینترنت و اطلاعات واردشده را بررسی کنید."));
       }
     } finally { setBusy(false); }
   }
@@ -226,7 +291,7 @@ export default function AiProfileWorkspace() {
       if (error || result.error) throw new Error(result.error || error?.message || "ثبت کلید انجام نشد.");
       setFingerprint(result.fingerprint ?? "");
       setModels(result.models ?? []);
-      setSelectedModel(result.models?.[0] ?? "");
+      setSelectedModel(result.models?.includes("openai/gpt-oss-120b") ? "openai/gpt-oss-120b" : result.models?.[0] ?? "");
       setApiKey("");
       setNotice("کلید Groq اعتبارسنجی و به‌صورت رمزگذاری‌شده ذخیره شد.");
     } catch (error) {
@@ -286,8 +351,22 @@ export default function AiProfileWorkspace() {
     const supabase=getAppSupabase();
     if(!supabase||!email.trim())return;
     setBusy(true);setNotice("");
-    try { const {error}=await supabase.auth.resend({type:"signup",email:email.trim(),options:{emailRedirectTo:getAuthRedirectUrl()}});if(error)throw error;setNotice("لینک تأیید دوباره ارسال شد؛ صندوق ورودی و پوشه هرزنامه را بررسی کنید."); }
-    catch(error){setNotice(error instanceof Error?error.message:"ارسال مجدد لینک تأیید انجام نشد.");}
+    try {
+      const normalizedEmail = email.trim().toLowerCase();
+      if (!isAllowedSignupEmail(normalizedEmail)) {
+        setNotice("برای ارسال لینک تأیید، از یکی از سرویس‌دهندگان ایمیل پشتیبانی‌شده استفاده کنید.");
+        return;
+      }
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: normalizedEmail,
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
+      if (error) throw error;
+      setNotice("در صورت وجود حساب تأییدنشده، لینک تأیید دوباره ارسال می‌شود. صندوق ورودی و هرزنامه را بررسی کنید.");
+    } catch (error) {
+      setNotice(authErrorMessage(error, "ارسال مجدد لینک تأیید انجام نشد. کمی بعد دوباره تلاش کنید."));
+    }
     finally{setBusy(false);}
   }
 
@@ -336,7 +415,7 @@ export default function AiProfileWorkspace() {
       <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
       <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
       <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">حساب مستقل اپلیکیشن توسن و مدیریت امن کلیدهای Groq و Ditfa؛ بدون اتصال به حساب سایت.</p>
+      <p className="mt-2 text-sm leading-7 text-slate-300">مدیریت حساب کاربری توسن و کلیدهای اختصاصی Groq و Ditfa.</p>
     </header>
 
     {recoveryMode && user ? <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7"><h2 className="text-lg font-black">تعیین رمز عبور جدید</h2><p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">رمز عبور جدید حساب خود را وارد کنید.</p><label className="mt-4 block text-sm font-bold">رمز عبور جدید<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><button type="button" disabled={busy||newPassword.length<8} onClick={updatePassword} className="mt-4 min-h-12 w-full rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال ذخیره…":"ثبت رمز عبور جدید"}</button></section> : !configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
@@ -349,7 +428,8 @@ export default function AiProfileWorkspace() {
       {mode==="signup"&&<label className="mb-3 block text-sm font-bold">نام نمایشی<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>}
       <label className="mb-3 block text-sm font-bold">ایمیل<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
-      <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب مستقل":"ورود به حساب"}</button>
+      {mode==="signup"&&<p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">رمز عبور باید حداقل ۸ نویسه داشته باشد. ثبت‌نام با ایمیل‌های معتبر و پشتیبانی‌شده انجام می‌شود.</p>}
+      <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب":"ورود به حساب"}</button>
       {pendingConfirmation&&<button type="button" disabled={busy||!email.trim()} onClick={resendConfirmation} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold">ارسال مجدد لینک تأیید ایمیل</button>}
       {mode==="signin"&&<button type="button" disabled={busy||!email.trim()} onClick={requestPasswordReset} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold text-[var(--primary)]">فراموشی رمز عبور</button>}
     </section> : <div className="space-y-4">
@@ -365,6 +445,7 @@ export default function AiProfileWorkspace() {
       <ProfilePanel title="Ditfa · تبدیل متن به گفتار فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · تبدیل متن به گفتار فارسی</h2>
         <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید API درگاه Ditfa را برای تولید فایل صوتی از متن فارسی وارد کنید. اتصال با API واقعی اعتبارسنجی و سپس با AES-GCM در سرور ذخیره می‌شود. کلید باید با sk-dp- شروع شود؛ نیازی به Region نیست.</p>
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6"><strong>روش دریافت کلید Ditfa</strong><ol className="mt-1 list-decimal space-y-1 pr-5"><li>در <a href="https://platform.ditfa.com" target="_blank" rel="noreferrer" className="font-bold text-[var(--primary)] underline">کنسول Ditfa Platform</a> حساب بسازید یا وارد شوید.</li><li>در بخش API Keys کلید جدید بسازید و سقف هزینه و مدل‌های مجاز را تنظیم کنید.</li><li>کلید با پیشوند <code dir="ltr">sk-dp-</code> فقط هنگام ساخت نمایش داده می‌شود؛ همان لحظه کپی و در اینجا وارد کنید.</li></ol><p className="mt-2">این سرویس از اعتبار پیش‌پرداختی دلاری استفاده می‌کند. <a href="https://ditfa.com/docs/api" target="_blank" rel="noreferrer" className="font-bold underline">راهنمای رسمی API و هزینه‌ها</a></p></div>
         {ditfaFingerprint && <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>Ditfa متصل است · شناسه {ditfaFingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Ditfa API Key<input dir="ltr" autoComplete="off" spellCheck={false} type="password" value={ditfaApiKey} onChange={e=>setDitfaApiKey(e.target.value)} placeholder="sk-dp-..." className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
         <button disabled={busy||!ditfaApiKey.trim()} onClick={saveDitfaKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید Ditfa"}</button>
@@ -374,7 +455,8 @@ export default function AiProfileWorkspace() {
 
       <ProfilePanel title="کلید شخصی Groq">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>کلید شخصی Groq</h2>
-        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید فقط برای اعتبارسنجی از دستگاه ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">کلید Groq فقط برای اعتبارسنجی ارسال و سپس در سرور با AES-GCM رمزگذاری می‌شود. مدل پیش‌فرض ابزارهای متنی openai/gpt-oss-120b است؛ کلید خام در مرورگر یا APK نگهداری نمی‌شود.</p>
+        <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs leading-6"><strong>روش دریافت کلید Groq</strong><ol className="mt-1 list-decimal space-y-1 pr-5"><li>در <a href="https://console.groq.com" target="_blank" rel="noreferrer" className="font-bold text-[var(--primary)] underline">Groq Console</a> ثبت‌نام و وارد شوید.</li><li>صفحه <a href="https://console.groq.com/keys" target="_blank" rel="noreferrer" className="font-bold text-[var(--primary)] underline">API Keys</a> را باز کنید.</li><li>Create API Key را بزنید، نام کلید را تعیین و مقدار کامل با پیشوند <code dir="ltr">gsk_</code> را همان لحظه کپی کنید؛ بعداً دوباره نمایش داده نمی‌شود.</li><li>کلید را در این بخش وارد و «اعتبارسنجی و ذخیره امن» را انتخاب کنید.</li></ol><a href="https://console.groq.com/docs/quickstart" target="_blank" rel="noreferrer" className="mt-2 inline-block font-bold text-[var(--primary)] underline">راهنمای رسمی Groq API</a></div>
         {fingerprint&&<div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800"><ShieldCheck size={18}/>کلید ثبت‌شده · شناسه {fingerprint}</div>}
         <label className="mt-4 block text-sm font-bold">Groq API Key<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input dir="ltr" autoComplete="off" spellCheck={false} type={showKey?"text":"password"} value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="gsk_..." className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowKey(!showKey)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش کلید">{showKey?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
         <button disabled={busy||!apiKey.trim()} onClick={saveKey} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اعتبارسنجی و ذخیره امن کلید"}</button>
@@ -391,6 +473,5 @@ export default function AiProfileWorkspace() {
       <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-950"><div className="flex items-center gap-2 font-black"><CheckCircle2 size={18}/>آماده‌سازی اشتراک مستقل</div><p className="mt-1">ساختار حساب، اشتراک و ثبت مصرف در پایگاه داده آماده شده است. اعتبار رایگان و خرید اشتراک تا زمان پیاده‌سازی کنترل سهمیه و پرداخت، فعال نیست.</p></section>
     </div>}
     {notice&&<p role="status" className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">{notice}</p>}
-    <p className="mt-6 text-center text-xs text-[var(--text-muted)]">حساب این بخش مستقل از حساب کاربری سایت tusancn.ir است.</p>
   </main>;
 }

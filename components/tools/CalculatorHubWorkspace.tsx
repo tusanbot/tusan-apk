@@ -21,9 +21,8 @@ export default function CalculatorHubWorkspace() {
 
   return (
     <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl space-y-4 px-4 pb-20 pt-6 sm:px-6">
-      <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-        <Link href="/tools" className="tool-back-link inline-flex items-center gap-2"><ArrowRight size={16}/> بازگشت به ابزارها</Link>
-        <div className="mt-4 flex items-center gap-3"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10"><Calculator size={27}/></span><h1 className="text-2xl font-black">ماشین‌حساب جامع</h1></div>
+      <header className="tool-workspace-hero rounded-3xl bg-[#082337] p-4 text-white sm:p-6">
+        <div className="flex items-center gap-3"><Link href="/tools" aria-label="بازگشت به ابزارها" className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10"><ArrowRight size={18}/></Link><span className="grid h-10 w-10 place-items-center rounded-xl bg-white/10"><Calculator size={23}/></span><h1 className="text-xl font-black">ماشین‌حساب جامع</h1></div>
         <p className="mt-2 text-sm leading-7 text-slate-300">پنج ابزار محاسباتی در یک محیط یکپارچه؛ بدون جابه‌جایی بین صفحه‌های جداگانه و کاملاً آفلاین.</p>
       </header>
       <nav className="grid grid-cols-2 gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 sm:grid-cols-5" aria-label="انتخاب ابزار محاسباتی">
