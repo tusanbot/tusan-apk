@@ -9,7 +9,9 @@
 
 ## GitHub Actions configuration
 
-Add the RSA **public** key shown in the Cafe Bazaar developer panel as a repository Actions variable:
+**Release sequencing:** Bazaar provides the app-specific RSA public key only after the app has been uploaded/published in the developer panel. Therefore, do not block the first signed submission build on this key. Build and submit the initial release with the billing bridge unconfigured (fail-closed); after Bazaar provides the key, add it as a repository Actions variable and build a follow-up update with billing verification configured.
+
+After the key is issued, add the RSA **public** key shown in the Cafe Bazaar developer panel as a repository Actions variable:
 
 - Name: `BAZAAR_RSA_PUBLIC_KEY`
 - Value: the public RSA key from the Bazaar in-app billing settings
@@ -54,16 +56,24 @@ A successful native callback is **not** sufficient to grant Tosan Plus. The rece
 - The email-domain trigger is active. Supabase Auth email confirmation was separately confirmed enabled by the project owner. The database allowlist is authoritative; domain allowlisting itself does not prove mailbox ownership.
 - The phase-two migration `20261213140000_lock_down_legacy_quota_rpcs_after_client_rollout.sql` is intentionally **not applied**. Keep legacy quota RPC grants during the compatibility window for older installed clients; apply phase two only after the new client rollout and old-client support window end.
 - `checkout_enabled` remains `false` for all four subscription periods. No live purchase flow is enabled.
-- The GitHub Actions variable `BAZAAR_RSA_PUBLIC_KEY` and the four Supabase Bazaar secrets have not been verified for presence. A missing GitHub variable leaves the native billing bridge unconfigured and fail-closed; a missing server secret causes receipt verification to fail closed. Do not describe Bazaar checkout as ready.
+- The GitHub Actions variable `BAZAAR_RSA_PUBLIC_KEY` is intentionally pending until Bazaar issues the app-specific key after the initial app submission/publication. The four Supabase Bazaar secrets also remain unverified. The first signed submission build can proceed without the RSA key; the billing bridge must remain unconfigured and fail-closed until the key is added and a follow-up build is produced. Do not describe Bazaar checkout as ready.
 
-## Still required before real checkout
+## Release sequence and requirements before real checkout
 
-1. Configure the Bazaar public key variable.
-2. Create and confirm the four SKUs in the Bazaar panel.
-3. Set the Supabase Edge Function secret `BAZAAR_RSA_PUBLIC_KEY` to the same public key, and configure `BAZAAR_CLIENT_ID`, `BAZAAR_CLIENT_SECRET`, and `BAZAAR_REFRESH_TOKEN` from the authorized Developer API client.
+### Initial submission (before the RSA key is issued)
+
+1. Finish the release-readiness review and confirm the app identity, listing assets, privacy disclosures, and signing identity.
+2. Build the first signed APK/AAB from the approved `main` branch using the existing Android keystore secrets. The RSA key is not a prerequisite for this first build; the native billing bridge must remain unconfigured and purchases must fail closed.
+3. Upload the initial build to the Bazaar developer panel and complete the required submission/publication steps.
+4. Obtain the app-specific RSA public key from Bazaar after it becomes available.
+
+### Follow-up build and checkout enablement
+
+5. Configure the GitHub Actions variable `BAZAAR_RSA_PUBLIC_KEY` and set the matching Supabase Edge Function secret. Configure `BAZAAR_CLIENT_ID`, `BAZAAR_CLIENT_SECRET`, and `BAZAAR_REFRESH_TOKEN` from the authorized Developer API client.
+6. Create and confirm the four SKUs in the Bazaar panel.
 4. Migration `add_cafebazaar_subscription_billing` is already recorded as applied on the connected `Tools android` Supabase project (`jpetkaqdiqczhflzdmsj`; migration history version `20261212132859`). It maps the four SKUs and adds unique purchase-token protection while keeping checkout disabled. Do not apply it again; re-check migration history before any future rollout.
 5. The authenticated `bazaar-payment` Edge Function is deployed and ACTIVE as version 2 with `verify_jwt = true`. On 2026-12-19, the deployed source was compared with `supabase/functions/bazaar-payment/index.ts` on this branch: both were 19,423 characters and matched exactly. The deployed version includes the three client-required fixes: (a) restore treats receipts belonging to another Tosan account as a non-match instead of aborting the entire restore; (b) refresh can find locally expired subscriptions so a later Bazaar renewal can reactivate them; and (c) refresh returns `autoRenewing`. Do not redeploy this function unless its source changes. The function verifies signed purchase payloads, package, SKU and account-bound orders, validates live subscription expiry with the Developer API, then calls service-role-only idempotent activation/renewal/refund RPCs. Presence of `BAZAAR_RSA_PUBLIC_KEY`, `BAZAAR_CLIENT_ID`, `BAZAAR_CLIENT_SECRET`, and `BAZAAR_REFRESH_TOKEN` in Supabase secrets has not been verified; check presence without exposing values before checkout.
 6. The subscription screen is already connected to the native Poolakey bridge on Android; browser checkout continues to use Zarinpal. No duplicate integration work is needed.
 7. The four `subscription_periods` rows have the expected product IDs and prices (1m: 1,000,000 IRR; 3m: 2,840,000 IRR; 6m: 5,410,000 IRR; 12m: 10,000,000 IRR). All four were confirmed with `checkout_enabled = false` in the connected Supabase project. Keep checkout disabled until the Bazaar SKUs, public RSA key, Developer API credentials, and end-to-end purchase/restore tests are verified and explicitly approved.
 8. Configure periodic subscription reconciliation before launch, then test purchase, cancellation, restore, auto-renewal, expiry, refund and duplicate receipt handling on a device with Bazaar installed.
-9. Build and sign the final release using the existing Android keystore secrets.
+9. After configuring the RSA key and Developer API credentials, build and sign the follow-up release using the existing Android keystore secrets; then complete purchase, restore, renewal, expiry and refund tests before explicitly enabling checkout.
