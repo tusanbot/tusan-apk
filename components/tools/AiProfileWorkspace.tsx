@@ -5,7 +5,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePasswordRecovery } from "@/lib/supabase/client";
+import { clearPendingNativePasswordRecovery, getAppSupabase, getNativeAuthCallbackError, hasPendingNativePasswordRecovery, prepareNativeAuthCallbacks } from "@/lib/supabase/client";
 import QuotaDashboard from "@/components/tools/QuotaDashboard";
 
 interface NativeAuthBrowserPlugin { open(options: { url: string }): Promise<void>; }
@@ -122,11 +122,20 @@ export default function AiProfileWorkspace() {
   const authEventObserved = useRef(false);
 
   useEffect(() => {
+    const onNativeAuthError = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setNotice(detail?.message || "ورود گوگل کامل نشد. دوباره تلاش کنید.");
+      setBusy(false);
+    };
+    window.addEventListener("tusan:native-auth-error", onNativeAuthError);
+    const previousNativeAuthError = getNativeAuthCallbackError();
+    if (previousNativeAuthError) setNotice(previousNativeAuthError);
+
     const supabase = getAppSupabase();
     if (!supabase) {
       setConfigured(false);
       setLoading(false);
-      return;
+      return () => window.removeEventListener("tusan:native-auth-error", onNativeAuthError);
     }
 
     // Subscribe before reading the initial session. This prevents a slower
@@ -163,7 +172,7 @@ export default function AiProfileWorkspace() {
       setLoading(false);
     });
 
-    return () => data.subscription.unsubscribe();
+    return () => { data.subscription.unsubscribe(); window.removeEventListener("tusan:native-auth-error", onNativeAuthError); };
   }, []);
 
   useEffect(() => {
@@ -250,6 +259,10 @@ export default function AiProfileWorkspace() {
     setBusy(true);
     setNotice("");
     try {
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        // Register the deep-link listener before the browser can return from Google.
+        await prepareNativeAuthCallbacks();
+      }
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -264,7 +277,7 @@ export default function AiProfileWorkspace() {
       }
       if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
         await NativeAuthBrowser.open({ url: data.url });
-        setNotice("صفحه امن گوگل در مرورگر باز شد. پس از تأیید، به‌صورت خودکار به اپلیکیشن توسن بازمی‌گردید.");
+        setNotice("صفحه امن گوگل در مرورگر باز شد. پس از تأیید، ورود در اپلیکیشن تکمیل می‌شود.");
         setBusy(false);
       } else {
         window.location.assign(data.url);

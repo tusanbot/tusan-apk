@@ -24,6 +24,12 @@ await cp(path.join(root, "public/fonts/NotoSansArabic.ttf"), path.join(fontTarge
 
 const gradlePath = path.join(androidRoot, "app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
+const versionCodeMatch = gradle.match(/versionCode\s+(\d+)/);
+if (!versionCodeMatch) throw new Error("Android versionCode was not found in generated Gradle configuration");
+if (Number(versionCodeMatch[1]) < 2) {
+  gradle = gradle.replace(/versionCode\s+\d+/, "versionCode 2");
+  await writeFile(gradlePath, gradle);
+}
 const dependencies = [
   ['com.github.cafebazaar.Poolakey:poolakey', '    implementation "com.github.cafebazaar.Poolakey:poolakey:2.3.0"'],
   ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],

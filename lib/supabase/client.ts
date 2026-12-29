@@ -12,6 +12,7 @@ let nativeAuthCallbackBound = false;
 let nativeAuthCallbackBinding: Promise<void> | null = null;
 let nativeLifecycleBinding: Promise<void> | null = null;
 let nativeRecoveryPending = false;
+let nativeAuthCallbackError: string | null = null;
 const NATIVE_RECOVERY_KEY = "tusan-auth-recovery-pending";
 const nativeAuthCallbackTasks = new Map<string, Promise<boolean>>();
 const completedNativeAuthCodes = new Set<string>();
@@ -72,48 +73,86 @@ const nativeAuthStorage = {
   },
 };
 
-async function handleNativeAuthCallback(current: SupabaseClient, url: string) {
-  try {
-    const callback = new URL(url);
-    if (
-      callback.protocol !== "ir.tusancn.tools:" ||
-      callback.hostname !== "auth" ||
-      callback.pathname !== "/callback"
-    ) return;
-    const code = callback.searchParams.get("code");
-    if (!code || completedNativeAuthCodes.has(code)) return;
+function publishNativeAuthCallbackError(message: string, code?: string) {
+  nativeAuthCallbackError = message;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("tusan:native-auth-error", { detail: { message } }));
+  }
+  // Never log callback URLs, authorization codes, PKCE verifiers, or tokens.
+  if (code) console.warn("Native authentication callback failed.", code);
+}
 
-    // appUrlOpen and getLaunchUrl can report the same cold-start callback.
-    // Share one exchange promise so a one-time PKCE code is never consumed twice.
-    const existing = nativeAuthCallbackTasks.get(code);
-    if (existing) {
-      await existing;
-      return;
+export function getNativeAuthCallbackError(): string | null {
+  return nativeAuthCallbackError;
+}
+
+async function handleNativeAuthCallback(current: SupabaseClient, url: string): Promise<void> {
+  let callback: URL;
+  try { callback = new URL(url); } catch { return; }
+  if (callback.protocol !== "ir.tusancn.tools:" || callback.hostname !== "auth" || callback.pathname !== "/callback") return;
+
+  const providerError = callback.searchParams.get("error");
+  if (providerError) {
+    publishNativeAuthCallbackError("ورود گوگل کامل نشد. حساب را انتخاب کنید و دوباره تلاش کنید.", providerError);
+    return;
+  }
+  const code = callback.searchParams.get("code");
+  if (!code) {
+    publishNativeAuthCallbackError("پاسخ بازگشت از گوگل ناقص بود. لطفاً دوباره وارد شوید.", "missing_oauth_code");
+    return;
+  }
+  if (completedNativeAuthCodes.has(code)) return;
+
+  // appUrlOpen and getLaunchUrl can report the same cold-start callback.
+  // Share one exchange promise so a one-time PKCE code is never consumed twice.
+  const existing = nativeAuthCallbackTasks.get(code);
+  if (existing) { await existing; return; }
+
+  const task = (async () => {
+    const { data, error } = await current.auth.exchangeCodeForSession(code);
+    if (error) {
+      const errorCode = "code" in error && typeof error.code === "string" ? error.code : "oauth_exchange_failed";
+      const errorMessage = error.message.toLowerCase();
+      let message = "تبدیل پاسخ گوگل به نشست کاربری انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.";
+      if (/bad_code_verifier|flow_state_not_found|code_verifier/.test(errorCode + " " + errorMessage)) {
+        message = "اطلاعات امن ورود برای تأیید پاسخ گوگل پیدا نشد. صفحه ورود را دوباره از داخل اپلیکیشن باز کنید.";
+      } else if (/invalid_grant|invalid.*code|code.*(expired|used)/.test(errorCode + " " + errorMessage)) {
+        message = "لینک ورود گوگل منقضی یا قبلاً استفاده شده است. دوباره وارد شوید.";
+      } else if (/network|fetch failed|timeout/.test(errorMessage)) {
+        message = "ارتباط با سرویس احراز هویت برقرار نشد. اینترنت را بررسی و دوباره تلاش کنید.";
+      }
+      publishNativeAuthCallbackError(message, errorCode);
+      return false;
     }
-    const task = current.auth.exchangeCodeForSession(code).then(({ error }) => {
-      if (error) {
-        // Keep any existing local session intact if a callback is stale or invalid.
-        console.warn("Native authentication callback could not be exchanged.", error.message);
-        return false;
-      }
-      completedNativeAuthCodes.add(code);
-      if (completedNativeAuthCodes.size > 16) {
-        const oldest = completedNativeAuthCodes.values().next().value;
-        if (oldest) completedNativeAuthCodes.delete(oldest);
-      }
-      return true;
-    });
-    nativeAuthCallbackTasks.set(code, task);
-    try {
-      const exchanged = await task;
-      if (exchanged && await hasPendingNativePasswordRecovery() && window.location.pathname !== "/tools/ai-profile") {
-        window.location.replace("/tools/ai-profile?recovery=1");
-      }
-    } finally {
-      nativeAuthCallbackTasks.delete(code);
+    if (!data.session?.user) {
+      publishNativeAuthCallbackError("گوگل پاسخ ورود را پذیرفت، اما نشست کاربری ایجاد نشد.", "oauth_session_missing");
+      return false;
     }
-  } catch {
-    // Ignore unrelated app URLs and malformed callback payloads.
+    nativeAuthCallbackError = null;
+    completedNativeAuthCodes.add(code);
+    if (completedNativeAuthCodes.size > 16) {
+      const oldest = completedNativeAuthCodes.values().next().value;
+      if (oldest) completedNativeAuthCodes.delete(oldest);
+    }
+    if (await hasPendingNativePasswordRecovery() && window.location.pathname !== "/tools/ai-profile") {
+      window.location.replace("/tools/ai-profile?recovery=1");
+    }
+    return true;
+  })();
+
+  nativeAuthCallbackTasks.set(code, task);
+  try {
+    await task;
+  } catch (error) {
+    const candidate = error && typeof error === "object" ? error as { code?: unknown; message?: unknown } : {};
+    const errorCode = typeof candidate.code === "string" ? candidate.code : "oauth_callback_exception";
+    const detail = typeof candidate.message === "string" ? candidate.message.toLowerCase() : "";
+    const message = /secure|storage|decrypt|keystore/.test(detail)
+      ? "ذخیره‌سازی امن ورود در دستگاه در دسترس نیست. برنامه را ببندید و دوباره باز کنید."
+      : "پردازش پاسخ ورود گوگل در برنامه ناموفق بود. دوباره تلاش کنید.";
+    publishNativeAuthCallbackError(message, errorCode);
+  } finally {
+    nativeAuthCallbackTasks.delete(code);
   }
 }
 
@@ -144,28 +183,34 @@ async function bindNativeAuthCallbacks(current: SupabaseClient): Promise<void> {
   if (nativeAuthCallbackBinding) return nativeAuthCallbackBinding;
 
   nativeAuthCallbackBinding = (async () => {
-    try {
-      await App.addListener("appUrlOpen", ({ url: callbackUrl }) => {
-        void handleNativeAuthCallback(current, callbackUrl);
-      });
-      nativeAuthCallbackBound = true;
-    } catch (error) {
-      console.warn("Native authentication URL listener could not be registered.", error);
-    }
+    // Do not mark the listener as bound until Capacitor confirms registration.
+    await App.addListener("appUrlOpen", ({ url: callbackUrl }) => {
+      void handleNativeAuthCallback(current, callbackUrl);
+    });
+    nativeAuthCallbackBound = true;
 
-    // Read the cold-start URL even if listener registration failed. A later
-    // getAppSupabase() call can retry the listener without losing this callback.
+    // getLaunchUrl covers a callback that opened a terminated app. The same
+    // callback may also arrive through appUrlOpen, so exchange is deduplicated.
     try {
       const launch = await App.getLaunchUrl();
       if (launch?.url) await handleNativeAuthCallback(current, launch.url);
-    } catch {
-      // No launch URL is normal when the app is opened from its launcher icon.
+    } catch (error) {
+      const candidate = error && typeof error === "object" ? error as { code?: unknown } : {};
+      console.warn("Native launch URL could not be inspected.", typeof candidate.code === "string" ? candidate.code : "launch_url_unavailable");
     }
   })().finally(() => {
     nativeAuthCallbackBinding = null;
   });
 
   return nativeAuthCallbackBinding;
+}
+
+export async function prepareNativeAuthCallbacks(): Promise<void> {
+  const current = getAppSupabase();
+  if (!current) throw new Error("سرویس ورود در دسترس نیست.");
+  if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+    await bindNativeAuthCallbacks(current);
+  }
 }
 
 async function bindNativeLifecycle(current: SupabaseClient): Promise<void> {
@@ -234,7 +279,10 @@ export function getAppSupabase(): SupabaseClient | null {
 
   if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
     const current = client;
-    void bindNativeAuthCallbacks(current);
+    void bindNativeAuthCallbacks(current).catch((error) => {
+      const candidate = error && typeof error === "object" ? error as { code?: unknown } : {};
+      publishNativeAuthCallbackError("ثبت پیوند بازگشت ورود در برنامه انجام نشد. برنامه را دوباره باز کنید و تلاش کنید.", typeof candidate.code === "string" ? candidate.code : "listener_registration_failed");
+    });
     void bindNativeLifecycle(current);
   }
 
