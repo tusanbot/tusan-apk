@@ -6,12 +6,16 @@ const androidRoot = path.join(root, "android");
 const sourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/background");
 const targetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/background");
 const billingSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/billing");
+const authSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/auth");
 const billingTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/billing");
+const authTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/auth");
 
 await mkdir(targetRoot, { recursive: true });
 await cp(sourceRoot, targetRoot, { recursive: true });
 await mkdir(billingTargetRoot, { recursive: true });
 await cp(billingSourceRoot, billingTargetRoot, { recursive: true });
+await mkdir(authTargetRoot, { recursive: true });
+await cp(authSourceRoot, authTargetRoot, { recursive: true });
 
 // Bundle a licensed Persian/Arabic font for native Word-to-PDF rendering.
 const fontTarget = path.join(androidRoot, "app/src/main/assets/fonts");
@@ -136,6 +140,7 @@ function ensurePluginRegistration(source, className) {
 const plugins = [
   { className: "TosanBackgroundPlugin", packageName: "ir.tusancn.tools.background" },
   { className: "TosanBazaarBillingPlugin", packageName: "ir.tusancn.tools.billing" },
+  { className: "TosanAuthBrowserPlugin", packageName: "ir.tusancn.tools.auth" },
 ];
 for (const plugin of plugins) {
   source = ensurePluginImport(source, plugin.className, plugin.packageName);
@@ -235,4 +240,4 @@ setApplicationAttribute("android:fullBackupContent", "@xml/backup_rules");
 setApplicationAttribute("android:dataExtractionRules", "@xml/data_extraction_rules");
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager and Cafe Bazaar billing bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");
+console.log("Installed Tosan WorkManager, Cafe Bazaar billing and external OAuth browser bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");

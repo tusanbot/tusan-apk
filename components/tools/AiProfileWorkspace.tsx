@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePasswordRecovery } from "@/lib/supabase/client";
+import QuotaDashboard from "@/components/tools/QuotaDashboard";
+
+interface NativeAuthBrowserPlugin { open(options: { url: string }): Promise<void>; }
+const NativeAuthBrowser = registerPlugin<NativeAuthBrowserPlugin>("TosanAuthBrowser");
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
@@ -240,6 +244,37 @@ export default function AiProfileWorkspace() {
     } finally { setBusy(false); }
   }
 
+  async function signInWithGoogle() {
+    const supabase = getAppSupabase();
+    if (!supabase) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: getAuthRedirectUrl(),
+          skipBrowserRedirect: true,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+      if (!data.url || !data.url.startsWith("https://")) {
+        throw new Error("نشانی امن ورود گوگل دریافت نشد.");
+      }
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        await NativeAuthBrowser.open({ url: data.url });
+        setNotice("صفحه امن گوگل در مرورگر باز شد. پس از تأیید، به‌صورت خودکار به اپلیکیشن توسن بازمی‌گردید.");
+        setBusy(false);
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch (error) {
+      setNotice(authErrorMessage(error, "شروع ورود با گوگل ناموفق بود. تنظیمات Google Provider و نشانی بازگشت را بررسی کنید."));
+      setBusy(false);
+    }
+  }
+
   async function requestPasswordReset() {
     const supabase = getAppSupabase();
     if (!supabase || !email.trim()) { setNotice("ابتدا ایمیل حساب خود را وارد کنید."); return; }
@@ -430,6 +465,11 @@ export default function AiProfileWorkspace() {
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
       {mode==="signup"&&<p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">رمز عبور باید حداقل ۸ نویسه داشته باشد. ثبت‌نام با ایمیل‌های معتبر و پشتیبانی‌شده انجام می‌شود.</p>}
       <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب":"ورود به حساب"}</button>
+      <div className="my-4 flex items-center gap-3 text-xs text-[var(--text-muted)]"><span className="h-px flex-1 bg-[var(--border)]"/><span>یا</span><span className="h-px flex-1 bg-[var(--border)]"/></div>
+      <button type="button" disabled={busy} onClick={signInWithGoogle} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] font-bold transition hover:bg-[var(--surface-muted)] disabled:opacity-50">
+        <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5"><path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"/><path fill="#FF3D00" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z"/><path fill="#4CAF50" d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.8a20 20 0 0 0 0 17.6l6.8-5.3Z"/><path fill="#1976D2" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z"/></svg>
+        ورود با حساب Google
+      </button>
       {pendingConfirmation&&<button type="button" disabled={busy||!email.trim()} onClick={resendConfirmation} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold">ارسال مجدد لینک تأیید ایمیل</button>}
       {mode==="signin"&&<button type="button" disabled={busy||!email.trim()} onClick={requestPasswordReset} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold text-[var(--primary)]">فراموشی رمز عبور</button>}
     </section> : <div className="space-y-4">
@@ -440,7 +480,9 @@ export default function AiProfileWorkspace() {
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
       </ProfilePanel>
 
-
+      <ProfilePanel title="سهمیه‌های ابزارها">
+        <QuotaDashboard />
+      </ProfilePanel>
 
       <ProfilePanel title="Ditfa · تبدیل متن به گفتار فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · تبدیل متن به گفتار فارسی</h2>
@@ -470,7 +512,7 @@ export default function AiProfileWorkspace() {
         <button disabled={busy||!prompt.trim()||!selectedModel} onClick={runPrompt} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"ارسال درخواست آزمایشی"}</button>
         {answer&&<div className="mt-4 whitespace-pre-wrap rounded-xl bg-[var(--surface-muted)] p-4 text-sm leading-8">{answer}</div>}
       </ProfilePanel>
-      <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-950"><div className="flex items-center gap-2 font-black"><CheckCircle2 size={18}/>آماده‌سازی اشتراک مستقل</div><p className="mt-1">ساختار حساب، اشتراک و ثبت مصرف در پایگاه داده آماده شده است. اعتبار رایگان و خرید اشتراک تا زمان پیاده‌سازی کنترل سهمیه و پرداخت، فعال نیست.</p></section>
+      <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-950"><div className="flex items-center gap-2 font-black"><CheckCircle2 size={18}/>آماده‌سازی اشتراک مستقل</div><p className="mt-1">ساختار حساب و اشتراک آماده است. سهمیه‌های رایگان از سمت سرور محاسبه و ثبت می‌شوند؛ خرید اشتراک تا تکمیل تنظیمات و آزمون نهایی درگاه فعال نخواهد شد.</p></section>
     </div>}
     {notice&&<p role="status" className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">{notice}</p>}
   </main>;
