@@ -149,14 +149,21 @@ const plugins = [
   { className: "TosanAuthBrowserPlugin", packageName: "ir.tusancn.tools.auth" },
 ];
 for (const plugin of plugins) {
-  source = ensurePluginImport(source, plugin.className, plugin.packageName);
-  source = ensurePluginRegistration(source, plugin.className);
-}
-for (const plugin of plugins) {
   const registration = language === "java"
     ? `registerPlugin(${plugin.className}.class);`
     : `registerPlugin(${plugin.className}::class.java)`;
   if (!source.includes(registration)) throw new Error(`Registration verification failed for ${plugin.className}`);
+}
+
+// Android does not replace Activity.getIntent() automatically for an existing singleTask Activity.
+// Keep the newest OAuth deep link available to Capacitor App.getLaunchUrl() after onNewIntent.
+if (!/\bonNewIntent\s*\(/.test(source)) {
+  const method = language === "java"
+    ? "\n    @Override\n    public void onNewIntent(android.content.Intent intent) {\n        super.onNewIntent(intent);\n        setIntent(intent);\n    }\n"
+    : "\n    override fun onNewIntent(intent: android.content.Intent) {\n        super.onNewIntent(intent)\n        setIntent(intent)\n    }\n";
+  const classEnd = source.lastIndexOf("}");
+  if (classEnd < 0) throw new Error("Could not locate the end of MainActivity for OAuth intent handling");
+  source = source.slice(0, classEnd) + method + source.slice(classEnd);
 }
 await writeFile(main, source);
 
@@ -186,6 +193,22 @@ if (!manifest.includes('android:scheme="ir.tusancn.tools"')) {
   manifest = manifest.replace(activityPattern, `$1${authFilter}$2`);
   await writeFile(manifestPath, manifest);
 }
+
+// Reuse the current WebView Activity for OAuth callbacks and route the URI through onNewIntent().
+const mainActivityTag = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/;
+const mainActivityMatch = manifest.match(mainActivityTag);
+if (!mainActivityMatch) throw new Error("Capacitor MainActivity manifest entry was not found");
+let mainActivityOpeningTag = mainActivityMatch[0];
+for (const [attribute, value] of [["android:launchMode", "singleTask"], ["android:exported", "true"]]) {
+  const attributePattern = new RegExp(attribute + '="[^"]*"');
+  if (attributePattern.test(mainActivityOpeningTag)) {
+    mainActivityOpeningTag = mainActivityOpeningTag.replace(attributePattern, attribute + '="' + value + '"');
+  } else {
+    mainActivityOpeningTag = mainActivityOpeningTag.replace(/>$/, ' ' + attribute + '="' + value + '">');
+  }
+}
+manifest = manifest.replace(mainActivityTag, mainActivityOpeningTag);
+await writeFile(manifestPath, manifest);
 
 if (!manifest.includes('xmlns:tools="http://schemas.android.com/tools"')) {
   manifest = manifest.replace("<manifest", '<manifest xmlns:tools="http://schemas.android.com/tools"');
