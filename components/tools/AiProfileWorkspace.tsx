@@ -118,6 +118,7 @@ export default function AiProfileWorkspace() {
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
+  const [bazaarDiagnostic, setBazaarDiagnostic] = useState<Record<string, unknown> | null>(null);
 
   const authEventObserved = useRef(false);
 
@@ -458,6 +459,39 @@ export default function AiProfileWorkspace() {
     finally{setBusy(false);}
   }
 
+  async function diagnoseBazaarToken() {
+    const supabase = getAppSupabase();
+    if (!supabase || user?.email?.trim().toLowerCase() !== "tusancofeenet@gmail.com") {
+      setNotice("این آزمون فقط برای حساب مالک مجاز است.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    setBazaarDiagnostic(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("bazaar-payment", {
+        body: { action: "diagnose_bazaar_token" },
+      });
+      let payload = (data ?? {}) as Record<string, unknown>;
+      if (error && error && typeof error === "object" && "context" in error) {
+        const context = (error as { context?: unknown }).context;
+        if (context instanceof Response) {
+          try { payload = await context.clone().json() as Record<string, unknown>; } catch { /* Keep the safe SDK error below. */ }
+        }
+      }
+      const safeResult: Record<string, unknown> = {};
+      for (const key of ["ok", "stage", "httpStatus", "accessTokenIssued", "expiresInSeconds", "packageName", "missingSecrets", "error"]) {
+        if (key in payload) safeResult[key] = payload[key];
+      }
+      if (error && !("error" in safeResult)) safeResult.error = "درخواست تشخیصی به تابع Supabase نرسید یا پاسخ قابل‌خواندن نبود.";
+      setBazaarDiagnostic(safeResult);
+    } catch {
+      setBazaarDiagnostic({ error: "اجرای آزمون ناموفق بود. اتصال اینترنت و نشست حساب را بررسی کنید." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const compactAuthHeader = !loading && configured && !user && !recoveryMode;
 
   return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-3 sm:px-6 sm:pt-6">
@@ -508,6 +542,21 @@ export default function AiProfileWorkspace() {
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
       </ProfilePanel>
 
+      {user.email?.trim().toLowerCase() === "tusancofeenet@gmail.com" && <ProfilePanel title="آزمون اتصال توسعه‌دهنده کافه‌بازار">
+        <h2 className="flex items-center gap-2 font-black"><ShieldCheck size={19}/>بررسی امن دریافت Access Token</h2>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">این آزمون فقط اعتبار Refresh Token و دریافت Access Token را بررسی می‌کند. هیچ خریدی انجام نمی‌شود و مقدار هیچ توکنی نمایش داده یا ذخیره نمی‌شود.</p>
+        <button type="button" disabled={busy} onClick={diagnoseBazaarToken} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اجرای آزمون اتصال بازار"}</button>
+        {bazaarDiagnostic && <div role="status" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm leading-7">
+          <strong>{bazaarDiagnostic.ok === true ? "دریافت Access Token موفق بود." : "نتیجه آزمون"}</strong>
+          {typeof bazaarDiagnostic.stage === "string" && <p>مرحله: <b dir="ltr">{bazaarDiagnostic.stage}</b></p>}
+          {typeof bazaarDiagnostic.httpStatus === "number" && <p>کد پاسخ بازار: <b dir="ltr">{bazaarDiagnostic.httpStatus}</b></p>}
+          {typeof bazaarDiagnostic.accessTokenIssued === "boolean" && <p>Access Token دریافت شد: <b>{bazaarDiagnostic.accessTokenIssued ? "بله" : "خیر"}</b></p>}
+          {typeof bazaarDiagnostic.expiresInSeconds === "number" && <p>مدت اعتبار: <b dir="ltr">{bazaarDiagnostic.expiresInSeconds} ثانیه</b></p>}
+          {typeof bazaarDiagnostic.packageName === "string" && <p>شناسه بسته: <b dir="ltr">{bazaarDiagnostic.packageName}</b></p>}
+          {Array.isArray(bazaarDiagnostic.missingSecrets) && <p>Secretهای مفقود: <b dir="ltr">{bazaarDiagnostic.missingSecrets.filter((v): v is string => typeof v === "string").join(", ") || "هیچ‌کدام"}</b></p>}
+          {typeof bazaarDiagnostic.error === "string" && <p className="text-red-600">{bazaarDiagnostic.error}</p>}
+        </div>}
+      </ProfilePanel>}
       <ProfilePanel title="سهمیه‌های ابزارها">
         <QuotaDashboard />
       </ProfilePanel>
