@@ -7,6 +7,8 @@ const sourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/
 const targetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/background");
 const billingSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/billing");
 const authSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/auth");
+const updaterSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/updater");
+const updaterTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/updater");
 const billingTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/billing");
 const authTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/auth");
 
@@ -16,6 +18,8 @@ await mkdir(billingTargetRoot, { recursive: true });
 await cp(billingSourceRoot, billingTargetRoot, { recursive: true });
 await mkdir(authTargetRoot, { recursive: true });
 await cp(authSourceRoot, authTargetRoot, { recursive: true });
+await mkdir(updaterTargetRoot, { recursive: true });
+await cp(updaterSourceRoot, updaterTargetRoot, { recursive: true });
 
 // Bundle a licensed Persian/Arabic font for native Word-to-PDF rendering.
 const fontTarget = path.join(androidRoot, "app/src/main/assets/fonts");
@@ -32,6 +36,7 @@ if (Number(versionCodeMatch[1]) < 2) {
 }
 const dependencies = [
   ['com.github.cafebazaar.Poolakey:poolakey', '    implementation "com.github.cafebazaar.Poolakey:poolakey:2.3.0"'],
+  ['com.github.cafebazaar:bazaarUpdater', '    implementation "com.github.cafebazaar:bazaarUpdater:1.2.1"'],
   ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],
   ['com.tom-roush:pdfbox-android', '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'],
   ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"'],
@@ -147,6 +152,7 @@ const plugins = [
   { className: "TosanBackgroundPlugin", packageName: "ir.tusancn.tools.background" },
   { className: "TosanBazaarBillingPlugin", packageName: "ir.tusancn.tools.billing" },
   { className: "TosanAuthBrowserPlugin", packageName: "ir.tusancn.tools.auth" },
+  { className: "TosanBazaarUpdaterPlugin", packageName: "ir.tusancn.tools.updater" },
 ];
 for (const plugin of plugins) {
   // Ensure custom Capacitor plugins are imported and registered before verifying.
@@ -276,4 +282,4 @@ setApplicationAttribute("android:fullBackupContent", "@xml/backup_rules");
 setApplicationAttribute("android:dataExtractionRules", "@xml/data_extraction_rules");
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager, Cafe Bazaar billing and external OAuth browser bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");
+console.log("Installed Tosan WorkManager, Cafe Bazaar billing/updater and external OAuth browser bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");

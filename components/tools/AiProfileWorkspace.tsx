@@ -8,6 +8,16 @@ import Link from "next/link";
 import { clearPendingNativePasswordRecovery, getAppSupabase, getNativeAuthCallbackError, hasPendingNativePasswordRecovery, prepareNativeAuthCallbacks } from "@/lib/supabase/client";
 import QuotaDashboard from "@/components/tools/QuotaDashboard";
 
+interface NativeBazaarUpdaterPlugin {
+  getNewVersionState(): Promise<{ state: string; error?: string }>;
+  getAutoUpdateState(): Promise<{ state: string; error?: string }>;
+  updateApplication(): Promise<void>;
+  enableAutoUpdate(): Promise<void>;
+  installDownloadedUpdate(): Promise<{ opened: boolean; message?: string }>;
+}
+const BazaarUpdaterBridge = registerPlugin<NativeBazaarUpdaterPlugin>("TosanBazaarUpdater");
+
+
 interface NativeAuthBrowserPlugin { open(options: { url: string }): Promise<void>; }
 const NativeAuthBrowser = registerPlugin<NativeAuthBrowserPlugin>("TosanAuthBrowser");
 
@@ -119,6 +129,9 @@ export default function AiProfileWorkspace() {
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
   const [bazaarDiagnostic, setBazaarDiagnostic] = useState<Record<string, unknown> | null>(null);
+  const [bazaarUpdateStatus, setBazaarUpdateStatus] = useState<{ version: string; automatic: string; error: string }>({ version: "UNKNOWN", automatic: "NOT_SUPPORTED", error: "" });
+  const [checkingBazaarUpdate, setCheckingBazaarUpdate] = useState(false);
+
 
   const authEventObserved = useRef(false);
 
@@ -459,6 +472,35 @@ export default function AiProfileWorkspace() {
     finally{setBusy(false);}
   }
 
+  async function checkBazaarUpdates() {
+    if (!Capacitor.isNativePlatform() || Capacitor.getPlatform() !== "android") { setNotice("بررسی به‌روزرسانی بازار فقط در نسخه اندروید در دسترس است."); return; }
+    setCheckingBazaarUpdate(true); setNotice("");
+    try {
+      const [version, automatic] = await Promise.all([BazaarUpdaterBridge.getNewVersionState(), BazaarUpdaterBridge.getAutoUpdateState()]);
+      setBazaarUpdateStatus({ version: version.state || "UNKNOWN", automatic: automatic.state || "NOT_SUPPORTED", error: [version.error, automatic.error].filter(Boolean).join(" · ") });
+    } catch (error) {
+      setBazaarUpdateStatus({ version: "UNKNOWN", automatic: "NOT_SUPPORTED", error: error instanceof Error ? error.message : "بررسی وضعیت بازار انجام نشد." });
+    } finally { setCheckingBazaarUpdate(false); }
+  }
+  async function openBazaarUpdate() {
+    setBusy(true); setNotice("");
+    try { await BazaarUpdaterBridge.updateApplication(); setNotice("درخواست باز کردن صفحه به‌روزرسانی در کافه‌بازار ارسال شد."); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "باز کردن کافه‌بازار برای به‌روزرسانی ناموفق بود."); }
+    finally { setBusy(false); }
+  }
+  async function enableBazaarAutoUpdate() {
+    setBusy(true); setNotice("");
+    try { await BazaarUpdaterBridge.enableAutoUpdate(); setNotice("صفحه تنظیمات به‌روزرسانی خودکار بازار باز شد. فعال‌سازی نهایی را در خود بازار تأیید کنید."); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "فعال‌سازی به‌روزرسانی خودکار ممکن نشد."); }
+    finally { setBusy(false); }
+  }
+  async function installDownloadedBazaarUpdate() {
+    setBusy(true); setNotice("");
+    try { const result = await BazaarUpdaterBridge.installDownloadedUpdate(); setNotice(result.message || "درخواست نصب نسخه دانلودشده به بازار ارسال شد."); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "تکمیل نصب نسخه دانلودشده ناموفق بود. دوباره وضعیت را بررسی کنید."); }
+    finally { setBusy(false); }
+  }
+
   async function diagnoseBazaarToken() {
     const supabase = getAppSupabase();
     if (!supabase || user?.email?.trim().toLowerCase() !== "tusancofeenet@gmail.com") {
@@ -540,6 +582,25 @@ export default function AiProfileWorkspace() {
         <p dir="ltr" className="mt-2 break-all text-left text-xs text-[var(--text-muted)]">{user.email}</p>
         <label className="mt-4 block text-sm font-bold">نام نمایشی<input value={displayName} onChange={e=>setDisplayName(e.target.value)} maxLength={80} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label>
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
+      </ProfilePanel>
+
+      <ProfilePanel title="به‌روزرسانی اپلیکیشن">
+        <h2 className="flex items-center gap-2 font-black"><RefreshCw size={19}/>به‌روزرسانی از کافه‌بازار</h2>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">نسخه جدید را از بازار بررسی کنید، نصب نسخه دانلودشده را ادامه دهید یا وضعیت و تنظیمات به‌روزرسانی خودکار را مدیریت کنید.</p>
+        <button type="button" disabled={checkingBazaarUpdate || busy} onClick={checkBazaarUpdates} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] font-bold disabled:opacity-50">
+          {checkingBazaarUpdate ? <LoaderCircle className="animate-spin"/> : <RefreshCw size={17}/>}بررسی وضعیت به‌روزرسانی
+        </button>
+        {Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android" ? <>
+          <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm leading-7">
+            <p>وضعیت نسخه: <b>{bazaarUpdateStatus.version === "NO_NEW_VERSION" ? "برنامه به‌روز است" : bazaarUpdateStatus.version === "NEW_VERSION_AVAILABLE" ? "نسخه جدید موجود است" : bazaarUpdateStatus.version === "NEW_VERSION_DOWNLOADED" ? "نسخه جدید دانلود شده و آماده نصب است" : "هنوز بررسی نشده یا وضعیت نامشخص است"}</b></p>
+            <p>به‌روزرسانی خودکار: <b>{bazaarUpdateStatus.automatic === "ENABLED" ? "فعال" : bazaarUpdateStatus.automatic === "DISABLED" ? "غیرفعال" : "پشتیبانی نمی‌شود یا هنوز بررسی نشده است"}</b></p>
+            {bazaarUpdateStatus.error && <p className="mt-1 text-xs text-[var(--text-muted)]">{bazaarUpdateStatus.error}</p>}
+          </div>
+          {bazaarUpdateStatus.version === "NEW_VERSION_AVAILABLE" && <button type="button" disabled={busy} onClick={openBazaarUpdate} className="mt-3 min-h-12 w-full rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">به‌روزرسانی در کافه‌بازار</button>}
+          {bazaarUpdateStatus.version === "NEW_VERSION_DOWNLOADED" && <button type="button" disabled={busy} onClick={installDownloadedBazaarUpdate} className="mt-3 min-h-12 w-full rounded-xl bg-[var(--primary)] px-4 font-black text-white disabled:opacity-50">تکمیل نصب نسخه دانلودشده</button>}
+          {bazaarUpdateStatus.automatic === "DISABLED" && <button type="button" disabled={busy} onClick={enableBazaarAutoUpdate} className="mt-3 min-h-12 w-full rounded-xl border border-[var(--primary)] px-4 font-bold text-[var(--primary)] disabled:opacity-50">فعال‌سازی به‌روزرسانی خودکار بازار</button>}
+          {bazaarUpdateStatus.version === "UNKNOWN" && <button type="button" disabled={busy} onClick={openBazaarUpdate} className="mt-3 min-h-12 w-full rounded-xl border border-[var(--border)] px-4 font-bold disabled:opacity-50">باز کردن صفحه توسن در بازار</button>}
+        </> : <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-6 text-amber-900">این قابلیت فقط در نسخه اندرویدی نصب‌شده از کافه‌بازار فعال است.</p>}
       </ProfilePanel>
 
       {user.email?.trim().toLowerCase() === "tusancofeenet@gmail.com" && <ProfilePanel title="آزمون اتصال توسعه‌دهنده کافه‌بازار">
