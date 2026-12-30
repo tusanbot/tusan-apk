@@ -497,8 +497,14 @@ export default function AiProfileWorkspace() {
   async function installDownloadedBazaarUpdate() {
     setBusy(true); setNotice("");
     try { const result = await BazaarUpdaterBridge.installDownloadedUpdate(); setNotice(result.message || "درخواست نصب نسخه دانلودشده به بازار ارسال شد."); }
-    catch (error) { setNotice(error instanceof Error ? error.message : "تکمیل نصب نسخه دانلودشده ناموفق بود. دوباره وضعیت را بررسی کنید."); }
-    finally { setBusy(false); }
+    catch {
+      try {
+        await BazaarUpdaterBridge.updateApplication();
+        setNotice("نصب نسخه دانلودشده از این مسیر انجام نشد؛ صفحه به‌روزرسانی معمولی کافه‌بازار باز شد.");
+      } catch (fallbackError) {
+        setNotice(fallbackError instanceof Error ? fallbackError.message : "تکمیل نصب ممکن نشد. صفحه اپلیکیشن را مستقیماً در کافه‌بازار باز کنید.");
+      }
+    } finally { setBusy(false); }
   }
 
   async function diagnoseBazaarToken() {
