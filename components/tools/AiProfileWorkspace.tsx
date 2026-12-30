@@ -458,13 +458,28 @@ export default function AiProfileWorkspace() {
     finally{setBusy(false);}
   }
 
-  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-      <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
-      <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
-      <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">مدیریت حساب کاربری توسن و کلیدهای اختصاصی Groq و Ditfa.</p>
-    </header>
+  const compactAuthHeader = !loading && configured && !user && !recoveryMode;
+
+  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-3 sm:px-6 sm:pt-6">
+    {compactAuthHeader ? (
+      <header className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#082337] px-4 py-3 text-white shadow-sm">
+        <Link href="/tools" className="inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-300"><ArrowRight size={15}/>بازگشت</Link>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10"><Bot size={19}/></span>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-black">پروفایل هوش مصنوعی</h1>
+            <p className="mt-0.5 text-[10px] text-slate-300">حساب کاربری توسن</p>
+          </div>
+        </div>
+      </header>
+    ) : (
+      <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
+        <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
+        <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
+        <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
+        <p className="mt-2 text-sm leading-7 text-slate-300">مدیریت حساب کاربری توسن و کلیدهای اختصاصی Groq و Ditfa.</p>
+      </header>
+    )}
 
     {recoveryMode && user ? <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7"><h2 className="text-lg font-black">تعیین رمز عبور جدید</h2><p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">رمز عبور جدید حساب خود را وارد کنید.</p><label className="mt-4 block text-sm font-bold">رمز عبور جدید<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><button type="button" disabled={busy||newPassword.length<8} onClick={updatePassword} className="mt-4 min-h-12 w-full rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال ذخیره…":"ثبت رمز عبور جدید"}</button></section> : !configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
       <strong>اتصال پایگاه داده هنوز پیکربندی نشده است.</strong>
