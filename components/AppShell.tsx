@@ -5,7 +5,8 @@ import Image from "next/image";
 import tosanLogo from "../assets/brand/tosan-logo.webp";
 import { usePathname, useRouter } from "next/navigation";
 import { App } from "@capacitor/app";
-import { useEffect, useState } from "react";
+import { registerPlugin } from "@capacitor/core";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone, Menu, X } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
@@ -14,6 +15,15 @@ import ToolHistoryPanel from "@/components/ToolHistoryPanel";
 import BackgroundOperationsPanel from "@/components/BackgroundOperationsPanel";
 import { isNativeAndroid } from "@/lib/billing/bazaar";
 import AppNotifications from "@/components/AppNotifications";
+
+interface NativeBazaarUpdaterPlugin {
+  getNewVersionState(): Promise<{ state: string; error?: string }>;
+  getAutoUpdateState(): Promise<{ state: string; error?: string }>;
+  updateApplication(): Promise<void>;
+  enableAutoUpdate(): Promise<void>;
+  installDownloadedUpdate(): Promise<{ opened: boolean; message?: string }>;
+}
+const BazaarUpdaterBridge = registerPlugin<NativeBazaarUpdaterPlugin>("TosanBazaarUpdater");
 
 const items = [
   { href: "/", label: "خانه", icon: Home, exact: true },
@@ -34,6 +44,88 @@ function ShellContent({children}:{children:React.ReactNode}) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [fileToast, setFileToast] = useState<{message:string;location:string;fileName?:string} | null>(null);
+  const [bazaarUpdateStatus, setBazaarUpdateStatus] = useState<{ version: string; automatic: string; error: string }>({ version: "UNKNOWN", automatic: "NOT_SUPPORTED", error: "" });
+  const [checkingBazaarUpdate, setCheckingBazaarUpdate] = useState(false);
+  const [bazaarUpdateBusy, setBazaarUpdateBusy] = useState(false);
+  const [bazaarUpdatePanelOpen, setBazaarUpdatePanelOpen] = useState(false);
+  const bazaarUpdateInFlight = useRef(false);
+  const bazaarUpdateLastChecked = useRef(0);
+  const hasBazaarUpdate = bazaarUpdateStatus.version === "NEW_VERSION_AVAILABLE" || bazaarUpdateStatus.version === "NEW_VERSION_DOWNLOADED";
+  const refreshBazaarUpdateStatus = useCallback(async (force = false) => {
+    if (!isNativeAndroid() || bazaarUpdateInFlight.current) return;
+    if (!force && Date.now() - bazaarUpdateLastChecked.current < 90_000) return;
+    bazaarUpdateInFlight.current = true;
+    bazaarUpdateLastChecked.current = Date.now();
+    setCheckingBazaarUpdate(true);
+    try {
+      const [version, automatic] = await Promise.all([
+        BazaarUpdaterBridge.getNewVersionState(),
+        BazaarUpdaterBridge.getAutoUpdateState(),
+      ]);
+      setBazaarUpdateStatus({
+        version: version.state || "UNKNOWN",
+        automatic: automatic.state || "NOT_SUPPORTED",
+        error: [version.error, automatic.error].filter(Boolean).join(" · "),
+      });
+    } catch (error) {
+      setBazaarUpdateStatus({
+        version: "UNKNOWN",
+        automatic: "NOT_SUPPORTED",
+        error: error instanceof Error ? error.message : "بررسی وضعیت بازار انجام نشد.",
+      });
+    } finally {
+      bazaarUpdateInFlight.current = false;
+      setCheckingBazaarUpdate(false);
+    }
+  }, []);
+  const openBazaarUpdate = useCallback(async () => {
+    setBazaarUpdateBusy(true);
+    try {
+      await BazaarUpdaterBridge.updateApplication();
+    } catch (error) {
+      setBazaarUpdateStatus(current => ({ ...current, error: error instanceof Error ? error.message : "باز کردن کافه‌بازار ناموفق بود." }));
+    } finally {
+      setBazaarUpdateBusy(false);
+    }
+  }, []);
+  const installDownloadedBazaarUpdate = useCallback(async () => {
+    setBazaarUpdateBusy(true);
+    try {
+      await BazaarUpdaterBridge.installDownloadedUpdate();
+    } catch {
+      await openBazaarUpdate();
+    } finally {
+      setBazaarUpdateBusy(false);
+      void refreshBazaarUpdateStatus(true);
+    }
+  }, [openBazaarUpdate, refreshBazaarUpdateStatus]);
+  const enableBazaarAutoUpdate = useCallback(async () => {
+    setBazaarUpdateBusy(true);
+    try {
+      await BazaarUpdaterBridge.enableAutoUpdate();
+    } catch (error) {
+      setBazaarUpdateStatus(current => ({ ...current, error: error instanceof Error ? error.message : "باز کردن تنظیمات به‌روزرسانی خودکار ناموفق بود." }));
+    } finally {
+      setBazaarUpdateBusy(false);
+      void refreshBazaarUpdateStatus(true);
+    }
+  }, [refreshBazaarUpdateStatus]);
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    void refreshBazaarUpdateStatus(true);
+    let listener: { remove: () => Promise<void> } | null = null;
+    let disposed = false;
+    void App.addListener("appStateChange", ({ isActive }) => {
+      if (isActive) void refreshBazaarUpdateStatus(true);
+    }).then(value => {
+      if (disposed) void value.remove();
+      else listener = value;
+    });
+    return () => { disposed = true; void listener?.remove(); };
+  }, [refreshBazaarUpdateStatus]);
+  useEffect(() => {
+    if (menuOpen) void refreshBazaarUpdateStatus(false);
+  }, [menuOpen, refreshBazaarUpdateStatus]);
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   useEffect(() => {
     if (!activeTool) return;
@@ -146,8 +238,9 @@ function ShellContent({children}:{children:React.ReactNode}) {
       <div className="topbar-actions">
         <AppNotifications/>
         <div className="relative">
-          <button type="button" className="topbar-menu-toggle flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]" aria-label={menuOpen ? "بستن منوی اصلی" : "بازکردن منوی اصلی"} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(value => !value)}>
+          <button type="button" className="topbar-menu-toggle relative flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]" aria-label={menuOpen ? "بستن منوی اصلی" : "بازکردن منوی اصلی"} aria-expanded={menuOpen} aria-haspopup="menu" onClick={() => setMenuOpen(value => !value)}>
             {menuOpen ? <X size={20}/> : <Menu size={20}/>}
+            {hasBazaarUpdate && <span aria-label="نسخه جدید موجود است" className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--surface)]"/>}
           </button>
           {menuOpen && <>
             <button type="button" aria-label="بستن منو" className="fixed inset-0 z-[80] cursor-default" onClick={() => setMenuOpen(false)}/>
@@ -155,6 +248,23 @@ function ShellContent({children}:{children:React.ReactNode}) {
               <Link role="menuitem" href="/" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Home size={17}/>خانه</Link>
               <Link role="menuitem" href="/tools" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Grid2X2 size={17}/>همه ابزارها</Link>
               <Link role="menuitem" href="/subscription" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Crown size={17}/>توسن پلاس</Link>
+              {isNativeAndroid() && <div className="my-1 rounded-xl border border-[var(--border)] p-1">
+                <button role="menuitem" type="button" aria-expanded={bazaarUpdatePanelOpen} onClick={() => { setBazaarUpdatePanelOpen(value => !value); void refreshBazaarUpdateStatus(true); }} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-right text-sm font-bold hover:bg-[var(--surface-muted)]">
+                  <RefreshCw size={17}/>
+                  <span className="flex-1">به‌روزرسانی</span>
+                  {hasBazaarUpdate && <span aria-label="نسخه جدید" className="h-2.5 w-2.5 rounded-full bg-emerald-500"/>}
+                </button>
+                {bazaarUpdatePanelOpen && <div className="space-y-2 px-2 pb-2 pt-1 text-xs leading-6">
+                  <p>وضعیت نسخه: <strong>{bazaarUpdateStatus.version === "NO_NEW_VERSION" ? "برنامه به‌روز است" : bazaarUpdateStatus.version === "NEW_VERSION_AVAILABLE" ? "نسخه جدید موجود است" : bazaarUpdateStatus.version === "NEW_VERSION_DOWNLOADED" ? "نسخه جدید آماده نصب است" : "هنوز بررسی نشده یا نامشخص"}</strong></p>
+                  <p>به‌روزرسانی خودکار: <strong>{bazaarUpdateStatus.automatic === "ENABLED" ? "فعال" : bazaarUpdateStatus.automatic === "DISABLED" ? "غیرفعال" : "نامشخص یا پشتیبانی‌نشده"}</strong></p>
+                  {bazaarUpdateStatus.error && <p className="text-amber-600">{bazaarUpdateStatus.error}</p>}
+                  <button type="button" disabled={checkingBazaarUpdate || bazaarUpdateBusy} onClick={() => void refreshBazaarUpdateStatus(true)} className="min-h-9 w-full rounded-lg border border-[var(--border)] font-bold disabled:opacity-50">{checkingBazaarUpdate ? "در حال بررسی…" : "بررسی وضعیت به‌روزرسانی"}</button>
+                  {bazaarUpdateStatus.version === "NEW_VERSION_AVAILABLE" && <button type="button" disabled={bazaarUpdateBusy} onClick={() => void openBazaarUpdate()} className="min-h-9 w-full rounded-lg bg-[var(--primary)] px-2 font-bold text-white disabled:opacity-50">دریافت به‌روزرسانی از بازار</button>}
+                  {bazaarUpdateStatus.version === "NEW_VERSION_DOWNLOADED" && <button type="button" disabled={bazaarUpdateBusy} onClick={() => void installDownloadedBazaarUpdate()} className="min-h-9 w-full rounded-lg bg-[var(--primary)] px-2 font-bold text-white disabled:opacity-50">تکمیل نصب نسخه دانلودشده</button>}
+                  {bazaarUpdateStatus.automatic === "DISABLED" && <button type="button" disabled={bazaarUpdateBusy} onClick={() => void enableBazaarAutoUpdate()} className="min-h-9 w-full rounded-lg border border-[var(--primary)] px-2 font-bold text-[var(--primary)] disabled:opacity-50">فعال‌سازی به‌روزرسانی خودکار</button>}
+                  {bazaarUpdateStatus.version === "UNKNOWN" && <button type="button" disabled={bazaarUpdateBusy} onClick={() => void openBazaarUpdate()} className="min-h-9 w-full rounded-lg border border-[var(--border)] px-2 font-bold disabled:opacity-50">باز کردن صفحه توسن در بازار</button>}
+                </div>}
+              </div>}
               <Link role="menuitem" href="/history" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><History size={17}/>سوابق ابزارها</Link>
               <Link role="menuitem" href="/settings" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Settings size={17}/>تنظیمات</Link>
               <Link role="menuitem" href="/support" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold hover:bg-[var(--surface-muted)]"><Headset size={17}/>پشتیبانی</Link>

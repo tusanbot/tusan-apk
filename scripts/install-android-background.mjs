@@ -127,15 +127,19 @@ function ensurePluginImport(source, className, packageName) {
 
 function ensurePluginRegistration(source, className) {
   const statement = language === "java"
-    ? `registerPlugin(${className}.class);`
-    : `registerPlugin(${className}::class.java)`;
+    ? "registerPlugin(" + className + ".class);"
+    : "registerPlugin(" + className + "::class.java)";
   if (source.includes(statement)) return source;
 
   const onCreatePattern = /\bonCreate\s*\([^)]*\)\s*\{/;
   const onCreate = onCreatePattern.exec(source);
   if (onCreate) {
     const openingBrace = source.indexOf("{", onCreate.index);
-    return source.slice(0, openingBrace + 1) + `\n        ${statement}` + source.slice(openingBrace + 1);
+    const superCallPattern = /\bsuper\.onCreate\s*\([^)]*\)\s*;?/g;
+    superCallPattern.lastIndex = openingBrace + 1;
+    const superCall = superCallPattern.exec(source);
+    if (!superCall) throw new Error("Could not safely locate super.onCreate in MainActivity");
+    return source.slice(0, superCall.index) + "        " + statement + "\n        " + source.slice(superCall.index);
   }
 
   const classPattern = language === "java"
@@ -143,9 +147,9 @@ function ensurePluginRegistration(source, className) {
     : /(class\s+MainActivity\s*:\s*BridgeActivity\(\)\s*\{)/;
   if (!classPattern.test(source)) throw new Error("Could not safely locate the Capacitor MainActivity class");
   const method = language === "java"
-    ? `\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        ${statement}\n        super.onCreate(savedInstanceState);\n    }\n`
-    : `\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        ${statement}\n        super.onCreate(savedInstanceState)\n    }\n`;
-  return source.replace(classPattern, `$1${method}`);
+    ? "\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        " + statement + "\n        super.onCreate(savedInstanceState);\n    }\n"
+    : "\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        " + statement + "\n        super.onCreate(savedInstanceState)\n    }\n";
+  return source.replace(classPattern, "$1" + method);
 }
 
 const plugins = [
