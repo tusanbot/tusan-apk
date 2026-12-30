@@ -149,6 +149,13 @@ const plugins = [
   { className: "TosanAuthBrowserPlugin", packageName: "ir.tusancn.tools.auth" },
 ];
 for (const plugin of plugins) {
+  // Ensure custom Capacitor plugins are imported and registered before verifying.
+  // The generated MainActivity starts without these project-specific registrations.
+  source = ensurePluginImport(source, plugin.className, plugin.packageName);
+  source = ensurePluginRegistration(source, plugin.className);
+}
+
+for (const plugin of plugins) {
   const registration = language === "java"
     ? `registerPlugin(${plugin.className}.class);`
     : `registerPlugin(${plugin.className}::class.java)`;
