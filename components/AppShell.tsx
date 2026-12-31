@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { App } from "@capacitor/app";
 import { registerPlugin } from "@capacitor/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone, Menu, X } from "lucide-react";
+import { Home, Grid2X2, UserRound, Moon, Sun, Settings, Crown, History, Headset, Megaphone, Menu, X, RefreshCw } from "lucide-react";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { getToolByPath } from "@/lib/tool-catalog";
 import { getAppSupabase } from "@/lib/supabase/client";
