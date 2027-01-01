@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import type { User } from "@supabase/supabase-js";
 import { ArrowRight, Bot, CheckCircle2, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, Wifi, X, Settings2, ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { clearPendingNativePasswordRecovery, getAppSupabase, hasPendingNativePasswordRecovery } from "@/lib/supabase/client";
+import { clearPendingNativePasswordRecovery, getAppSupabase, getNativeAuthCallbackError, hasPendingNativePasswordRecovery, prepareNativeAuthCallbacks } from "@/lib/supabase/client";
+import QuotaDashboard from "@/components/tools/QuotaDashboard";
+
+interface NativeAuthBrowserPlugin { open(options: { url: string }): Promise<void>; }
+const NativeAuthBrowser = registerPlugin<NativeAuthBrowserPlugin>("TosanAuthBrowser");
 
 type GatewayResult = { error?: string; models?: string[]; fingerprint?: string; voices?: string[]; content?: string; model?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } | null; ditfaSpeech?: { configured?: boolean; fingerprint?: string }; };
 
@@ -114,15 +118,26 @@ export default function AiProfileWorkspace() {
   const [prompt, setPrompt] = useState("");
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
+  const [bazaarDiagnostic, setBazaarDiagnostic] = useState<Record<string, unknown> | null>(null);
+
 
   const authEventObserved = useRef(false);
 
   useEffect(() => {
+    const onNativeAuthError = (event: Event) => {
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setNotice(detail?.message || "ورود گوگل کامل نشد. دوباره تلاش کنید.");
+      setBusy(false);
+    };
+    window.addEventListener("tusan:native-auth-error", onNativeAuthError);
+    const previousNativeAuthError = getNativeAuthCallbackError();
+    if (previousNativeAuthError) setNotice(previousNativeAuthError);
+
     const supabase = getAppSupabase();
     if (!supabase) {
       setConfigured(false);
       setLoading(false);
-      return;
+      return () => window.removeEventListener("tusan:native-auth-error", onNativeAuthError);
     }
 
     // Subscribe before reading the initial session. This prevents a slower
@@ -159,7 +174,7 @@ export default function AiProfileWorkspace() {
       setLoading(false);
     });
 
-    return () => data.subscription.unsubscribe();
+    return () => { data.subscription.unsubscribe(); window.removeEventListener("tusan:native-auth-error", onNativeAuthError); };
   }, []);
 
   useEffect(() => {
@@ -238,6 +253,41 @@ export default function AiProfileWorkspace() {
         setNotice(authErrorMessage(error, "ورود یا ایجاد حساب انجام نشد. اتصال اینترنت و اطلاعات واردشده را بررسی کنید."));
       }
     } finally { setBusy(false); }
+  }
+
+  async function signInWithGoogle() {
+    const supabase = getAppSupabase();
+    if (!supabase) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        // Register the deep-link listener before the browser can return from Google.
+        await prepareNativeAuthCallbacks();
+      }
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: getAuthRedirectUrl(),
+          skipBrowserRedirect: true,
+          queryParams: { prompt: "select_account" },
+        },
+      });
+      if (error) throw error;
+      if (!data.url || !data.url.startsWith("https://")) {
+        throw new Error("نشانی امن ورود گوگل دریافت نشد.");
+      }
+      if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") {
+        await NativeAuthBrowser.open({ url: data.url });
+        setNotice("صفحه امن گوگل در مرورگر باز شد. پس از تأیید، ورود در اپلیکیشن تکمیل می‌شود.");
+        setBusy(false);
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch (error) {
+      setNotice(authErrorMessage(error, "شروع ورود با گوگل ناموفق بود. تنظیمات Google Provider و نشانی بازگشت را بررسی کنید."));
+      setBusy(false);
+    }
   }
 
   async function requestPasswordReset() {
@@ -410,13 +460,61 @@ export default function AiProfileWorkspace() {
     finally{setBusy(false);}
   }
 
-  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-6 sm:px-6">
-    <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
-      <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
-      <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
-      <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
-      <p className="mt-2 text-sm leading-7 text-slate-300">مدیریت حساب کاربری توسن و کلیدهای اختصاصی Groq و Ditfa.</p>
-    </header>
+  async function diagnoseBazaarToken() {
+    const supabase = getAppSupabase();
+    if (!supabase || user?.email?.trim().toLowerCase() !== "tusancofeenet@gmail.com") {
+      setNotice("این آزمون فقط برای حساب مالک مجاز است.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    setBazaarDiagnostic(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("bazaar-payment", {
+        body: { action: "diagnose_bazaar_token" },
+      });
+      let payload = (data ?? {}) as Record<string, unknown>;
+      if (error && error && typeof error === "object" && "context" in error) {
+        const context = (error as { context?: unknown }).context;
+        if (context instanceof Response) {
+          try { payload = await context.clone().json() as Record<string, unknown>; } catch { /* Keep the safe SDK error below. */ }
+        }
+      }
+      const safeResult: Record<string, unknown> = {};
+      for (const key of ["ok", "stage", "httpStatus", "accessTokenIssued", "expiresInSeconds", "packageName", "missingSecrets", "error"]) {
+        if (key in payload) safeResult[key] = payload[key];
+      }
+      if (error && !("error" in safeResult)) safeResult.error = "درخواست تشخیصی به تابع Supabase نرسید یا پاسخ قابل‌خواندن نبود.";
+      setBazaarDiagnostic(safeResult);
+    } catch {
+      setBazaarDiagnostic({ error: "اجرای آزمون ناموفق بود. اتصال اینترنت و نشست حساب را بررسی کنید." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const compactAuthHeader = !loading && configured && !user && !recoveryMode;
+
+  return <main dir="rtl" className="mx-auto min-h-screen w-full max-w-3xl px-4 pb-20 pt-3 sm:px-6 sm:pt-6">
+    {compactAuthHeader ? (
+      <header className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#082337] px-4 py-3 text-white shadow-sm">
+        <Link href="/tools" className="inline-flex shrink-0 items-center gap-1.5 text-xs text-slate-300"><ArrowRight size={15}/>بازگشت</Link>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10"><Bot size={19}/></span>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-black">پروفایل هوش مصنوعی</h1>
+            <p className="mt-0.5 text-[10px] text-slate-300">حساب کاربری توسن</p>
+          </div>
+        </div>
+      </header>
+    ) : (
+      <header className="tool-workspace-hero mb-6 rounded-3xl bg-[#082337] p-5 text-white sm:p-7">
+        <Link href="/tools" className="inline-flex items-center gap-2 text-sm text-slate-300"><ArrowRight size={16}/>بازگشت به ابزارها</Link>
+        <div className="mt-5 flex items-center justify-between"><span className="rounded-xl bg-white/10 p-3"><Bot size={26}/></span><span className="flex items-center gap-1 rounded-full bg-sky-400/15 px-3 py-1 text-xs font-bold text-sky-100"><Wifi size={13}/>حساب و هوش مصنوعی آنلاین</span></div>
+        <h1 className="mt-4 text-2xl font-black">پروفایل هوش مصنوعی</h1>
+        <p className="mt-2 text-sm leading-7 text-slate-300">مدیریت حساب کاربری توسن و کلیدهای اختصاصی Groq و Ditfa.</p>
+      </header>
+    )}
 
     {recoveryMode && user ? <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7"><h2 className="text-lg font-black">تعیین رمز عبور جدید</h2><p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">رمز عبور جدید حساب خود را وارد کنید.</p><label className="mt-4 block text-sm font-bold">رمز عبور جدید<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} className="mt-2 min-h-12 w-full rounded-xl border border-[var(--border)] bg-transparent px-3"/></label><button type="button" disabled={busy||newPassword.length<8} onClick={updatePassword} className="mt-4 min-h-12 w-full rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?"در حال ذخیره…":"ثبت رمز عبور جدید"}</button></section> : !configured ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm leading-8 text-amber-950">
       <strong>اتصال پایگاه داده هنوز پیکربندی نشده است.</strong>
@@ -430,6 +528,11 @@ export default function AiProfileWorkspace() {
       <label className="block text-sm font-bold">رمز عبور<div className="mt-2 flex min-h-12 items-center rounded-xl border border-[var(--border)]"><input type={showPassword?"text":"password"} autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} className="min-w-0 flex-1 bg-transparent px-3 outline-none"/><button type="button" onClick={()=>setShowPassword(!showPassword)} className="px-3 text-[var(--text-muted)]" aria-label="نمایش رمز عبور">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></label>
       {mode==="signup"&&<p className="mt-2 text-xs leading-6 text-[var(--text-muted)]">رمز عبور باید حداقل ۸ نویسه داشته باشد. ثبت‌نام با ایمیل‌های معتبر و پشتیبانی‌شده انجام می‌شود.</p>}
       <button disabled={busy||!email.trim()||password.length<(mode==="signup"?8:6)} onClick={submitAuth} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:mode==="signup"?"ایجاد حساب":"ورود به حساب"}</button>
+      <div className="my-4 flex items-center gap-3 text-xs text-[var(--text-muted)]"><span className="h-px flex-1 bg-[var(--border)]"/><span>یا</span><span className="h-px flex-1 bg-[var(--border)]"/></div>
+      <button type="button" disabled={busy} onClick={signInWithGoogle} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] font-bold transition hover:bg-[var(--surface-muted)] disabled:opacity-50">
+        <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5"><path fill="#FFC107" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"/><path fill="#FF3D00" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z"/><path fill="#4CAF50" d="M12.6 27.5a12 12 0 0 1 0-7v-5.3H5.8a20 20 0 0 0 0 17.6l6.8-5.3Z"/><path fill="#1976D2" d="M24 12.1c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.1 29.5 4 24 4A20 20 0 0 0 5.8 15.2l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4Z"/></svg>
+        ورود با حساب Google
+      </button>
       {pendingConfirmation&&<button type="button" disabled={busy||!email.trim()} onClick={resendConfirmation} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold">ارسال مجدد لینک تأیید ایمیل</button>}
       {mode==="signin"&&<button type="button" disabled={busy||!email.trim()} onClick={requestPasswordReset} className="mt-3 w-full rounded-xl border border-[var(--border)] p-3 text-sm font-bold text-[var(--primary)]">فراموشی رمز عبور</button>}
     </section> : <div className="space-y-4">
@@ -440,7 +543,24 @@ export default function AiProfileWorkspace() {
         <button disabled={busy} onClick={saveProfile} className="mt-3 rounded-xl bg-[var(--surface-muted)] px-4 py-3 text-sm font-bold">ذخیره پروفایل</button>
       </ProfilePanel>
 
-
+      {user.email?.trim().toLowerCase() === "tusancofeenet@gmail.com" && <ProfilePanel title="آزمون اتصال توسعه‌دهنده کافه‌بازار">
+        <h2 className="flex items-center gap-2 font-black"><ShieldCheck size={19}/>بررسی امن دریافت Access Token</h2>
+        <p className="mt-2 text-sm leading-7 text-[var(--text-muted)]">این آزمون فقط اعتبار Refresh Token و دریافت Access Token را بررسی می‌کند. هیچ خریدی انجام نمی‌شود و مقدار هیچ توکنی نمایش داده یا ذخیره نمی‌شود.</p>
+        <button type="button" disabled={busy} onClick={diagnoseBazaarToken} className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary)] font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"اجرای آزمون اتصال بازار"}</button>
+        {bazaarDiagnostic && <div role="status" className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-sm leading-7">
+          <strong>{bazaarDiagnostic.ok === true ? "دریافت Access Token موفق بود." : "نتیجه آزمون"}</strong>
+          {typeof bazaarDiagnostic.stage === "string" && <p>مرحله: <b dir="ltr">{bazaarDiagnostic.stage}</b></p>}
+          {typeof bazaarDiagnostic.httpStatus === "number" && <p>کد پاسخ بازار: <b dir="ltr">{bazaarDiagnostic.httpStatus}</b></p>}
+          {typeof bazaarDiagnostic.accessTokenIssued === "boolean" && <p>Access Token دریافت شد: <b>{bazaarDiagnostic.accessTokenIssued ? "بله" : "خیر"}</b></p>}
+          {typeof bazaarDiagnostic.expiresInSeconds === "number" && <p>مدت اعتبار: <b dir="ltr">{bazaarDiagnostic.expiresInSeconds} ثانیه</b></p>}
+          {typeof bazaarDiagnostic.packageName === "string" && <p>شناسه بسته: <b dir="ltr">{bazaarDiagnostic.packageName}</b></p>}
+          {Array.isArray(bazaarDiagnostic.missingSecrets) && <p>Secretهای مفقود: <b dir="ltr">{bazaarDiagnostic.missingSecrets.filter((v): v is string => typeof v === "string").join(", ") || "هیچ‌کدام"}</b></p>}
+          {typeof bazaarDiagnostic.error === "string" && <p className="text-red-600">{bazaarDiagnostic.error}</p>}
+        </div>}
+      </ProfilePanel>}
+      <ProfilePanel title="سهمیه‌های ابزارها">
+        <QuotaDashboard />
+      </ProfilePanel>
 
       <ProfilePanel title="Ditfa · تبدیل متن به گفتار فارسی">
         <h2 className="flex items-center gap-2 font-black"><KeyRound size={19}/>Ditfa · تبدیل متن به گفتار فارسی</h2>
@@ -470,7 +590,7 @@ export default function AiProfileWorkspace() {
         <button disabled={busy||!prompt.trim()||!selectedModel} onClick={runPrompt} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 font-black text-white disabled:opacity-50">{busy?<LoaderCircle className="animate-spin"/>:"ارسال درخواست آزمایشی"}</button>
         {answer&&<div className="mt-4 whitespace-pre-wrap rounded-xl bg-[var(--surface-muted)] p-4 text-sm leading-8">{answer}</div>}
       </ProfilePanel>
-      <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-950"><div className="flex items-center gap-2 font-black"><CheckCircle2 size={18}/>آماده‌سازی اشتراک مستقل</div><p className="mt-1">ساختار حساب، اشتراک و ثبت مصرف در پایگاه داده آماده شده است. اعتبار رایگان و خرید اشتراک تا زمان پیاده‌سازی کنترل سهمیه و پرداخت، فعال نیست.</p></section>
+      <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-7 text-sky-950"><div className="flex items-center gap-2 font-black"><CheckCircle2 size={18}/>آماده‌سازی اشتراک مستقل</div><p className="mt-1">ساختار حساب و اشتراک آماده است. سهمیه‌های رایگان از سمت سرور محاسبه و ثبت می‌شوند؛ خرید اشتراک تا تکمیل تنظیمات و آزمون نهایی درگاه فعال نخواهد شد.</p></section>
     </div>}
     {notice&&<p role="status" className="mt-4 rounded-xl bg-[var(--surface-muted)] p-3 text-sm leading-7">{notice}</p>}
   </main>;

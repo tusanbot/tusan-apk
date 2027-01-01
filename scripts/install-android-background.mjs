@@ -6,12 +6,20 @@ const androidRoot = path.join(root, "android");
 const sourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/background");
 const targetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/background");
 const billingSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/billing");
+const authSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/auth");
+const updaterSourceRoot = path.join(root, "native/android/app/src/main/java/ir/tusancn/tools/updater");
+const updaterTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/updater");
 const billingTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/billing");
+const authTargetRoot = path.join(androidRoot, "app/src/main/java/ir/tusancn/tools/auth");
 
 await mkdir(targetRoot, { recursive: true });
 await cp(sourceRoot, targetRoot, { recursive: true });
 await mkdir(billingTargetRoot, { recursive: true });
 await cp(billingSourceRoot, billingTargetRoot, { recursive: true });
+await mkdir(authTargetRoot, { recursive: true });
+await cp(authSourceRoot, authTargetRoot, { recursive: true });
+await mkdir(updaterTargetRoot, { recursive: true });
+await cp(updaterSourceRoot, updaterTargetRoot, { recursive: true });
 
 // Bundle a licensed Persian/Arabic font for native Word-to-PDF rendering.
 const fontTarget = path.join(androidRoot, "app/src/main/assets/fonts");
@@ -20,8 +28,15 @@ await cp(path.join(root, "public/fonts/NotoSansArabic.ttf"), path.join(fontTarge
 
 const gradlePath = path.join(androidRoot, "app/build.gradle");
 let gradle = await readFile(gradlePath, "utf8");
+const versionCodeMatch = gradle.match(/versionCode\s+(\d+)/);
+if (!versionCodeMatch) throw new Error("Android versionCode was not found in generated Gradle configuration");
+if (Number(versionCodeMatch[1]) < 2) {
+  gradle = gradle.replace(/versionCode\s+\d+/, "versionCode 2");
+  await writeFile(gradlePath, gradle);
+}
 const dependencies = [
   ['com.github.cafebazaar.Poolakey:poolakey', '    implementation "com.github.cafebazaar.Poolakey:poolakey:2.3.0"'],
+  ['com.github.cafebazaar:bazaarUpdater', '    implementation "com.github.cafebazaar:bazaarUpdater:1.2.1"'],
   ['androidx.work:work-runtime', '    implementation "androidx.work:work-runtime:2.10.1"'],
   ['com.tom-roush:pdfbox-android', '    implementation "com.tom-roush:pdfbox-android:2.0.27.0"'],
   ['cz.adaptech.tesseract4android:tesseract4android', '    implementation "cz.adaptech.tesseract4android:tesseract4android:4.9.0"'],
@@ -112,15 +127,19 @@ function ensurePluginImport(source, className, packageName) {
 
 function ensurePluginRegistration(source, className) {
   const statement = language === "java"
-    ? `registerPlugin(${className}.class);`
-    : `registerPlugin(${className}::class.java)`;
+    ? "registerPlugin(" + className + ".class);"
+    : "registerPlugin(" + className + "::class.java)";
   if (source.includes(statement)) return source;
 
   const onCreatePattern = /\bonCreate\s*\([^)]*\)\s*\{/;
   const onCreate = onCreatePattern.exec(source);
   if (onCreate) {
     const openingBrace = source.indexOf("{", onCreate.index);
-    return source.slice(0, openingBrace + 1) + `\n        ${statement}` + source.slice(openingBrace + 1);
+    const superCallPattern = /\bsuper\.onCreate\s*\([^)]*\)\s*;?/g;
+    superCallPattern.lastIndex = openingBrace + 1;
+    const superCall = superCallPattern.exec(source);
+    if (!superCall) throw new Error("Could not safely locate super.onCreate in MainActivity");
+    return source.slice(0, superCall.index) + "        " + statement + "\n        " + source.slice(superCall.index);
   }
 
   const classPattern = language === "java"
@@ -128,24 +147,40 @@ function ensurePluginRegistration(source, className) {
     : /(class\s+MainActivity\s*:\s*BridgeActivity\(\)\s*\{)/;
   if (!classPattern.test(source)) throw new Error("Could not safely locate the Capacitor MainActivity class");
   const method = language === "java"
-    ? `\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        ${statement}\n        super.onCreate(savedInstanceState);\n    }\n`
-    : `\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        ${statement}\n        super.onCreate(savedInstanceState)\n    }\n`;
-  return source.replace(classPattern, `$1${method}`);
+    ? "\n    @Override\n    public void onCreate(android.os.Bundle savedInstanceState) {\n        " + statement + "\n        super.onCreate(savedInstanceState);\n    }\n"
+    : "\n    override fun onCreate(savedInstanceState: android.os.Bundle?) {\n        " + statement + "\n        super.onCreate(savedInstanceState)\n    }\n";
+  return source.replace(classPattern, "$1" + method);
 }
 
 const plugins = [
   { className: "TosanBackgroundPlugin", packageName: "ir.tusancn.tools.background" },
   { className: "TosanBazaarBillingPlugin", packageName: "ir.tusancn.tools.billing" },
+  { className: "TosanAuthBrowserPlugin", packageName: "ir.tusancn.tools.auth" },
+  { className: "TosanBazaarUpdaterPlugin", packageName: "ir.tusancn.tools.updater" },
 ];
 for (const plugin of plugins) {
+  // Ensure custom Capacitor plugins are imported and registered before verifying.
+  // The generated MainActivity starts without these project-specific registrations.
   source = ensurePluginImport(source, plugin.className, plugin.packageName);
   source = ensurePluginRegistration(source, plugin.className);
 }
+
 for (const plugin of plugins) {
   const registration = language === "java"
     ? `registerPlugin(${plugin.className}.class);`
     : `registerPlugin(${plugin.className}::class.java)`;
   if (!source.includes(registration)) throw new Error(`Registration verification failed for ${plugin.className}`);
+}
+
+// Android does not replace Activity.getIntent() automatically for an existing singleTask Activity.
+// Keep the newest OAuth deep link available to Capacitor App.getLaunchUrl() after onNewIntent.
+if (!/\bonNewIntent\s*\(/.test(source)) {
+  const method = language === "java"
+    ? "\n    @Override\n    public void onNewIntent(android.content.Intent intent) {\n        super.onNewIntent(intent);\n        setIntent(intent);\n    }\n"
+    : "\n    override fun onNewIntent(intent: android.content.Intent) {\n        super.onNewIntent(intent)\n        setIntent(intent)\n    }\n";
+  const classEnd = source.lastIndexOf("}");
+  if (classEnd < 0) throw new Error("Could not locate the end of MainActivity for OAuth intent handling");
+  source = source.slice(0, classEnd) + method + source.slice(classEnd);
 }
 await writeFile(main, source);
 
@@ -175,6 +210,22 @@ if (!manifest.includes('android:scheme="ir.tusancn.tools"')) {
   manifest = manifest.replace(activityPattern, `$1${authFilter}$2`);
   await writeFile(manifestPath, manifest);
 }
+
+// Reuse the current WebView Activity for OAuth callbacks and route the URI through onNewIntent().
+const mainActivityTag = /<activity\b[^>]*android:name="[^"]*MainActivity"[^>]*>/;
+const mainActivityMatch = manifest.match(mainActivityTag);
+if (!mainActivityMatch) throw new Error("Capacitor MainActivity manifest entry was not found");
+let mainActivityOpeningTag = mainActivityMatch[0];
+for (const [attribute, value] of [["android:launchMode", "singleTask"], ["android:exported", "true"]]) {
+  const attributePattern = new RegExp(attribute + '="[^"]*"');
+  if (attributePattern.test(mainActivityOpeningTag)) {
+    mainActivityOpeningTag = mainActivityOpeningTag.replace(attributePattern, attribute + '="' + value + '"');
+  } else {
+    mainActivityOpeningTag = mainActivityOpeningTag.replace(/>$/, ' ' + attribute + '="' + value + '">');
+  }
+}
+manifest = manifest.replace(mainActivityTag, mainActivityOpeningTag);
+await writeFile(manifestPath, manifest);
 
 if (!manifest.includes('xmlns:tools="http://schemas.android.com/tools"')) {
   manifest = manifest.replace("<manifest", '<manifest xmlns:tools="http://schemas.android.com/tools"');
@@ -235,4 +286,4 @@ setApplicationAttribute("android:fullBackupContent", "@xml/backup_rules");
 setApplicationAttribute("android:dataExtractionRules", "@xml/data_extraction_rules");
 await writeFile(manifestPath, manifest);
 
-console.log("Installed Tosan WorkManager and Cafe Bazaar billing bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");
+console.log("Installed Tosan WorkManager, Cafe Bazaar billing/updater and external OAuth browser bridges, registered native plugins, configured auth callbacks, and excluded only Keystore-bound secure storage from backups.");

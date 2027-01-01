@@ -89,10 +89,18 @@ export async function consumeToolUsageBundle(featureCode: string, metrics: Usage
     return { allowed: false, reason: "invalid_usage_request" };
 
   const supabase = getAppSupabase();
-  if (!supabase) return consumeGuestUsage(featureCode, metrics, operationId);
+  if (!supabase) {
+    const result = consumeGuestUsage(featureCode, metrics, operationId);
+    if (result.allowed && typeof window !== "undefined") window.dispatchEvent(new Event("tusan:quota-updated"));
+    return result;
+  }
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError) return { allowed: false, reason: "service_unavailable" };
-  if (!sessionData.session) return consumeGuestUsage(featureCode, metrics, operationId);
+  if (!sessionData.session) {
+    const result = consumeGuestUsage(featureCode, metrics, operationId);
+    if (result.allowed && typeof window !== "undefined") window.dispatchEvent(new Event("tusan:quota-updated"));
+    return result;
+  }
 
   const device = await registerCurrentDevice(supabase);
   if (!device.ok) return { allowed: false, reason: device.reason || "device_registration_failed" };
@@ -104,7 +112,9 @@ export async function consumeToolUsageBundle(featureCode: string, metrics: Usage
     p_device_fingerprint_hash: device.fingerprintHash,
   });
   if (error || !data || typeof data !== "object") return { allowed: false, reason: "quota_check_failed" };
-  return data as QuotaResult;
+  const result = data as QuotaResult;
+  if (result.allowed && typeof window !== "undefined") window.dispatchEvent(new Event("tusan:quota-updated"));
+  return result;
 }
 
 export function quotaErrorMessage(result: QuotaResult, toolTitle: string): string {

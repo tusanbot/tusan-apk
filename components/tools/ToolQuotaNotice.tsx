@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Crown, X, AlertCircle, ChevronDown, ChevronUp } from "lucide-react";
 import { toolQuotaPolicies, toolFeaturePolicies } from "@/lib/subscription/tool-policies";
+import QuotaDashboard from "@/components/tools/QuotaDashboard";
 type BlockedDetail = { toolTitle?: string; reason?: string };
 export default function ToolQuotaNotice({ toolId }: { toolId: string }) {
   const [blocked,setBlocked]=useState<BlockedDetail|null>(null),[open,setOpen]=useState(false),[showLimits,setShowLimits]=useState(false),[showPlus,setShowPlus]=useState(false);
@@ -12,6 +13,7 @@ export default function ToolQuotaNotice({ toolId }: { toolId: string }) {
   useEffect(()=>{const handler=(event:Event)=>{setBlocked((event as CustomEvent<BlockedDetail>).detail??{});setShowLimits(false);setShowPlus(false);setOpen(true)};window.addEventListener("tusan:quota-blocked",handler);return()=>window.removeEventListener("tusan:quota-blocked",handler)},[]);
   const metricNames:Record<string,string>={operations:"عملیات",files:"فایل",pages:"صفحه",images:"تصویر",minutes:"دقیقه ویدیو",invoices:"فاکتور",codes:"کد QR",resumes:"رزومه"};
   return <>
+    {policy && <div className="mb-4"><QuotaDashboard toolId={toolId} compact /></div>}
     {blocked&&<div className="fixed bottom-4 left-4 z-[80] print:hidden"><button type="button" onClick={()=>setOpen(true)} aria-label="نمایش توضیحات محدودیت استفاده" className="flex h-11 items-center gap-2 rounded-full border border-amber-400 bg-[var(--surface)] px-3 text-xs font-black text-amber-700 shadow-lg dark:text-amber-300"><AlertCircle size={17}/><span>محدودیت استفاده</span></button></div>}
     {open&&blocked&&<div className="fixed inset-0 z-[110] flex items-end justify-center bg-black/55 p-3 sm:items-center" onClick={()=>setOpen(false)}><section role="dialog" aria-modal="true" aria-labelledby="tool-quota-title" onClick={e=>e.stopPropagation()} className="max-h-[86dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-2xl">
       <div className="flex items-center justify-between gap-3"><h2 id="tool-quota-title" className="text-base font-black">{blocked.reason==="account_device_limit"||blocked.reason==="device_account_limit"?"محدودیت ثبت دستگاه":"محدودیت استفاده از "+(policy?.title??blocked.toolTitle??"این ابزار")}</h2><button type="button" onClick={()=>setOpen(false)} aria-label="بستن" className="rounded-lg p-2"><X size={19}/></button></div>
